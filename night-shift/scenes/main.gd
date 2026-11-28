@@ -138,7 +138,7 @@ func _debug_text() -> String:
 		var seen: bool = player.hiding_spot.seen_going_in
 		lines.append("[color=#7fd8ff]HIDDEN: yes (%s)[/color]   HOLDING BREATH: %s   SAW YOU GO IN: %s   breathing heard within %d px" % [
 				player.hiding_spot.kind,
-				("%.1f / 4 s" % player.breath_held) if player.holding_breath else "no",
+				("%.1f / 4 s" % player.breath_held) if player.holding_breath else ("no (%.1f of 4 s used, refilling)" % player.breath_held if player.breath_held > 0.05 else "no"),
 				"[color=#ff4a3a]yes[/color]" if seen else "[color=#5dff7a]no[/color]",
 				int(player.hearing_radius())])
 	else:

@@ -46,9 +46,12 @@ hiding spot" / "coming to pull you out".
    as tension rises.
    - It carries 8 px calm, up to ~36 px scared.
    - If the Thing's within that, it hears you.
-8. **Hold Shift to hold your breath** when it's right there. Max 4 s, then you
-   gasp: loud, and it hears it across the room. Let go early and you exhale
-   quietly.
+8. **Hold Shift to hold your breath** when it's right there.
+   - Max 4 s, then you gasp: loud, and it hears it across the room.
+   - Let go early and you exhale quietly, but the 4 s doesn't reset. It
+     refills as you breathe, and you need ~1 s of breathing before you can
+     hold again.
+   - Try tapping Shift to cheat it (you can't).
 9. **If it didn't see you go in:**
    - it might stop outside (about 50 px off, out of breathing range) for 2-6 s,
      sniffing, head turned your way, then move on
@@ -1582,6 +1585,8 @@ is only how it moves.
   - While hidden: no movement and the torch is off; E gets you out, Shift
     holds your breath (`BREATH_MAX` 4 s).
   - On a gasp: `make_noise(170 px, "gasp")`.
+  - The 4 s is a budget that refills as you breathe, with a 1 s lockout after
+    you let go.
   - Breathing sounds (synthesised breath in/out, exhale, gasp) go from -30 to
     -14 dB with tension.
   - `hearing_radius()` while hidden: 0 holding, else 8-36 px with tension.
@@ -1609,11 +1614,12 @@ is only how it moves.
   - Thing WHY gains "heard you breathing" and "heard you gasp"
   - Thing NEXT gains "stopped outside your hiding spot, moving on in x s" and
     "coming to pull you out of the <kind>"
-- **New test `hide_test.gd` (4/4):**
+- **New test `hide_test.gd` (5/5):**
   - not seen + holding your breath as it passes: survives
   - not seen + breathing: heard, pulled out
   - seen going in: pulled out
   - holding too long: gasp, found, pulled out
+  - tapping Shift doesn't reset the 4 s
 - **Regressions:** AI 18/18, systems 5/5, arm, teaching arm, Cable, leg, death.
   - The systems test's flicker check now waits 4 s of time, not 240 frames
     (it was flaky on a busy machine).
@@ -1623,18 +1629,38 @@ is only how it moves.
   - It holds its breath when the Thing's within 46 px, gets out once it's gone.
   - It counts a hide as "saved" only if the Thing came within 46 px and left.
 
-- **Bot results (seed 11 / seed 29):**
-  - Seed 11: 6.5 min to the ending, 9 encounters, average gap 32 s, 1 death
-    (zone 4, which has no spots).
-    - Spot hides: 0. Each time the Thing came at it there was no spot within
-      130 px on the right side, so it crouched in the dark like before.
-  - Seed 29: 6.4 min, 8 encounters, average gap 41 s, 1 death (zone 4).
-    - Spot hides: 4. Once (the C3 cupboard) the Thing came within 46 px and
-      walked past: hiding saved it. 3 times the Thing never came close.
-    - Caught while hidden: 0.
-  - Hiding never got the bot caught. But the bot only hides from a Thing that
-    hasn't seen it, which is the safe case. The lethal case ("it saw you go
-    in") is proven by hide_test, not by the bot.
+- **Fixed after the first bot runs:**
+  - **Breath-holding exploit:** tapping Shift reset the 4 s, so you could
+    hold your breath forever. The 4 s is now a budget. It refills at the rate
+    you breathe, and after you let go you need ~1 s of breathing before you
+    can hold again.
+  - F3 shows "no (x of 4 s used, refilling)".
+  - New hide_test case 5 checks it: hold 3 s, let go, re-press at once
+    (locked out), breathe 1 s, hold again: the gasp comes 2.5 s in, not 4.
+  - **Bot bookkeeping:** it kept E held after getting in, so its first "get
+    out" did nothing and every hide counted twice. That's fixed; the first
+    numbers I had were doubled.
+- **Bot results, 16 runs on the final code** (seeds 11, 29, 47, 83,
+  101-112; the runs aren't fully deterministic):
+  - Time to the ending: 6.1-7.4 min, average gap between encounters 33-44 s.
+    Every run dies once in zone 4, which has no spots.
+  - Zone-3 deaths in 3 of 16 runs, none while hidden.
+  - **Spot hides: 2 in 16 runs.** One saved it: the Thing came within 46 px
+    and walked on. In the other it never came close. **Caught while hidden:
+    0.**
+  - In the 4 runs before the breath fix: 6 hides, 3 saved, 2 never close, 1
+    caught.
+    - That one catch went in "unseen". Most likely it heard the bot breathing
+      in the one frame between re-holds (the exploit above, now closed).
+    - I couldn't reproduce it; the bot now logs the cause on any hidden
+      catch.
+  - **Why so rare:** the Thing only hunts in zone 3, and zone 3 has 3 spots
+    (A2 pipe, A3 shelf, C3 cupboard), as you asked ("few").
+    - The bot only hides when one is within 130 px on the safe side as the
+      Thing comes. Otherwise it crouches in the dark, which still works.
+    - The 10 spots in zones 1-2 never get used against the Thing, because
+      it doesn't hunt there. They only shield you from Arms and Cables
+      (neither grabs you while you're hidden).
 ## Untested
 - Audio, by ear (no sound card here).
 - Real input feel: mouse aiming, camera lean, crouch timing.

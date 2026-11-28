@@ -79,7 +79,7 @@ var _shake_left := 0.0
 var is_hidden := false
 var hiding_spot: HidingSpot = null
 var holding_breath := false
-var breath_held := 0.0           # seconds this breath has been held
+var breath_held := 0.0           # seconds of held breath used up (out of BREATH_MAX); refills as you breathe
 const BREATH_MAX := 4.0
 var _breath_t := 0.0             # time to the next breath sound
 var _breath_in := true
@@ -238,11 +238,13 @@ func _hidden_move(delta: float) -> void:
 	if Input.is_action_just_pressed("interact"):
 		leave_hiding()
 		return
+	# The 4 s is a budget, not a per-press timer: letting go and pressing again
+	# doesn't reset it. It refills at the rate you breathe, and after you let go
+	# you need at least a second of breathing (_gasp_cd) before you can hold again.
 	_gasp_cd = maxf(0.0, _gasp_cd - delta)
 	var want_hold := Input.is_action_pressed("run") and _gasp_cd <= 0.0
 	if want_hold and not holding_breath:
 		holding_breath = true
-		breath_held = 0.0
 	if holding_breath:
 		breath_held += delta
 		if breath_held >= BREATH_MAX:
@@ -255,10 +257,11 @@ func _hidden_move(delta: float) -> void:
 			GameState.make_noise(global_position, 170.0, "gasp")
 		elif not want_hold:
 			holding_breath = false
-			breath_held = 0.0
+			_gasp_cd = 1.0
 			_breath_t = 0.4
 			AudioDirector.play_at("exhale", global_position, -20.0, 0.08, 300.0)
 		return
+	breath_held = maxf(0.0, breath_held - delta)
 	# Breathing: slow and quiet, faster and louder as the tension rises.
 	_breath_t -= delta
 	if _breath_t <= 0.0:
