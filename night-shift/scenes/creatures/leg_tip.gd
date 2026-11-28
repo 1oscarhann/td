@@ -24,8 +24,7 @@ var _hold := 0.9
 
 
 func _ready() -> void:
-	# Always visible: the night pass (CreatureDraw.add_night_pass).
-	_night = CreatureDraw.add_night_pass(self, _paint)
+	# Torch-only (round 2): no night pass. (_paint still serves both, if wanted.)
 	collision_layer = GameState.LAYER_CREATURES
 	collision_mask = 0
 	light_mask = GameState.LIGHT_CREATURES

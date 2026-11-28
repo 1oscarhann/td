@@ -20,8 +20,7 @@ extends Area2D
 ## the beam it's a black hand against the lit wall. Five fingers far too long,
 ## three joints each, pale yellowed nails.
 ##
-## Creature layer + Light Only material for the torch pass; a night pass (black,
-## cold edges) keeps it visible in the dark.
+## Creature layer + Light Only material: only your torch shows it.
 ## Root sits on the ceiling at the vent (or the floor at a grate).
 
 enum State { HIDDEN, SCRATCH, REACH, RETRACT }
@@ -83,8 +82,7 @@ var _rng := RandomNumberGenerator.new()
 
 
 func _ready() -> void:
-	# Always visible: the night pass (CreatureDraw.add_night_pass).
-	_night = CreatureDraw.add_night_pass(self, _paint)
+	# Torch-only (round 2): no night pass. (_paint still serves both, if wanted.)
 	add_to_group("creatures")
 	collision_layer = GameState.LAYER_CREATURES
 	collision_mask = GameState.LAYER_PLAYER
@@ -269,7 +267,7 @@ func _check_grab() -> void:
 	if _caught or harmless or state != State.REACH or length < max_length * 0.5:
 		return
 	for body in get_overlapping_bodies():
-		if body.is_in_group("player"):
+		if body.is_in_group("player") and not body.is_hidden:
 			_caught = true
 			GameState.player_caught.emit(self)
 			return

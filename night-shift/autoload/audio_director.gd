@@ -260,6 +260,10 @@ func _build_library() -> void:
 	_streams["fridge_hum"] = _to_wav(_synth_hum(), true)
 	_streams["drone"] = _to_wav(_synth_drone(), true)
 	_streams["knock"] = _to_wav(_synth_knock())
+	_streams["breath_in"] = _to_wav(_synth_breath(true))
+	_streams["breath_out"] = _to_wav(_synth_breath(false))
+	_streams["exhale"] = _to_wav(_synth_exhale())
+	_streams["gasp"] = _to_wav(_synth_gasp())
 	# Everything is a list of variants.
 	for k in _streams:
 		_streams[k] = [_streams[k]]
@@ -275,6 +279,51 @@ func _noise() -> float:
 func _buffer(seconds: float) -> PackedFloat32Array:
 	var s := PackedFloat32Array()
 	s.resize(int(RATE * seconds))
+	return s
+
+
+## Breathing while you hide: soft filtered noise swelling in and out. In is a
+## little brighter and shorter, out longer and duller.
+func _synth_breath(inhale: bool) -> PackedFloat32Array:
+	var dur := 0.9 if inhale else 1.2
+	var s := _buffer(dur)
+	var lp := 0.0
+	var lp2 := 0.0
+	var k := 0.10 if inhale else 0.06
+	for i in s.size():
+		var t := float(i) / RATE
+		var env := sin(PI * t / dur)
+		lp += (_noise() - lp) * k
+		lp2 += (lp - lp2) * k
+		s[i] = (lp - lp2 * 0.6) * env * env * 1.8
+	return s
+
+
+## Letting a held breath go: shaky, in little pulses.
+func _synth_exhale() -> PackedFloat32Array:
+	var dur := 1.0
+	var s := _buffer(dur)
+	var lp := 0.0
+	for i in s.size():
+		var t := float(i) / RATE
+		lp += (_noise() - lp) * 0.07
+		var env := minf(t / 0.05, 1.0) * exp(-t * 2.6) * (0.6 + 0.4 * sin(TAU * 9.0 * t))
+		s[i] = lp * env * 2.0
+	return s
+
+
+## A gasp: sudden, loud, a rasping inhale with a bit of voice in it.
+func _synth_gasp() -> PackedFloat32Array:
+	var dur := 0.65
+	var s := _buffer(dur)
+	var lp := 0.0
+	var ph := 0.0
+	for i in s.size():
+		var t := float(i) / RATE
+		lp += (_noise() - lp) * 0.35
+		ph += TAU * (190.0 + 140.0 * t) / RATE
+		var env := minf(t / 0.03, 1.0) * exp(-t * 3.5)
+		s[i] = (lp * 0.9 + sin(ph) * 0.25) * env
 	return s
 
 

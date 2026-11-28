@@ -167,6 +167,9 @@ const DECOR := [
 	{"type": "mop", "cell": Vector2i(34, 19)},
 	{"type": "line", "cell": Vector2i(44, 19), "id": "wasnt_there_before"},
 	{"type": "bggrate", "cell": Vector2i(57, 17)},
+	{"type": "hide", "cell": Vector2i(8, 8), "kind": "freezer"},
+	{"type": "hide", "cell": Vector2i(51, 19), "kind": "shelf"},
+	{"type": "hide", "cell": Vector2i(56, 19), "kind": "stairs"},
 	{"type": "backdoor", "cell": Vector2i(89, 19), "id": "b2_b1", "to": "b1_b2", "look": "wood"},
 	{"type": "backdoor", "cell": Vector2i(106, 19), "id": "b2_b3", "to": "b3_b2"},
 	{"type": "story", "cell": Vector2i(93, 19), "kind": "crisps_stack"},
@@ -176,12 +179,14 @@ const DECOR := [
 	{"type": "landmark", "cell": Vector2i(102, 19), "kind": "trolley"},
 	{"type": "vent", "cell": Vector2i(103, 13)},
 	{"type": "bgdoor", "cell": Vector2i(100, 18)},
+	{"type": "hide", "cell": Vector2i(104, 19), "kind": "tarp"},
 	{"type": "backdoor", "cell": Vector2i(132, 19), "id": "b3_b2", "to": "b2_b3"},
 	{"type": "line", "cell": Vector2i(137, 19), "id": "stay_low"},
 	{"type": "tube", "cell": Vector2i(135, 16)},
 	{"type": "vent", "cell": Vector2i(144, 16)},
 	{"type": "bggrate", "cell": Vector2i(150, 17)},
 	{"type": "landmark", "cell": Vector2i(152, 19), "kind": "boiler"},
+	{"type": "hide", "cell": Vector2i(150, 19), "kind": "cupboard"},
 	{"type": "zonemark", "cell": Vector2i(154, 19), "zone": 1},
 	{"type": "zonemark", "cell": Vector2i(157, 19), "zone": 2},
 	{"type": "hush", "cell": Vector2i(160, 19)},
@@ -189,6 +194,7 @@ const DECOR := [
 	{"type": "arm", "cell": Vector2i(165, 19), "harmless": true},
 	{"type": "tube", "cell": Vector2i(169, 14)},
 	{"type": "landmark", "cell": Vector2i(171, 19), "kind": "cone"},
+	{"type": "hide", "cell": Vector2i(162, 19), "kind": "pipe"},
 	{"type": "backdoor", "cell": Vector2i(178, 19), "id": "z21_z23", "to": "z23_z21"},
 	{"type": "bgdoor", "cell": Vector2i(158, 18)},
 	{"type": "ladder", "cell": Vector2i(174, 10)},
@@ -202,11 +208,13 @@ const DECOR := [
 	{"type": "line", "cell": Vector2i(213, 19), "id": "stay_low"},
 	{"type": "glimpse", "cell": Vector2i(227, 19), "mode": "eye"},
 	{"type": "landmark", "cell": Vector2i(210, 19), "kind": "radio"},
+	{"type": "hide", "cell": Vector2i(221, 19), "kind": "pallet"},
 	{"type": "backdoor", "cell": Vector2i(228, 19), "id": "z23_z24", "to": "z24_z23"},
 	{"type": "tube", "cell": Vector2i(222, 16)},
 	{"type": "backdoor", "cell": Vector2i(253, 19), "id": "z24_z23", "to": "z23_z24"},
 	{"type": "landmark", "cell": Vector2i(256, 19), "kind": "clock", "above_floor": 46},
 	{"type": "hush", "cell": Vector2i(257, 19)},
+	{"type": "hide", "cell": Vector2i(255, 19), "kind": "tarp"},
 	{"type": "backdoor", "cell": Vector2i(261, 19), "id": "z24_z25", "to": "z25_z24", "look": "metal"},
 	{"type": "bgdoor", "cell": Vector2i(264, 18)},
 	{"type": "worklight", "cell": Vector2i(269, 14), "id": "sil_light", "size": 288, "energy": 1.3, "pool": 60, "reveals": true},
@@ -217,11 +225,13 @@ const DECOR := [
 	{"type": "cable", "cell": Vector2i(307, 19), "to_x": 312, "above_floor": 30, "sag": 5},
 	{"type": "switch", "cell": Vector2i(305, 19), "id": "passage_door"},
 	{"type": "story", "cell": Vector2i(309, 19), "kind": "stock_cage"},
+	{"type": "hide", "cell": Vector2i(312, 19), "kind": "cage"},
 	{"type": "sprite", "cell": Vector2i(313, 19), "name": "valve_wheel", "above_floor": 34},
 	{"type": "pipe", "cell": Vector2i(296, 19), "to_x": 315, "below_ceiling": 10},
 	{"type": "vent", "cell": Vector2i(302, 13)},
 	{"type": "backdoor", "cell": Vector2i(339, 19), "id": "z26_z24", "to": "z24_z26"},
 	{"type": "door", "cell": Vector2i(345, 19), "id": "passage_door"},
+	{"type": "hide", "cell": Vector2i(342, 19), "kind": "cupboard"},
 	{"type": "checkpoint", "cell": Vector2i(347, 19)},
 	{"type": "line", "cell": Vector2i(348, 19), "id": "doing_so_well"},
 	{"type": "sprite", "cell": Vector2i(351, 19), "name": "red_door"},
@@ -234,6 +244,7 @@ const DECOR := [
 	{"type": "backdoor", "cell": Vector2i(399, 19), "id": "a1_a2", "to": "a2_a1"},
 	{"type": "backdoor", "cell": Vector2i(423, 19), "id": "a2_a1", "to": "a1_a2"},
 	{"type": "tube", "cell": Vector2i(427, 14)},
+	{"type": "hide", "cell": Vector2i(426, 19), "kind": "pipe"},
 	{"type": "water", "cell": Vector2i(431, 20), "to_x": 436},
 	{"type": "arm", "cell": Vector2i(439, 19), "floor": true},
 	{"type": "vent", "cell": Vector2i(441, 14)},
@@ -243,6 +254,7 @@ const DECOR := [
 	{"type": "backdoor", "cell": Vector2i(469, 19), "id": "a3_a2", "to": "a2_a3"},
 	{"type": "hush", "cell": Vector2i(471, 19)},
 	{"type": "landmark", "cell": Vector2i(477, 19), "kind": "mannequin"},
+	{"type": "hide", "cell": Vector2i(474, 19), "kind": "shelf"},
 	{"type": "tube", "cell": Vector2i(488, 11)},
 	{"type": "bgdoor", "cell": Vector2i(492, 18)},
 	{"type": "backdoor", "cell": Vector2i(496, 19), "id": "a3_a5", "to": "a5_a3"},
@@ -275,6 +287,7 @@ const DECOR := [
 	{"type": "tube", "cell": Vector2i(659, 11)},
 	{"type": "bgdoor", "cell": Vector2i(662, 18)},
 	{"type": "landmark", "cell": Vector2i(671, 19), "kind": "trolley"},
+	{"type": "hide", "cell": Vector2i(676, 19), "kind": "cupboard"},
 	{"type": "tube", "cell": Vector2i(674, 11)},
 	{"type": "backdoor", "cell": Vector2i(680, 19), "id": "c3_c4", "to": "c4_c3"},
 	{"type": "backdoor", "cell": Vector2i(705, 19), "id": "c4_c3", "to": "c3_c4"},
@@ -383,6 +396,7 @@ var _landmarks: Array = []
 var _door_busy := false
 var foreground: Node2D
 const BACK_DOOR_SCRIPT := preload("res://scenes/props/back_door.gd")
+const HIDING_SCRIPT := preload("res://scenes/props/hiding_spot.gd")
 const LANDMARK_SCRIPT := preload("res://scenes/props/landmark.gd")
 const STORY_SCRIPT := preload("res://scenes/props/story_prop.gd")
 const BACK_DETAIL_SCRIPT := preload("res://scenes/props/back_detail.gd")
@@ -734,6 +748,11 @@ func _place_decor(d: Dictionary) -> void:
 			_place_trigger({"line": d.id}, Vector2(x + TILE * 0.5, floor_y))
 		"checkpoint":
 			_place_trigger({"checkpoint": true}, Vector2(x + TILE * 0.5, floor_y))
+		"hide":
+			var hs: HidingSpot = HIDING_SCRIPT.new()
+			hs.kind = d.kind
+			hs.position = Vector2(x + TILE * 0.5, floor_y)
+			props.add_child(hs)
 		"zonemark":
 			_place_trigger({"zone": int(d.zone), "repeat": true}, Vector2(x + TILE * 0.5, floor_y))
 		"backdoor":

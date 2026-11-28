@@ -235,7 +235,7 @@ func _physics_process(delta: float) -> void:
 
 
 func _check_grab(player) -> void:
-	if player == null or player.held:
+	if player == null or player.held or player.is_hidden:
 		return
 	var feet := to_local(player.global_position)
 	if absf(feet.x - _tip.x) < 7.0 and absf(feet.y - _tip.y) < 10.0 and player.is_on_floor():

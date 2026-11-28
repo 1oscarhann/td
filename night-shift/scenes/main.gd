@@ -134,6 +134,15 @@ func _debug_text() -> String:
 		lines.append("SECTION %s (zone %d)  doors: %s" % [sec.id, int(sec.zone), ", ".join(doors) if doors.size() > 0 else "none"])
 	lines.append("torch %s  narrator cd %.0fs" % ["on" if player.torch.is_on else "off",
 			Narrator.cooldown_left()])
+	if player.is_hidden and player.hiding_spot != null:
+		var seen: bool = player.hiding_spot.seen_going_in
+		lines.append("[color=#7fd8ff]HIDDEN: yes (%s)[/color]   HOLDING BREATH: %s   SAW YOU GO IN: %s   breathing heard within %d px" % [
+				player.hiding_spot.kind,
+				("%.1f / 4 s" % player.breath_held) if player.holding_breath else "no",
+				"[color=#ff4a3a]yes[/color]" if seen else "[color=#5dff7a]no[/color]",
+				int(player.hearing_radius())])
+	else:
+		lines.append("HIDDEN: no")
 	if thing != null and is_instance_valid(thing):
 		lines.append("[color=#8a8a8a]%s  lit %s %.1fs[/color]" % [thing.debug_text(),
 				GameState.is_lit(thing), GameState.get_lit_time(thing)])

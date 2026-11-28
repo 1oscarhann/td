@@ -7,6 +7,7 @@ extends Node2D
 ##                  while it hunts (and only this close)
 ##   red line       it can see you right now
 ##   orange X       where it last had you (while it knows or is searching)
+##   faint white    60 px: inside it, its silhouette shows in the dark
 
 const HEAR := Color(0.35, 0.85, 1.0, 0.85)
 const SIGHT := Color(1.0, 0.9, 0.3, 0.85)
@@ -38,6 +39,10 @@ func _draw() -> void:
 	var font := ThemeDB.fallback_font
 	var ear := to_local(thing.global_position + Vector2(0, -20))
 	var eye := to_local(info.eye as Vector2)
+	# Visibility in the dark: its silhouette fades in inside this circle.
+	var root := to_local(thing.global_position)
+	draw_arc(root, WedgedThing.NIGHT_RANGE, 0.0, TAU, 64, Color(1, 1, 1, 0.22), 1.0)
+	draw_string(font, root + Vector2(-14, -WedgedThing.NIGHT_RANGE - 3.0), "seen %d" % int(WedgedThing.NIGHT_RANGE), HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(1, 1, 1, 0.35))
 	var hearing: float = info.hearing
 	var sight: float = info.sight
 	if hearing > 0.0:

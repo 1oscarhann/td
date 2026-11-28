@@ -75,6 +75,16 @@ var _room_mid_y := 0.0
 var _shake := 0.0
 var _shake_left := 0.0
 
+# Hiding (round 2 phase 4). See HidingSpot.
+var is_hidden := false
+var hiding_spot: HidingSpot = null
+var holding_breath := false
+var breath_held := 0.0           # seconds this breath has been held
+const BREATH_MAX := 4.0
+var _breath_t := 0.0             # time to the next breath sound
+var _breath_in := true
+var _gasp_cd := 0.0
+
 @onready var torch: Torch = $Torch
 @onready var stand_shape: CollisionShape2D = $StandShape
 @onready var crouch_shape: CollisionShape2D = $CrouchShape
@@ -105,6 +115,9 @@ func _physics_process(delta: float) -> void:
 	_measure_room()
 	if input_locked:
 		_locked_move(delta)
+		return
+	if is_hidden:
+		_hidden_move(delta)
 		return
 	if Input.is_action_just_pressed("torch_toggle") and not interacting:
 		torch.toggle()
@@ -141,6 +154,15 @@ func _update_camera(delta: float) -> void:
 			feet + CAMERA_FLOOR_MARGIN - view.y * 0.5,   # floor stays in view
 			feet - STAND_HEIGHT - 10.0 + view.y * 0.5)   # head stays in view
 	var target := Vector2(m.x * camera_lead, target_y - feet)
+	var zoom := 1.0
+	if is_hidden and hiding_spot != null:
+		if hiding_spot.kind in ["shelf", "pallet"]:
+			target = Vector2(0, -16)        # floor level: its legs go past at eye level
+			zoom = 1.3
+		else:
+			target = Vector2(0, -30)
+			zoom = 1.15
+	camera.zoom = camera.zoom.lerp(Vector2(zoom, zoom), clampf(delta * 3.0, 0.0, 1.0))
 	camera.position = camera.position.lerp(target, clampf(delta * 4.0, 0.0, 1.0))
 	if _shake_left > 0.0:
 		_shake_left -= delta
@@ -149,6 +171,102 @@ func _update_camera(delta: float) -> void:
 	else:
 		_shake = 0.0
 		camera.offset = Vector2.ZERO
+
+
+# ------------------------------------------------------------------------ hiding
+
+func hide_in(spot: HidingSpot) -> void:
+	if is_hidden:
+		return
+	interacting = false
+	_active_interactable = null
+	prompt.set_state(false, 0.0)
+	velocity = Vector2.ZERO
+	if crouching:
+		_set_crouch(false)
+	global_position = spot.hide_point()
+	spot.set_occupied(true, false)
+	# The Thing decides whether it saw you go in (it marks the spot), while
+	# you're still in view.
+	GameState.player_hiding.emit(spot)
+	is_hidden = true
+	hiding_spot = spot
+	holding_breath = false
+	breath_held = 0.0
+	_gasp_cd = 0.0
+	_breath_t = 1.0
+	torch.release_aim()
+	torch.set_on(false)                 # off, and it stays off in here
+	var vis: Node2D = $Visual
+	vis.visible = not spot.is_enclosed()
+	if spot.kind in ["shelf", "pallet"]:
+		vis.rotation = -PI * 0.5 * float(facing)    # lying flat
+		vis.position = Vector2(-float(facing) * 14.0, -2.0)
+	AudioDirector.play_at("scrape", global_position, -20.0, 0.1, 300.0, 1.6)
+	_set_hide_view(spot.kind)
+
+
+func leave_hiding(silent := false) -> void:
+	if not is_hidden:
+		return
+	is_hidden = false
+	holding_breath = false
+	var vis: Node2D = $Visual
+	vis.visible = true
+	vis.rotation = 0.0
+	vis.position = Vector2.ZERO
+	if hiding_spot != null:
+		hiding_spot.set_occupied(false)
+		global_position = hiding_spot.hide_point()
+	hiding_spot = null
+	if not silent:
+		AudioDirector.play_at("scrape", global_position, -20.0, 0.1, 300.0, 1.4)
+	_set_hide_view("")
+
+
+func _set_hide_view(kind: String) -> void:
+	var scene := get_tree().current_scene
+	if scene != null and scene.has_node("UI") and scene.get_node("UI").has_method("set_hide_view"):
+		scene.get_node("UI").set_hide_view(kind)
+
+
+## Inside a hiding spot: still, dark, breathing. E gets you out; hold Shift to
+## hold your breath (max 4 s, then a gasp it can hear).
+func _hidden_move(delta: float) -> void:
+	velocity = Vector2.ZERO
+	idle_time = 0.0
+	if Input.is_action_just_pressed("interact"):
+		leave_hiding()
+		return
+	_gasp_cd = maxf(0.0, _gasp_cd - delta)
+	var want_hold := Input.is_action_pressed("run") and _gasp_cd <= 0.0
+	if want_hold and not holding_breath:
+		holding_breath = true
+		breath_held = 0.0
+	if holding_breath:
+		breath_held += delta
+		if breath_held >= BREATH_MAX:
+			# Can't any more: a loud, ragged gasp.
+			holding_breath = false
+			breath_held = 0.0
+			_gasp_cd = 2.0
+			_breath_t = 0.5
+			AudioDirector.play_at("gasp", global_position, -2.0, 0.05, 700.0)
+			GameState.make_noise(global_position, 170.0, "gasp")
+		elif not want_hold:
+			holding_breath = false
+			breath_held = 0.0
+			_breath_t = 0.4
+			AudioDirector.play_at("exhale", global_position, -20.0, 0.08, 300.0)
+		return
+	# Breathing: slow and quiet, faster and louder as the tension rises.
+	_breath_t -= delta
+	if _breath_t <= 0.0:
+		var tn: float = GameState.tension
+		_breath_t = lerpf(1.5, 0.6, tn) if _breath_in else lerpf(1.8, 0.7, tn)
+		AudioDirector.play_at("breath_in" if _breath_in else "breath_out", global_position,
+				lerpf(-30.0, -14.0, tn), 0.08, 320.0)
+		_breath_in = not _breath_in
 
 
 ## Middle of the open space at the player's x (floor-to-ceiling raycasts).
@@ -172,6 +290,8 @@ func _measure_room() -> void:
 
 ## Teleport to a checkpoint and reset transient state.
 func respawn(pos: Vector2) -> void:
+	if is_hidden:
+		leave_hiding(true)
 	global_position = pos
 	velocity = Vector2.ZERO
 	_set_climbing(false, null)
@@ -197,6 +317,9 @@ func stop_climbing() -> void:
 ## How far away something can hear you right now: depends only on how you're
 ## moving. Standing still in the dark, crouched, you're nearly silent.
 func hearing_radius() -> float:
+	if is_hidden:
+		# Your breathing: barely anything calm, more when you're scared. Held: nothing.
+		return 0.0 if holding_breath else lerpf(8.0, 36.0, GameState.tension)
 	if climbing:
 		return climb_noise
 	if absf(velocity.x) < 4.0:

@@ -6,12 +6,20 @@ extends CanvasLayer
 @onready var fade_rect: ColorRect = $Fade
 @onready var card: Label = $Card
 @onready var debug_label: Label = $Debug
+const HIDE_VIEW := preload("res://scenes/ui/hide_view.gd")
 
 var _debug_rich: RichTextLabel
 var _pacing_rich: RichTextLabel
 
 
+var _hide_view: Control
+
+
 func _ready() -> void:
+	_hide_view = HIDE_VIEW.new()
+	_hide_view.visible = false
+	add_child(_hide_view)
+	move_child(_hide_view, 0)          # under the fade: death still goes black over it
 	_debug_rich = _make_overlay(Vector2(4, 4), 372.0)
 	_pacing_rich = _make_overlay(Vector2(640 - 4 - 188, 4), 188.0)
 
@@ -61,6 +69,11 @@ func show_card(text: String) -> void:
 	card.modulate.a = 0.0
 	card.visible = true
 	create_tween().tween_property(card, "modulate:a", 0.8, 2.0)
+
+
+## Inside a hiding spot: what you see from in there ("" = out).
+func set_hide_view(kind: String) -> void:
+	_hide_view.set_kind(kind)
 
 
 ## F3. `text` is BBCode.

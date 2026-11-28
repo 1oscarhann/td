@@ -14,8 +14,7 @@ extends Area2D
 ## thread, hangs there turning, and climbs back up. Lit, it runs in jerky
 ## dash-stop-dash bursts.
 ##
-## Creature layer + Light Only material for the torch pass, plus the night pass
-## (a black spider with cold edges) so you see them in the dark. Root sits on the ceiling line; it hangs upside down from it.
+## Creature layer + Light Only material: only your torch shows them. Root sits on the ceiling line; it hangs upside down from it.
 
 enum State { CRAWL, FLEE, HIDDEN }
 
@@ -50,8 +49,7 @@ var _fled := 0.0
 
 
 func _ready() -> void:
-	# Always visible: the night pass (CreatureDraw.add_night_pass).
-	_night = CreatureDraw.add_night_pass(self, _paint)
+	# Torch-only (round 2): no night pass. (_paint still serves both, if wanted.)
 	collision_layer = GameState.LAYER_CREATURES
 	collision_mask = 0
 	light_mask = GameState.LIGHT_CREATURES

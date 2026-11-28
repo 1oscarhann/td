@@ -19,6 +19,8 @@ signal player_caught(by: Node)
 signal zone_changed(zone: int)
 ## A REAL creature encounter happened (Pacing resets its quiet timer on this).
 signal encounter(kind: String)
+## The player is getting into a hiding spot (the Thing decides if it saw).
+signal player_hiding(spot: Node)
 
 # --- Physics layers (bit values). Keep in sync with [layer_names] in project.godot.
 const LAYER_WORLD := 1           # layer 1: tiles, panel blockers

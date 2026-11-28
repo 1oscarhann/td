@@ -1,6 +1,65 @@
 # Night Shift: progress log
 
-## Test this first: Round 2, Phase 3 (the level is a network now)
+## Test this first: Round 2, Phase 4 (hiding) + the new dark rule
+
+F3 on: a HIDDEN line (spot kind, HOLDING BREATH x/4 s, SAW YOU GO IN yes/no,
+how far your breathing carries) and the Thing's NEXT says "stopped outside your
+hiding spot" / "coming to pull you out".
+
+**The dark (your rule, done before this phase):**
+1. **Torch off in zone 3: you can't see the Thing at all**, until it's within
+   60 px.
+   - Its silhouette fades in: barely there at 60, a clear shape at 20.
+   - F3 draws a faint white circle at 60 px round it.
+2. **The eye still glints from far away** when your torch points within ~30
+   degrees of it (out to 340 px). Torch on it: full detail as before.
+3. **Ceiling Arms, spiders and the leg in the vent are torch-only again.** Lure
+   and Cables are unchanged. All the new animation stays.
+
+**Hiding:**
+4. **Where:**
+   - the shop: the chest freezer
+   - B1: under the shelving, under the stairs
+   - B2: behind a tarp
+   - B3: the boiler cupboard
+   - Z2-1: a drain pipe (a dead end)
+   - Z2-3: under the pallets
+   - Z2-4: behind a tarp
+   - Z2-5: behind the stock cage
+   - Z2-6: a boiler cupboard
+   - A2: a drain pipe
+   - A3: under the shelving (the Thing's room)
+   - C3: a boiler cupboard (the Thing's room)
+   - zone 4: none
+5. **Hold E right next to one to get in, E again to get out.** There's no
+   glow, just the small interact hint when you're touching it.
+6. **Inside:** the torch goes off and won't come on, and the view changes:
+   - under shelves or pallets: the camera drops to the floor and the shelf
+     blacks out the top, so its legs go past at eye level
+   - a tarp: black but for the gap down the middle
+   - a cage: the mesh, close up
+   - under the stairs: slanted treads
+   - a pipe: a round mouth
+   - a cupboard: slats
+   - the freezer: one crack under the lid
+7. **Breathing:** you hear yourself breathe, slow when calm, faster and louder
+   as tension rises.
+   - It carries 8 px calm, up to ~36 px scared.
+   - If the Thing's within that, it hears you.
+8. **Hold Shift to hold your breath** when it's right there. Max 4 s, then you
+   gasp: loud, and it hears it across the room. Let go early and you exhale
+   quietly.
+9. **If it didn't see you go in:**
+   - it might stop outside (about 50 px off, out of breathing range) for 2-6 s,
+     sniffing, head turned your way, then move on
+   - when it walks over your spot, hold your breath
+10. **If it saw you go in** (it was hunting you, could see you, or had just
+    noticed you): it walks up and pulls you out. That's a death. Hiding isn't
+    a panic button: break its line first, then hide.
+11. **Did it feel tense or fiddly?** Is 4 s of held breath too short/long? Do
+    the views read?
+
+## Previous checklist: Round 2, Phase 3 (the level is a network now)
 
 F3 on helps: its SECTION line says where you are and where each door goes.
 
@@ -1500,6 +1559,82 @@ is only how it moves.
   won't walk over you, and in a 30-tile room it hovers. A person would edge
   past it. The bot just waits.
 
+### Round 2: the dark rule (your change before Phase 4)
+
+- **The Thing:**
+  - The night pass is now invisible beyond 60 px (horizontal distance to you).
+    Inside 60 px it fades in: ~0.13 at 60, full at 20 (`WedgedThing.night_alpha()`).
+  - The glint counts within ~30 degrees of the beam (the cone's 20 + 10 of
+    slack) out to 340 px.
+  - F3: a faint 60 px circle.
+- **Ceiling Arms, spiders, the leg:** no night pass, torch only. Their `_paint`
+  stays shared, so it's one line to bring it back.
+- **The Lure and Cables** are unchanged. All the animation work stays.
+
+### Round 2, Phase 4: hiding
+
+- **`HidingSpot`** (`scenes/props/hiding_spot.gd`): kinds shelf, pallet, tarp,
+  cage, stairs, pipe, cupboard, freezer. Hold-E to get in (0.3 s); it records
+  `occupied` and `seen_going_in`. The level places them with "hide" decor (13
+  spots).
+- **Player:**
+  - `hide_in()` and `leave_hiding()`.
+  - While hidden: no movement and the torch is off; E gets you out, Shift
+    holds your breath (`BREATH_MAX` 4 s).
+  - On a gasp: `make_noise(170 px, "gasp")`.
+  - Breathing sounds (synthesised breath in/out, exhale, gasp) go from -30 to
+    -14 dB with tension.
+  - `hearing_radius()` while hidden: 0 holding, else 8-36 px with tension.
+  - Camera: floor level and zoom 1.3 under shelves, 1.15 elsewhere.
+  - The sprite is hidden in enclosed spots and lies flat under shelves.
+- **The view from inside:** `scenes/ui/hide_view.gd`, under the fade (death
+  still goes black over it).
+- **The Thing:**
+  - When you get in, `_on_player_hiding` decides if it saw. Sight works,
+    noticing you counts, hunting and tracking you counts.
+  - Hidden and not seen = can't be seen. Hearing still works (your
+    breathing).
+  - If it hears you in there (a notice within 40 px of your spot), the spot
+    counts as found.
+  - `_check_hidden`: found -> it pulls you out (caught) when it reaches the
+    spot. Not found -> a 65% chance to stop outside (within 56 px) for 2-6 s,
+    head turned to the spot.
+- **Fixed on the way:** the Phase 2 "turn away from you while the gate's shut"
+  rule made the Thing dither on top of you after walking over you (every
+  target counted as crossing you). It now only blocks targets while it's
+  still on its way to you.
+- **Arms and Cables** don't grab you while you're hidden.
+- **F3:**
+  - a HIDDEN line (kind, held breath, SAW YOU GO IN, breath range)
+  - Thing WHY gains "heard you breathing" and "heard you gasp"
+  - Thing NEXT gains "stopped outside your hiding spot, moving on in x s" and
+    "coming to pull you out of the <kind>"
+- **New test `hide_test.gd` (4/4):**
+  - not seen + holding your breath as it passes: survives
+  - not seen + breathing: heard, pulled out
+  - seen going in: pulled out
+  - holding too long: gasp, found, pulled out
+- **Regressions:** AI 18/18, systems 5/5, arm, teaching arm, Cable, leg, death.
+  - The systems test's flicker check now waits 4 s of time, not 240 frames
+    (it was flaky on a busy machine).
+- **The bot uses spots:**
+  - It hides when the Thing is coming its way (or has lost track of it) and a
+    spot is within 130 px on its side.
+  - It holds its breath when the Thing's within 46 px, gets out once it's gone.
+  - It counts a hide as "saved" only if the Thing came within 46 px and left.
+
+- **Bot results (seed 11 / seed 29):**
+  - Seed 11: 6.5 min to the ending, 9 encounters, average gap 32 s, 1 death
+    (zone 4, which has no spots).
+    - Spot hides: 0. Each time the Thing came at it there was no spot within
+      130 px on the right side, so it crouched in the dark like before.
+  - Seed 29: 6.4 min, 8 encounters, average gap 41 s, 1 death (zone 4).
+    - Spot hides: 4. Once (the C3 cupboard) the Thing came within 46 px and
+      walked past: hiding saved it. 3 times the Thing never came close.
+    - Caught while hidden: 0.
+  - Hiding never got the bot caught. But the bot only hides from a Thing that
+    hasn't seen it, which is the safe case. The lethal case ("it saw you go
+    in") is proven by hide_test, not by the bot.
 ## Untested
 - Audio, by ear (no sound card here).
 - Real input feel: mouse aiming, camera lean, crouch timing.
@@ -1547,19 +1682,16 @@ is only how it moves.
   door mid-chase also loses it. Say if you want it to follow you through.
 - **The hidden test arena** at the end of the map is test-only (no doors). Delete
   the TEST section in `tools/gen_network.py` if you'd rather not have it.
-- **Round 2 Phase 8 vs "visible without the torch":** two of the Phase 8 ideas
-  assume the Thing is invisible outside the beam:
-  - "closer when you look back"
-  - "edge of the light: a leg tip at the beam's edge"
-
-  Now it's a silhouette in the dark, so you'd SEE it creep closer, and the edge
-  of the beam reveals detail, not existence. Options when we get there:
-  - (a) it only creeps while it's off-screen or behind you
-  - (b) it creeps in the dark, but in stop-motion jumps only while your beam is
-    off it (you see the result, never the motion)
-  - (c) bring back torch-only visibility for the Thing alone
-
-  My pick is (b). Say before Phase 8.
+- **Phase 8, decided by you:**
+  - "Closer when you look back" and "edge of the light" go in as originally
+    written (the Thing is invisible beyond 60 px again).
+  - Plus stop-motion jumps while it's inside the close-range (60 px)
+    silhouette zone.
+- **Hiding is lethal if it saw you go in.** "Saw" includes the moment it has
+  just noticed you, and any time it's hunting you and can hear or see you. The
+  play is to break its line (run, go dark, round a door), then hide.
+- **Breath range 8-36 px with tension:** calm, you can lie under it; scared,
+  you have to hold. Your "louder as tension rises", made into a rule.
 - **"The hand thing" = the Ceiling Arm** (and the floor-grate arm, same
   creature). Black with an oily sheen, so it reads in your beam instead of
   vanishing into the brick. Pure flat black was unreadable on my renders.

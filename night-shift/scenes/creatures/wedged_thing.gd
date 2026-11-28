@@ -10,10 +10,11 @@ extends Area2D
 ## low tunnel it's crammed in, head bent against the ceiling, shoulder spikes
 ## scraping it, legs splayed wider.
 ##
-## VISIBILITY: always visible as a black silhouette with a cold edge and a pale
-## eye (the night pass); the torch reveals the real skin and detail (the root
-## has a Light Only material on the creature light mask). Darkness hides
-## detail, not existence.
+## VISIBILITY (round 2): in your beam, full detail (the root has a Light Only
+## material on the creature light mask). In the dark it's invisible beyond
+## 60 px, except the pale eye glinting back when your torch points within ~30
+## degrees of it. Within 60 px its night silhouette fades in: barely there at
+## 60, clearly a shape at 20 (night_alpha()).
 ## ANIMATION: procedural, in layers (springs, IK legs with a gait, verlet arms,
 ## acting per state). See the rig section.
 ##
@@ -147,6 +148,9 @@ var notice_reason := ""
 ## The same, in plain words for the F3 overlay ("heard running", "saw torch"...).
 var notice_why := ""
 var _last_known_age := 0.0
+## Hiding (round 2 phase 4).
+var _stop_outside := 0.0      # stopped outside your hiding spot, sniffing
+var _spot_cd := 0.0
 
 # Senses and memory.
 var _last_known := Vector2.ZERO
@@ -194,6 +198,7 @@ func _ready() -> void:
 	# Always visible: the night pass (see the drawing section).
 	_night_node = CreatureDraw.add_night_pass(self, func(ci): _paint(ci, true), false)
 	GameState.noise_made.connect(_on_noise)
+	GameState.player_hiding.connect(_on_player_hiding)
 	scrape.stream = AudioDirector.get_stream("scrape")
 	scrape.bus = AudioDirector.WORLD_BUS
 	scrape.volume_db = -60.0
@@ -386,6 +391,7 @@ func _physics_process(delta: float) -> void:
 	_update_shape()
 	_update_audio(delta)
 	_check_events(player.global_position)
+	_check_hidden(player, delta)
 	_check_catch()
 	_redraw()
 
@@ -407,6 +413,12 @@ func _wake() -> void:
 
 ## Unaware. Wanders, pauses, listens.
 func _patrol(delta: float, lit: bool, player: Player) -> void:
+	if _stop_outside > 0.0:
+		_stop_outside -= delta
+		target_x = global_position.x
+		if _perceived and _hears(player):
+			_notice(player.global_position, "heard")
+		return
 	if lit or _beam_on_me:
 		# The light holds it still, and if it stays on it, it notices.
 		_light_seen += delta
@@ -465,6 +477,12 @@ func _chase(delta: float, lit: bool) -> void:
 
 ## Lost you. Goes where it last had you, then sniffs about.
 func _search(delta: float, lit: bool, player: Player) -> void:
+	if _stop_outside > 0.0:
+		_stop_outside -= delta
+		target_x = global_position.x
+		if _perceived:
+			_notice(player.global_position, "heard")
+		return
 	if lit:
 		_notice(player.global_position, "light", "saw torch")   # the light came from somewhere
 		return
@@ -493,6 +511,9 @@ func _notice(at: Vector2, reason := "", why := "") -> void:
 		return
 	notice_reason = reason
 	notice_why = why if why != "" else _why_for(reason)
+	var hp = GameState.player
+	if hp != null and hp.is_hidden and hp.hiding_spot != null and absf(at.x - hp.hiding_spot.global_position.x) < 40.0:
+		hp.hiding_spot.seen_going_in = true          # it heard you in there
 	GameState.mark_encounter("thing", "thing", 15.0)
 	_set_last_known(at)
 	_light_seen = 0.0
@@ -528,6 +549,8 @@ func _why_for(reason: String) -> String:
 	var p = GameState.player
 	match reason:
 		"heard":
+			if p != null and p.is_hidden:
+				return "heard you breathing"
 			return "heard running" if p != null and p.running else "heard footsteps"
 		"noise":
 			match GameState.last_noise_kind:
@@ -539,6 +562,8 @@ func _why_for(reason: String) -> String:
 					return "heard running"
 				"climbing":
 					return "heard you on the stairs"
+				"gasp":
+					return "heard you gasp"
 			return "heard footsteps"
 		"light":
 			return "light held on it"
@@ -625,6 +650,11 @@ func debug_info() -> Dictionary:
 				next = "heading to where it lost you (x=%d)" % int(_last_known.x)
 			else:
 				next = "searching your hiding spot, giving up in %.1f s" % maxf(0.0, search_time - _sniff_time)
+	if p != null and p.is_hidden and p.hiding_spot != null:
+		if p.hiding_spot.seen_going_in and state != State.DORMANT:
+			next = "coming to pull you out of the %s" % p.hiding_spot.kind
+		elif _stop_outside > 0.0:
+			next = "stopped outside your hiding spot, moving on in %.1f s" % _stop_outside
 	var sight := 0.0
 	if state != State.DORMANT:
 		sight = sight_torch if torch_on else (sight_dark if state == State.CHASE else 0.0)
@@ -634,6 +664,40 @@ func debug_info() -> Dictionary:
 	return {"state": st, "knows": knows, "knows_level": level, "why": why, "can_see": can_see,
 			"can_hear": can_hear, "distance": dist, "next": next, "sight": sight, "hearing": hearing,
 			"eye": global_position + (_body_points().eye as Vector2), "last_known": _last_known}
+
+
+## You got into a hiding spot. Did it see you go in? (You weren't hidden yet:
+## sight works as normal. Hunting you and still tracking you counts.)
+func _on_player_hiding(spot) -> void:
+	if puppet or state == State.DORMANT or GameState.player == null:
+		return
+	var p = GameState.player
+	var saw: bool = _sees(p) or state == State.NOTICED or (state == State.CHASE and _perceived)
+	if saw:
+		spot.seen_going_in = true
+		_set_last_known(spot.global_position)
+
+
+## You're hidden. If it saw you go in (or heard you in there), it comes and
+## pulls you out. If not, it might stop outside for a few seconds, then go.
+func _check_hidden(player, delta: float) -> void:
+	_spot_cd = maxf(0.0, _spot_cd - delta)
+	if _caught or puppet or not player.is_hidden or player.hiding_spot == null:
+		return
+	var spot = player.hiding_spot
+	var dx: float = absf(spot.global_position.x - global_position.x)
+	if spot.seen_going_in and state != State.DORMANT and state != State.FROZEN and dx < 18.0 \
+			and absf(spot.global_position.y - global_position.y) < 60.0:
+		_caught = true
+		notice_why = "pulled you out of the %s" % spot.kind
+		GameState.player_caught.emit(self)
+		return
+	if not spot.seen_going_in and (state == State.PATROL or state == State.SEARCH) and _spot_cd <= 0.0 and dx < 56.0:
+		_spot_cd = 20.0
+		if randf() < 0.65:
+			_stop_outside = randf_range(2.0, 6.0)
+			_look_target = signf(spot.global_position.x - global_position.x) * 0.5
+			_look_timer = _stop_outside
 
 
 ## Noise system: boards, levers, footsteps.
@@ -662,6 +726,8 @@ func _hears(player: Player) -> bool:
 
 ## Can it see you? Barely in the dark; from far away if your torch is on.
 func _sees(player: Player) -> bool:
+	if player.is_hidden:
+		return player.hiding_spot != null and player.hiding_spot.seen_going_in
 	var torch_on: bool = GameState.torch != null and GameState.torch.is_on
 	var reach := sight_torch if torch_on else (sight_dark if state == State.CHASE else 0.0)
 	if reach <= 0.0:
@@ -708,11 +774,15 @@ func _pick_patrol_point(near_player: bool) -> void:
 	_patrol_goal = clampf(goal, lo, hi)
 
 
-## Would walking to `goal` take it within 200 px of the player at `px`?
+## Would walking to `goal` bring it to the player at `px` (on its way to you,
+## or ending within 200 px of you)? Once it's already on top of you (within
+## 40 px) nothing is blocked: it's leaving, let it.
 func _crosses_player(goal: float, px: float) -> bool:
-	var a := minf(global_position.x, goal) - 200.0
-	var b := maxf(global_position.x, goal) + 200.0
-	return px >= a and px <= b
+	var x := global_position.x
+	if absf(px - x) < 40.0:
+		return false
+	var ahead := signf(goal - x) == signf(px - x)
+	return ahead and (absf(goal - x) >= absf(px - x) - 200.0)
 
 
 ## Where it can get to from here: walk left and right with the same rules as
@@ -760,7 +830,8 @@ func _update_glint(delta: float) -> void:
 	_glint_check -= delta
 	if _glint_check <= 0.0:
 		_glint_check = 0.08
-		_glint_on = not silhouette and _torch_points_at_eye(glint_range, 0.0)
+		# Within ~30 degrees of the beam (the cone's 20 + 10 of slack).
+		_glint_on = not silhouette and _torch_points_at_eye(glint_range, deg_to_rad(10.0))
 		if _glint_on and not _seen_once and state != State.DORMANT:
 			_seen_once = true
 			Narrator.say("it_can_see_you")   # first time the eye glints
@@ -952,6 +1023,8 @@ func _check_catch() -> void:
 		return
 	for body in get_overlapping_bodies():
 		if body.is_in_group("player"):
+			if body.is_hidden:
+				return                                   # see _check_hidden
 			if state == State.PATROL:
 				_notice(body.global_position, "touch")   # walked into it: it knows now
 			elif state != State.NOTICED:
@@ -1478,7 +1551,25 @@ func _draw() -> void:
 func _redraw() -> void:
 	queue_redraw()
 	if _night_node != null:
+		_night_node.modulate.a = night_alpha()
 		_night_node.queue_redraw()
+
+
+## THE DARK (round 2): out of the beam it's invisible beyond 60 px, except the
+## eye glinting back at your torch. Within 60 px the night silhouette fades in:
+## barely there at 60, clearly a shape at 20. (Horizontal distance from you to
+## its centre line; the F3 gizmo draws the 60 px circle.)
+const NIGHT_RANGE := 60.0
+const NIGHT_FULL := 20.0
+func night_alpha() -> float:
+	var p = GameState.player
+	if p == null or not is_instance_valid(p):
+		return 0.0
+	if absf(p.global_position.y - global_position.y) > 120.0:
+		return 0.0
+	var d := absf(p.global_position.x - global_position.x)
+	# A faint edge at the very limit (~0.13 at 60 px), full at 20 px.
+	return clampf((NIGHT_RANGE + 6.0 - d) / (NIGHT_RANGE + 6.0 - NIGHT_FULL), 0.0, 1.0)
 
 
 func _c(lit: Color, night_col: Color) -> Color:
