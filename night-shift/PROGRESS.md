@@ -1573,6 +1573,9 @@ is only how it moves.
 - **Ceiling Arms, spiders, the leg:** no night pass, torch only. Their `_paint`
   stays shared, so it's one line to bring it back.
 - **The Lure and Cables** are unchanged. All the animation work stays.
+- **Phase 8 (your call):** "closer when you look back" and "edge of the
+  light" go in as originally written, plus stop-motion jumps while it's inside
+  the 60 px silhouette zone.
 
 ### Round 2, Phase 4: hiding
 
@@ -1670,177 +1673,48 @@ is only how it moves.
 - The Cable's coils round your ankle are subtle (a dark rubber cable on dark
   trousers). The drag and the taut, trembling line sell the grab more than the
   coils do.
-- **The Thing's "bent forward" is my take on your "spine pressed against the
-  ceiling":** the game sees it from the front (like your concept art), so
-  leaning forward shows as the head hanging down in front of the chest. Say if
-  you meant something else.
-- **Zone 3b's real arm sits inside the Thing's patrol.**
-  - On one seed the bot hid from the Thing right under it: the arm grabbed it.
-  - The next attempt, the Thing caught it while it was busy lighting the arm.
-  - It's a nasty combo but fair (the scratching warns you). Say if it's too
-    mean.
-- **The bot can't judge sound.** The 3.4x false-alarm ratio is a count, not a
-  feeling. Whether they read as "alive" or as noise is your call with
-  headphones.
-- Silences only come before SCRIPTED encounters. The Thing in zone 3 is
-  dynamic: its approach drops the hum within 240 px (Phase 1), but there's no
-  4-8 s silence before it finds you.
-- In 64 px corridors the Thing's head is bent nearly sideways by the ceiling, so
-  the one-eyed head reads less than in open rooms. It's meant to look crammed;
-  tell me if it reads wrong.
-- Zone 2's three Thing moments (eye, leg, silhouette) are close together. Phase 3
-  spreads them out.
-- The pipe texture repeats its bracket and rust spots every 16 px. Fine for now.
+- The pipe texture repeats its bracket and rust spots every 16 px.
+- **The bot dies once in zone 4 every run** (the third Lure's bite). It
+  ignores the cord-twitch tell a player would see, so this says nothing about
+  whether the tell reads.
 
 ## Decisions to check
-- **Phase 3 vs Phase 2:** the dense network plus the 40-110 s gate means a fast
-  player sees only 1-2 of zone 2's five encounters. Options:
-  - (a) keep it (rarer = scarier, and slower players get more)
-  - (b) gate zones 1-2 at 25-70 s
-  - (c) more backtracking in zone 2
+Only open questions. Everything you've answered or that's been fixed is gone.
 
-  Your call.
-- **The "deeper" door on the B1 landing** is how return trips reach the next
-  zone now. It keeps your zone order, and it gives the landing's changes a
-  reason to exist.
-- **Back-wall doors are an escape:** the Thing can't follow you through one.
-  That's how the climax ends (you make the far door, it stops). Elsewhere a
-  door mid-chase also loses it. Say if you want it to follow you through.
-- **The hidden test arena** at the end of the map is test-only (no doors). Delete
-  the TEST section in `tools/gen_network.py` if you'd rather not have it.
-- **Phase 8, decided by you:**
-  - "Closer when you look back" and "edge of the light" go in as originally
-    written (the Thing is invisible beyond 60 px again).
-  - Plus stop-motion jumps while it's inside the close-range (60 px)
-    silhouette zone.
-- **Hiding is lethal if it saw you go in.** "Saw" includes the moment it has
-  just noticed you, and any time it's hunting you and can hear or see you. The
-  play is to break its line (run, go dark, round a door), then hide.
-- **Breath range 8-36 px with tension:** calm, you can lie under it; scared,
-  you have to hold. Your "louder as tension rises", made into a rule.
-- **"The hand thing" = the Ceiling Arm** (and the floor-grate arm, same
-  creature). Black with an oily sheen, so it reads in your beam instead of
-  vanishing into the brick. Pure flat black was unreadable on my renders.
-  - In the beam it's a black silhouette against lit brick. That works, but
-    only if you get to see it, hence the 0.35 s freeze.
-  - Under a floodlight (not something the game has) it's nearly invisible on
-    dark brick.
-- **The scarier torch keeps the same gameplay cone** (40 degrees, 120 px). Only
-  the look changed: a hotter, smaller centre, a dirty spill, brownouts, lag,
-  motes. A smaller real cone would have changed every creature's balance.
-- **The third Lure (zone 4) is a guaranteed death the first time.**
-  - Both bot runs died there. By then you've learned "lights lie", so the
-    honest-looking one baits you.
-  - It doesn't come back after the bite, and the checkpoint is ~30 s back.
-  - If that feels cheap, give it a tell (the cord twitching) or move the
-    checkpoint closer.
-- **The Thing passing over you counts as an encounter** (pacing only: it
-  doesn't know you're there).
-- **Length vs spacing:**
-  - Your two targets fight each other. 3-4x the route can't hold ~10
-    encounters each 60-90 s apart at walking speed; that needs ~8x.
-  - I kept your 60 s minimum for the build-up (zones 1-2, measured at full walking
-    speed). The underground ended up ~5x, not 3-4x. A real player who stops,
-    listens and crouches will take longer per gap, so 60-90 s in practice.
-  - If it drags, the stretches are easy to shorten.
-- **The teaching arm can't grab** (the doc: "taught safely first, then used for
-  real"). The real one waits in zone 3b.
-- **Zone 3 has one safe room** (in 3a), zone 3b doesn't, so it's one per zone.
-- **False alarm rate:** one every ~6-13 s of quiet. That's what 3x needed. They're
-  quiet sounds, so I hope it reads as "the tunnels are alive", not noise. Tune
-  `alarm_interval` in `pacing.gd`.
-- **Basement layout:** the doc puts the panel behind the storeroom shelving. I
-  followed you: the stairs lead down to the gas station's basement, and the
-  boarded-up entrance to the tunnels is down there.
-- **The teaching Ceiling Arm is still in the basement** (left end), and the doc
-  says arms are zone 2. I'll move it into the tunnels when Phase 3 re-paces the
-  route.
-- **Zone 2 glimpse order:** eye (right through the boards), then leg, then
-  silhouette. The doc says leg first, then eye. The eye down the tunnel works
-  best right as you open the boards. Phase 3 may reorder.
-- **The light while it's unaware** holds it still (the light rule stays
-  consistent), and 1.5 s of it means it notices. The old "notices a beam pointed
-  its way from 230 px" counts as light on it.
-- **Losing it** = 3 s with it neither hearing nor seeing you, which is your
-  rule in practice: get clear, torch off, crouch still. It goes to where it last
-  had you. If it gets there while still hunting, it finds you. If it's already
-  searching, it can walk right over you.
-- **Sight:** 48 px in the dark while it hunts, 420 px if your torch is on (your
-  light gives you away), none while searching in the dark.
-- **normal_gap 72** (was 84), so "75 px/s at normal gap" lands in normal
-  corridors:
-  - tight 48 px: ~50 px/s
-  - corridors 64-96: 67-100 px/s
-  - open rooms: 130+ px/s
-- **Hiding under it** is my addition. It's the doc's "hiding = darkness, stillness
-  and knowing the rules", and it makes the patrol passable in 1-D tunnels (you
-  can't walk round it).
-- **Pushed-from-inside panels are already broken open.** See "Fixed along the
-  way" above.
-- **"tap" = tap_1..6 for every tap** (Thing legs, Arm fingers, Cable tip), as
-  asked. `creature_taps_1..3` aren't used yet. They might suit the Thing's
-  "testing the floor" taps in Phase 4.
-- **The notice sting already plays** before Phase 2 exists: on waking and on
-  stalk->hunt. Phase 2 moves it into the NOTICED state.
-- **Ending C** (A + B), the doc's "strongest". Kept self-contained in
-  `scenes/ending/` so A-only is easy to cut back to.
-- **3 return trips** (open question 2/3/4). The man's 4 "return" stages fit into
-  3 trips: the third trip shows the storeroom stage on the first check and
-  "facing the camera" on the next.
-- **Sections connect through the stairs, not corridors.** Zones 3a, 3b and 4
-  are separate pieces of map reached by return trips. It's the doc's "endless is a
-  feeling" (the stairs never lead back where you came from).
-- **Lure 2 "choice":** the honest light hangs over the up-stair (the way on), the
-  Lure over a dead-end alcove. "not that one" plays on entry and could mean either.
-- **Lure 3 bites = death** (checkpoint). It doesn't come back after that.
-- **Resolution stays 640x360 / 44 px player.** The doc says 384x216 or 480x270
-  and a 24-32 px player, but you asked for 640x360 and 44 px later. Say if the doc
-  should win.
-- **Cable escape = hold the beam on it for 1 s** (doc open question: mash E /
-  light it / no escape). It fits pillar 1. Being held next to the Thing is the real
-  danger; a Cable alone can't kill you.
-- **The passage door is new progression I added** (doc: switches open doors).
-  It makes the open room more dangerous (you must pull a loud lever there).
-  Remove the two "switch"/"door" lines in `DECOR` to undo it.
-- **Per-zone palettes replace the single 12-colour palette** you asked for in
-  phase 2. The spec's palette table (and "look like a Steam game") needed it.
-  Each zone still uses a small set of ramps.
-- **Readability vs scary:** the ambient is tuned so walls stay readable on my
-  software renders. On a real monitor it may want ±10%: `ZONE_DARKNESS` in
-  `test_level.gd`, and grain/vignette in `post_fx.gd`.
-- **Zoom 1 at 640x360 brings back the rock bands.** The camera now shows ~40x22
-  tiles, so a 7-tile room fills about a third of the screen height. That's the
-  direct result of "zoom 1" and contradicts the earlier "rooms fill the screen"
-  ask. Pick one:
-  - (a) keep it (more context, smaller pixels)
+- **The Thing's "bent forward"** is my take on your "spine pressed against the
+  ceiling". The game sees it from the front (like your concept art), so
+  leaning forward shows as the head hanging down in front of the chest. Say if
+  you meant something else.
+- **In 64 px corridors** the ceiling bends its head nearly sideways, so the
+  one-eyed head reads less than in open rooms. It's meant to look crammed; say
+  if it reads wrong.
+- **Zone 3b's real arm (C2) is next to the Thing's room**, and with doors it
+  can now follow you into C2. Hiding from the Thing under the arm, or lighting
+  the arm with the Thing behind you, is a nasty combo, but the scratching warns
+  you. (C2's new tarp sits under the arm; arms don't grab hidden players.) Say
+  if it's too mean.
+- **Zoom 1 at 640x360** shows the rock above and below each room. Pick one:
+  - (a) keep it
   - (b) taller rooms
-  - (c) `zoom = Vector2(2, 2)` on the player Camera2D (crisper than before,
-    since the art is now finer)
-- **Rooms got taller to fit the 44 px player** (numbers above). The alternative,
-  a 44 px sprite on a 28 px collider, would have drawn your head through every
-  tunnel ceiling.
-- **The player uses 4 extra colours** (skin, skin shadow, hair, dulled hi-vis),
-  indices 12-15. The environment still uses only the 12-colour palette.
-- **Palette has 2 non-teal accents** (ochre, rust) inside the 12 colours, for
-  wood, crisp packets and signs. Without them, boards and packets read as grey mush.
-- **Extra tile types:** rock and side wall, on top of the 4 you listed. The level
-  needs something for solid rock and the side faces of walls.
-- **Milestone 2 scope is my guess.** The doc only defines milestone 1. I used
-  the doc's order: spiders, Act 0 + power cut, CCTV, Ceiling Arms.
-- **Act 0 jobs:** stack crisps, mop, fridge. The fridge job does nothing visible
-  (the doc gives no fridge payoff). The CCTV glance is M2.3.
-- **Power cut timing:** after all 3 jobs, or 150 s, whichever is first.
-- **The panel is locked until the power cut**, so you can't skip Act 0.
-- **Lines from the doc I didn't use:** "nobody comes in after two" (needs a
-  look-at-the-door trigger; skipped), "it's fine" (still on the first board).
-- **CCTV keeps working after the power cut** (on backup, like the EXIT sign),
-  because the doc has you checking it on return trips.
-- **Figure stages:** only "empty" and "far corner" exist. The others need the
-  return trips upstairs, which the slice doesn't have.
-- **"see" bends the 20 s rule** (`min_gap` 6) so it lands right after the check.
-- **Spiders live in the tunnel**, not a separate Zone 1 cellar. The slice has
-  no cellar section, and adding one is level design you should own.
-- **Boarded panel art = two textures** (hole + one plank) instead of one image,
-  because boards come off one at a time.
-- **Narrator 20 s rule bent for two lines** (`min_gap` in the JSON): "it can see
-  you" (8 s) and "further than that" (4 s).
+  - (c) `zoom = Vector2(2, 2)` on the player Camera2D
+- **4 s of held breath vs 8-36 px of breathing:** at full tension the Thing's
+  walk across your breathing range takes ~3 s, so a clean pass is survivable
+  with ~1 s spare. Too tight, or right?
+- **The hiding lesson's two cases you didn't specify** (my calls, both safe):
+  - you hide but keep breathing: it stops over you and sniffs until you hold
+    your breath (6 s max), then goes
+  - you never run: it stops short of you with a scream, then leaves
+- **The silhouette crossing shares Z2-4 with the lesson.** The lesson resets
+  the 25-70 s glimpse gate, so you see the silhouette on a later pass through
+  Z2-4, or not at all if you're quick.
+- **The Thing coming out of a door onto you** catches you if you're still
+  standing in the doorway (the creak is the warning, 0.5 s before). Fair, or
+  should it come out a step away?
+- **Zone 3 rooms with no spot:** A1, C1 and C4. The far end of A5 is 288 px
+  from its tarp, and C2 is 208 px from its. The Thing's own rooms (A3, C3) and
+  its side of A2 are all within ~150 px.
+- **Zone 3 may now be easy for a careful player:** 0 zone-3 deaths in 12 bot
+  runs (see the fixes section). Your playtest decides.
+- **The hidden test arena** at the end of the map is test-only (no doors).
+  Delete the TEST section in `tools/gen_network.py` if you'd rather not have
+  it.
