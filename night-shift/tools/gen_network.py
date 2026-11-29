@@ -179,7 +179,10 @@ Z24 = section('Z2-4', 2, 22, 14)
 d('backdoor', X(Z24, 1), 19, id='z24_z23', to='z23_z24')
 d('landmark', X(Z24, 4), 19, kind='clock', above_floor=46)
 d('hush', X(Z24, 5), 19)
-d('hide', X(Z24, 3), 19, kind='tarp')
+d('hide', X(Z24, 3), 19, kind='tarp')        # the hiding lesson's spot: right by you when it starts
+# The hiding lesson (zone 2, once): it comes in through the far door and walks
+# over to the one you came in by. See thing_lesson.gd.
+d('lesson', X(Z24, 2), 19, trigger=X(Z24, 2), from_door='z24_z26', exit_door='z24_z23')
 d('backdoor', X(Z24, 9), 19, id='z24_z25', to='z25_z24', look='metal')
 d('bgdoor', X(Z24, 12), 18)
 d('worklight', X(Z24, 17), 14, id='sil_light', size=288, energy=1.3, pool=60, reveals=True)

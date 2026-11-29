@@ -215,6 +215,7 @@ const DECOR := [
 	{"type": "landmark", "cell": Vector2i(256, 19), "kind": "clock", "above_floor": 46},
 	{"type": "hush", "cell": Vector2i(257, 19)},
 	{"type": "hide", "cell": Vector2i(255, 19), "kind": "tarp"},
+	{"type": "lesson", "cell": Vector2i(254, 19), "trigger": 254, "from_door": "z24_z26", "exit_door": "z24_z23"},
 	{"type": "backdoor", "cell": Vector2i(261, 19), "id": "z24_z25", "to": "z25_z24", "look": "metal"},
 	{"type": "bgdoor", "cell": Vector2i(264, 18)},
 	{"type": "worklight", "cell": Vector2i(269, 14), "id": "sil_light", "size": 288, "energy": 1.3, "pool": 60, "reveals": true},
@@ -345,6 +346,7 @@ const SIGN_SCENE := preload("res://scenes/props/fuse_sign.tscn")
 const DOOR_SCENE := preload("res://scenes/props/shop_door.tscn")
 const THING_SCENE := preload("res://scenes/creatures/wedged_thing.tscn")
 const GLIMPSE_SCRIPT := preload("res://scenes/creatures/thing_glimpse.gd")
+const LESSON_SCRIPT := preload("res://scenes/creatures/thing_lesson.gd")
 const VENT_SCENE := preload("res://scenes/props/vent.tscn")
 const TUBE_SCENE := preload("res://scenes/props/tube.tscn")
 const PIPE_SCENE := preload("res://scenes/props/pipe.tscn")
@@ -724,6 +726,16 @@ func _place_decor(d: Dictionary) -> void:
 			gl.set("to_x", float(d.get("to", 0)) * TILE)
 			gl.position = Vector2(x + TILE * 0.5, floor_y)
 			creatures.add_child(gl)
+		"lesson":
+			# Zone 2: the scripted hiding lesson (thing_lesson.gd).
+			var ls: WedgedThing = THING_SCENE.instantiate()
+			ls.set_script(LESSON_SCRIPT)
+			ls.set("trigger_x", float(d.get("trigger", cell.x)) * TILE)
+			ls.set("from_door", d.from_door)
+			ls.set("exit_door", d.exit_door)
+			ls.set("level", self)
+			ls.position = Vector2(x + TILE * 0.5, floor_y)
+			creatures.add_child(ls)
 		"trigger":
 			_place_trigger({"line": d.get("line", ""), "event": d.get("event", "")},
 					Vector2(x + TILE * 0.5, floor_y))

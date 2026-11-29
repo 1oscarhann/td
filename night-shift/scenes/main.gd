@@ -166,6 +166,9 @@ func _creature_lines() -> String:
 		if not best.has(kind) or d < float(best[kind][1]):
 			best[kind] = [c, d]
 	var out := PackedStringArray()
+	for ls in get_tree().get_nodes_in_group("thing_lesson"):
+		if ls.is_running() or ls.outcome != "":
+			out.append(ls.debug_line())
 	if best.has("arm"):
 		var a: CeilingArm = best.arm[0]
 		var words := ["idle", "scratching", "reaching", "retracting"]
