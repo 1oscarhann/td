@@ -27,6 +27,8 @@ startup (the UI click, the fridge hum, the sub-bass drone, and so on).
 | Shift (hold, while hidden) | Hold your breath: 4 s, refills as you breathe |
 | W (at a back-wall door) | Go through it |
 | F3 | Debug overlay (Thing state, lit time, stamina, narrator cooldown) |
+| F4 | Pacing overlay |
+| F5 / F9 / F6 | Beta only: save state / load state / next slot (1-5) |
 
 > Current status, what's untested, known bugs and decisions to check: see
 > [PROGRESS.md](PROGRESS.md). Since this README was written, the slice gained

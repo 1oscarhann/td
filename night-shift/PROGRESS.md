@@ -1,5 +1,38 @@
 # Night Shift: progress log
 
+## New: beta savestates (test these alongside the fixes below)
+
+For beta testers only. Turn them off for a release by setting
+`ENABLED := false` at the top of `autoload/save_states.gd`.
+
+1. **F5 saves, F9 loads, F6 picks the slot (1-5).**
+   - A small "[beta] ..." message bottom right says what happened, e.g.
+     "saved slot 2: A3 (zone 3, trip 1)".
+   - F3 shows the keys, the slot, and what was last loaded.
+2. **Save somewhere messy and load it.** For example: in A3 with the Thing
+   patrolling near you, hidden in the shelf.
+   - Loading reloads the scene and puts you back in the spot, hidden, with the
+     Thing where it was (awake, same anger).
+   - Done stuff stays done: power cut, shop jobs, panel boards, the passage
+     lever and its door, one-shot lines and triggers, used-up Lures, the leg,
+     the glimpses, the hiding lesson, the trip's shop and landing changes.
+   - The opening "you're alone tonight" doesn't replay.
+3. **Save mid-chase:** it comes back hunting you. **Save in zone 2 before
+   Z2-4:** the lesson still plays when you walk in.
+4. **Refused while the screen's busy:** fading through a door or up the
+   stairs, dying, held by a Cable. The message says why.
+5. **Testers' bug reports:** a slot is a readable JSON file in
+   `user://savestates/`.
+   - On Windows that's `%APPDATA%/Godot/app_userdata/<project>/savestates/`.
+   - Ask testers to attach `slot_N.json`. Drop it in your own folder and press
+     F9 to stand exactly where they were.
+   - Saves from an older map won't load (it says so instead of loading
+     wrong).
+6. **Not kept**, these restart clean like after a death:
+   - Ceiling Arms, Cables, spiders mid-move, anything mid-animation
+   - the C4 timed door: it comes back shut with its lever reset, so pull it
+     again
+
 ## Test this first: the fixes before Phase 5
 
 F3 (Thing, creatures, HIDDEN, HIDING LESSON lines) and F4 (pacing) on.
@@ -1788,6 +1821,37 @@ is only how it moves.
     the spot is 112 px from the door and the test holds its breath only in
     earshot: 3/3.
 
+### Beta savestates (your request after the fixes)
+
+- **`autoload/save_states.gd`** (autoload `SaveStates`), `ENABLED` to switch
+  it off.
+- **Keys:** `main.gd` calls `register_level()` after the build. Every stateful
+  node (shop tasks, triggers, levers, heavy doors, the panel, Lures, the leg,
+  glimpses, the lesson, hiding spots, the fuse sign, the CCTV man) gets a key
+  from its script and its order in the tree. That's the same on every fresh
+  build, so a key that's gone at save time = used up.
+- **Save:** JSON with version, a level signature (a hash of the keys) and
+  "where" text, plus:
+  - run: zone, trips, checkpoint, changed, the encounter log, false alarms
+  - player: position, facing, stamina, torch, the spot you're hidden in
+  - Act 0, descent (pending "deeper" trip, the lie said)
+  - pacing, spoken narrator lines
+  - the Thing: position, spawn, awake, state, anger, climax speed, last known
+  - per-node states, and the list of used-up nodes
+- **Load:** reload the scene. The new main registers the level, then
+  `_apply()` (after two physics frames) replays everything:
+  - the power cut at once
+  - the trip's shop changes
+  - frees what was used up, restores each node's state
+  - zone, then the player
+  - the Thing last: hunting comes back as a chase at you, behind a door comes
+    back as chasing out of that door
+  - your hiding spot
+- **Tests:** `savestate_test.gd` (20 checks, a busy mid-game state round trip)
+  and `savestate_test2.gd` (Act 0 before the cut; zone 2 before the lesson,
+  which still plays; mid-chase, still chasing). All pass. The regressions all
+  pass too.
+
 ## Untested
 - Audio, by ear (no sound card here).
 - Real input feel: mouse aiming, camera lean, crouch timing.
@@ -1839,6 +1903,11 @@ Only open questions. Everything you've answered or that's been fixed is gone.
   its side of A2 are all within ~150 px.
 - **Zone 3 may now be easy for a careful player:** 0 zone-3 deaths in 12 bot
   runs (see the fixes section). Your playtest decides.
+- **Beta savestates are on in every build** until you set `ENABLED := false`
+  in `autoload/save_states.gd`. Remember it before a public build.
+- **Savestates will skew pacing feedback.** A tester who reloads before every
+  scare never feels the dread build. Ask testers to do their first run with no
+  F5/F9 and only use savestates for retesting bits.
 - **The hidden test arena** at the end of the map is test-only (no doors).
   Delete the TEST section in `tools/gen_network.py` if you'd rather not have
   it.

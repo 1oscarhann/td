@@ -41,6 +41,8 @@ func _ready() -> void:
 			Narrator.say("see"))
 	GameState.player_caught.connect(_on_player_caught)
 	level.ending_reached.connect(_on_ending_reached)
+	# Beta-test savestates (F5/F9/F6): keys the level's nodes, finishes a load.
+	SaveStates.register_level(level)
 
 	ui.fade_to(0.0, 2.0)
 	await get_tree().create_timer(START_LINE_DELAY).timeout
@@ -134,6 +136,8 @@ func _debug_text() -> String:
 		lines.append("SECTION %s (zone %d)  doors: %s" % [sec.id, int(sec.zone), ", ".join(doors) if doors.size() > 0 else "none"])
 	lines.append("torch %s  narrator cd %.0fs" % ["on" if player.torch.is_on else "off",
 			Narrator.cooldown_left()])
+	if SaveStates.ENABLED:
+		lines.append("[color=#9fd89f]%s[/color]" % SaveStates.debug_line())
 	if player.is_hidden and player.hiding_spot != null:
 		var seen: bool = player.hiding_spot.seen_going_in
 		lines.append("[color=#7fd8ff]HIDDEN: yes (%s)[/color]   HOLDING BREATH: %s   SAW YOU GO IN: %s   breathing heard within %d px" % [
