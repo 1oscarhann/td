@@ -46,14 +46,22 @@ const ALARM_WEIGHTS := {
 ## Round 2: rarer, so each one lands.
 @export var alarm_interval := Vector2(25.0, 60.0)
 
-## THE ENCOUNTER GATE (round 2): scripted encounters (arms, the leg, glimpses,
-## Cables, Lures, the Thing's director nudge) only fire once this long has
-## passed since the last encounter of any kind. Anything that would fire sooner
-## waits (or doesn't happen this time past). Zones 1-2: a fresh random gap after
-## every encounter; zone 3: a 30 s minimum (the Thing's own moments count and
-## reset it); zone 4: no gate.
-const GAP_ZONES_1_2 := Vector2(40.0, 110.0)
+## THE ENCOUNTER GATE (round 2): an encounter it applies to only fires once
+## this long has passed since the last encounter of any kind. Anything that
+## would fire sooner waits (or doesn't happen this time past).
+##   Zones 1-2: ONLY the glimpses (the eye, the silhouette crossing, the leg)
+##              are gated, by a fresh random 25-70 s gap after every encounter.
+##              The teaching encounters (the teaching arm, the Cables at the
+##              lever, the hiding pass) and everything else always fire when
+##              you reach them.
+##   Zone 3:    everything (arms, the leg, Cables, Lures, the Thing's director
+##              nudge): a 30 s minimum (the Thing's own moments count and
+##              reset it).
+##   Zone 4:    no gate.
+const GAP_ZONES_1_2 := Vector2(25.0, 70.0)
 const GAP_ZONE_3 := 30.0
+## The kinds the zone 1-2 gate holds back.
+const GATED_1_2 := ["glimpse", "leg"]
 
 var level = null                 # TestLevel (duck typed: .thing)
 var safe_rooms: Array = []       # [Vector2(x0, x1)] world px
@@ -65,7 +73,7 @@ var _silent_left := 0.0
 var _alarm_timer := 8.0
 var _last_alarm := ""
 var _last_sound := ""             # never the same sound twice in a row
-var _gap_roll := randf()          # where in 40-110 s the current gap falls
+var _gap_roll := randf()          # where in 25-70 s the current gap falls
 var _flicker_in := -1.0           # torch flicker scheduled inside a silence
 
 
@@ -89,7 +97,10 @@ func encounter_gap() -> float:
 	return 0.0
 
 
-func encounter_ready() -> bool:
+## `kind`: what's asking ("glimpse", "leg", or "" for anything else).
+func encounter_ready(kind := "") -> bool:
+	if GameState.zone in [1, 2] and not kind in GATED_1_2:
+		return true                  # zones 1-2 gate only the glimpses
 	return _since_encounter >= encounter_gap()
 
 

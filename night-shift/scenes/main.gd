@@ -207,11 +207,12 @@ func _pacing_text() -> String:
 		alarm = "in %.1f s" % maxf(0.0, pc._alarm_timer)
 	lines.append("NEXT FALSE ALARM: %s" % alarm)
 	var gap := pc.encounter_gap()
+	var which := "glimpses only (eye, silhouette, leg); teaching encounters always fire" if GameState.zone in [1, 2] else "everything"
 	if gap <= 0.0:
 		lines.append("ENCOUNTER GATE: none in this zone")
-	elif pc.encounter_ready():
-		lines.append("ENCOUNTER GATE: [color=#5dff7a]open[/color] (gap was %.0f s)" % gap)
+	elif pc.encounter_ready("glimpse"):
+		lines.append("ENCOUNTER GATE: [color=#5dff7a]open[/color] (gap was %.0f s; gates %s)" % [gap, which])
 	else:
-		lines.append("ENCOUNTER GATE: [color=#ffd84a]shut, %.0f s left[/color] (gap %.0f s)" % [pc.gap_left(), gap])
+		lines.append("ENCOUNTER GATE: [color=#ffd84a]shut, %.0f s left[/color] (gap %.0f s; gates %s)" % [pc.gap_left(), gap, which])
 	lines.append("ZONE: %d" % GameState.zone)
 	return "\n".join(lines)
