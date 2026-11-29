@@ -1,6 +1,61 @@
 # Night Shift: progress log
 
-## Test this first: Round 2, Phase 4 (hiding) + the new dark rule
+## Test this first: the fixes before Phase 5
+
+F3 (Thing, creatures, HIDDEN, HIDING LESSON lines) and F4 (pacing) on.
+
+1. **Zone 2 pacing.** F4's ENCOUNTER GATE line now says what it gates:
+   "glimpses only (eye, silhouette, leg); teaching encounters always fire".
+   - The teaching arm (Z2-1) and the Cables at the lever (Z2-5) always fire
+     when you reach them, even right after another encounter.
+   - The eye (Z2-3) and the silhouette (Z2-4) wait 25-70 s after the last
+     encounter.
+   - The leg lives in C1, which is zone 3, so it's on zone 3's 30 s gate.
+2. **The Thing follows you through doors.** In A3 or C3, get it hunting you
+   (hold your torch on it), then go through a back-wall door.
+   - 2-4 s later the door behind you creaks open (you see it ajar for a
+     moment), then its taps, and it steps out still hunting.
+   - F3 meanwhile: "Behind the door (following you)", "coming through the door
+     after you in x s".
+   - Still standing in the doorway when it comes out = caught. Move, or hide.
+   - Lose it on the other side: it searches that room, then patrols there.
+   - Go straight back through while it's behind the door: it turns round and
+     follows you back.
+   - It doesn't follow through the climax's far door (D3 -> D4), out of a door
+     locked on your side, or up a ladder.
+   - Hide before it comes out: it didn't see you go in. Hide while it's
+     watching you: it pulls you out.
+3. **The hiding lesson**: Z2-4, the first time you walk in from Z2-3.
+   - The tarp is right by you. ~6 s of taps and the drag behind the far (right)
+     door, everything else silent, and the voice says "hide".
+   - The door creaks open and it walks across slowly. It's once per run, so
+     replay to try all three:
+     - (a) hide, hold Shift as it comes over: it walks right over you and
+       leaves through the left door
+     - (b) don't hide: it notices you (sting, head snap) and chases you. Run
+       out a door and it gives up there and goes back the way it came.
+     - (c) hide but keep breathing: it stops over you and sniffs until you hold
+       your breath
+   - It never kills you. F3 has a HIDING LESSON line saying what it's doing.
+4. **Hiding spots moved.**
+   - Zones 1-2 (5): the shop freezer, under B1's stairs, the Z2-1 drain pipe
+     (by the teaching arm), the Z2-4 tarp (the lesson), the Z2-5 cage (by the
+     Cables).
+   - Zone 3 (7):
+     - A2: a pipe on the far side of the water (the Thing's side)
+     - A3: the shelf, plus a cage by the far door
+     - A5: a tarp by the door
+     - C2: a tarp under the arm
+     - C3: pallets near the door, the cupboard
+   - Zone 4: none.
+   - In the Thing's rooms you should never be more than ~150 px from one.
+5. **Also fixed:** it no longer takes its 1.5-4.5 s listening pause right on
+   top of a spot it didn't see you get into. It walks on over you. (The bot
+   found this; details below.)
+6. **PROGRESS.md:** Known bugs and Decisions to check are down to open
+   questions.
+
+## Previous checklist: Round 2, Phase 4 (hiding) + the new dark rule
 
 F3 on: a HIDDEN line (spot kind, HOLDING BREATH x/4 s, SAW YOU GO IN yes/no,
 how far your breathing carries) and the Thing's NEXT says "stopped outside your
@@ -17,20 +72,7 @@ hiding spot" / "coming to pull you out".
    and Cables are unchanged. All the new animation stays.
 
 **Hiding:**
-4. **Where:**
-   - the shop: the chest freezer
-   - B1: under the shelving, under the stairs
-   - B2: behind a tarp
-   - B3: the boiler cupboard
-   - Z2-1: a drain pipe (a dead end)
-   - Z2-3: under the pallets
-   - Z2-4: behind a tarp
-   - Z2-5: behind the stock cage
-   - Z2-6: a boiler cupboard
-   - A2: a drain pipe
-   - A3: under the shelving (the Thing's room)
-   - C3: a boiler cupboard (the Thing's room)
-   - zone 4: none
+4. **Where:** moved since, see the checklist above.
 5. **Hold E right next to one to get in, E again to get out.** There's no
    glow, just the small interact hint when you're touching it.
 6. **Inside:** the torch goes off and won't come on, and the view changes:
@@ -1664,6 +1706,88 @@ is only how it moves.
     - The 10 spots in zones 1-2 never get used against the Thing, because
       it doesn't hunt there. They only shield you from Arms and Cables
       (neither grabs you while you're hidden).
+### Round 2: fixes before Phase 5 (your list of 6)
+
+1. **Zone 1-2 gate:**
+   - `Pacing.encounter_ready(kind)`: in zones 1-2 only `"glimpse"` and `"leg"`
+     are gated, at 25-70 s (was 40-110 s, on everything).
+   - The eye and silhouette glimpses and the leg pass their kind. Everything
+     else (the teaching arm, the Cables, spiders, the lesson) is ungated
+     there.
+   - Zone 3 (30 s on everything) and zone 4 (none) are unchanged.
+   - New `gate_test.gd`. teach_arm_test and cable_test now fire the zone 2
+     encounters straight after another encounter.
+2. **Doors:**
+   - `TestLevel._thing_follows()` runs on every door use.
+   - It follows if it's hunting you (noticed, chasing, frozen), in the same
+     room, and the door on your side is two-way, not locked and not
+     `NO_FOLLOW_DOORS` (`d3_d4`).
+   - `WedgedThing.follow_through(door)`: it's hidden and inert for 2-4 s
+     (no catching, no light probes, can't see you hide). At 0.5 s left the
+     door's `swing_open()` creaks and draws it ajar for 2.2 s. Then
+     `_come_through()`: at the door, legs re-planted, CHASE, its span
+     recomputed for the new room.
+   - Last known = the door, so if it can't hear or see you it searches there.
+   - New `door_follow_test.gd` (11 cases): follow, creak-then-out timing (2-4
+     s), still hunting, loses you and searches and patrols that room, back
+     through (it follows you back), patrolling (doesn't follow), the climax
+     door (doesn't), hid before it came out (not found), it sees you hide
+     (pulled out).
+3. **The hiding lesson:**
+   - `scenes/creatures/thing_lesson.gd`: a WedgedThing puppet with its own
+     steps (WAIT, WARN, WALK, LISTEN, NOTICED_YOU, CHASE_YOU, GIVE_UP,
+     LEAVING, DONE).
+   - Placed by `lesson` decor in Z2-4; it comes from `z24_z26` and leaves by
+     `z24_z23`.
+   - The warning: the drag loop ramps -26 to -6 dB with taps speeding up,
+     from behind that door, plus a 12 s hush. The narrator line `hide` is new
+     (priority 3, waits up to 8 s if the voice is busy).
+   - Walks at 22 px/s.
+   - Notices you in the open when it hears or sees you, or you're within
+     70 px. Chases at 62 px/s, only to the door.
+   - Never catches.
+   - New `lesson_test.gd` (7 cases) and `lesson_shots.gd` (renders).
+4. **Spots:**
+   - Zones 1-2 go from 10 to 5. Zone 3 goes from 3 to 7, and A2's pipe moved
+     to the Thing's side of the water (it can't cross the step).
+   - Farthest point from a spot: A3 144 px, C3 128, A2 (its side) 128, C2
+     208, A5 288. A1, C1 and C4 have none.
+5. **PROGRESS** cleaned (Known bugs, Decisions to check).
+6. **The bot:**
+   - It hides in the lesson (holds its breath as it comes over, gets out when
+     it's gone). When the Thing goes behind a door after it, it hides if a
+     spot is near (not by the door), else keeps going away from the door.
+   - It now holds its breath only within earshot (its breathing radius + 10
+     px) instead of 46 px.
+   - The report adds door follows and the lesson's outcome. `HIDEDBG=1`
+     prints the hiding state every 1/3 s.
+   - **Found a bug:**
+     - In the first 12 runs, 5 of 19 zone-3 hides ended "caught while
+       hidden", every one the same way. The Thing's patrol point landed on the
+       spot (once 5 px from it), it walked there, then took its normal
+       1.5-4.5 s listening pause on top of the bot. Walk-in plus pause beat 4 s
+       of breath, so it heard the bot and pulled it out.
+     - Fix: `_over_hidden_player()`. It doesn't pause on top of a spot it
+       didn't see you enter; it picks its next point and walks on.
+     - New hide_test case 6 fails without the fix and passes with it.
+   - **Results, 12 runs on the final code** (seeds 11, 29, 47, 83, 101-108):
+     - Time to the ending: 6.5-8.7 min. 10-14 real encounters, average gap
+       29-34 s.
+     - Deaths: zone 4 once per run (the third Lure's bite), **zone 3: none**.
+     - **The lesson: 12/12 "walked right over you"** (hid in the tarp, held
+       its breath, it left).
+     - **Zone-3 hides: 6, saved 4** (it came within 46 px and walked on),
+       never came close 2, **caught while hidden 0**.
+     - **The Thing followed through a door: 0 times.** The bot never got
+       chased at a door in these runs; door_follow_test covers it instead.
+- **Regressions:**
+  - AI 18/18, systems 5/5, hiding 6/6, gate, door-follow 11/11, lesson 7/7.
+  - Teaching arm, Cable, arm, leg and death all pass.
+  - The door-follow test's "hid before it came out" case was luck-dependent
+    (its test spot was 48 px from the door, inside the area it sniffs). Now
+    the spot is 112 px from the door and the test holds its breath only in
+    earshot: 3/3.
+
 ## Untested
 - Audio, by ear (no sound card here).
 - Real input feel: mouse aiming, camera lean, crouch timing.

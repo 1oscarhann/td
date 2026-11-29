@@ -23,6 +23,9 @@ startup (the UI click, the fridge hum, the sub-bass drone, and so on).
 | Mouse | Aim the torch (360°, independent of facing) |
 | Left click | Torch on / off |
 | E (hold) | Pull boards off the panel (torch is forced at the floor) |
+| E (hold, next to a hiding spot) | Hide (E again to get out). The torch goes off |
+| Shift (hold, while hidden) | Hold your breath: 4 s, refills as you breathe |
+| W (at a back-wall door) | Go through it |
 | F3 | Debug overlay (Thing state, lit time, stamina, narrator cooldown) |
 
 > Current status, what's untested, known bugs and decisions to check: see
