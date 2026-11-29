@@ -61,6 +61,9 @@ func _on_exited_up(s: Stairs) -> void:
 	_busy = true
 	var ui = level.get_tree().current_scene.get_node("UI")
 	await ui.fade_to(1.0, 0.5).finished
+	if level._interrupted():
+		_busy = false                     # died / restarted on the way up
+		return
 	GameState.trips = s.trip
 	var p = GameState.player
 	p.stop_climbing()
@@ -74,6 +77,9 @@ func _on_exited_up(s: Stairs) -> void:
 	level.thing.relocate(level.thing.global_position + Vector2(0, 0), false)
 	level.apply_shop_changes(s.trip)
 	await ui.fade_to(0.0, 1.2).finished
+	if level._interrupted():
+		_busy = false
+		return
 	if s.trip == 1:
 		Narrator.say("you_left_the_door_open")
 	_busy = false
@@ -96,9 +102,12 @@ func go_deeper() -> void:
 	_busy = true
 	AudioDirector.play_at("creak", GameState.player.global_position, -8.0, 0.1, 420.0, 0.85)
 	var r: Dictionary = resume_points[_pending]
-	_pending = -1
 	var ui = level.get_tree().current_scene.get_node("UI")
 	await ui.fade_to(1.0, 0.35).finished
+	if level._interrupted():
+		_busy = false                     # (the door still leads there afterwards)
+		return
+	_pending = -1
 	var p = GameState.player
 	p.stop_climbing()
 	p.global_position = r.pos
@@ -109,6 +118,9 @@ func go_deeper() -> void:
 	_max_x = r.pos.x
 	level.thing.relocate(r.thing_pos, r.thing_active, 5.0)
 	await ui.fade_to(0.0, 0.8).finished
+	if level._interrupted():
+		_busy = false
+		return
 	if GameState.trips == 1:
 		Narrator.say("how_many_stairs")
 	if r.zone == 4:

@@ -60,6 +60,10 @@ var interacting := false
 var input_locked := false
 ## Held by a Cable: can't walk, can still aim and toggle the torch.
 var held := false
+## What has you (a CableCreature), while held.
+var holder = null
+var _yank := 0.0                 # the struggle pose kick, 1 -> 0
+var _yank_dir := 1.0             # away from what's dragging you
 ## Speed a Cable drags you at while held.
 var pull_speed := 0.0
 var stamina := 0.0
@@ -301,8 +305,7 @@ func respawn(pos: Vector2) -> void:
 	if crouching:
 		_set_crouch(false)
 	interacting = false
-	held = false
-	pull_speed = 0.0
+	release_hold()
 	_active_interactable = null
 	torch.release_aim()
 	torch.set_on(true, false)
@@ -402,6 +405,47 @@ func _held_move(delta: float) -> void:
 	velocity.y += gravity * delta
 	move_and_slide()
 	_update_hand()
+	# The struggle: every E yanks your leg against the pull.
+	if absf(pull_speed) > 0.1:
+		_yank_dir = -signf(pull_speed)
+	facing = int(_yank_dir) if _yank_dir != 0.0 else facing
+	if Input.is_action_just_pressed("interact"):
+		_yank = 1.0
+		shake(1.2, 0.1)
+		if holder != null and is_instance_valid(holder) and holder.has_method("struggle"):
+			holder.struggle()
+	_yank = move_toward(_yank, 0.0, delta * 6.0)
+	# Leaning away from the pull, the leg dragged out behind; each yank throws
+	# you further away (and the more the coils give, the further you get).
+	var give: float = holder.escape if holder != null and is_instance_valid(holder) and "escape" in holder else 0.0
+	var vis: Node2D = $Visual
+	vis.rotation = _yank_dir * (0.10 + 0.22 * _yank + 0.08 * give)
+	vis.position = Vector2(_yank_dir * (2.0 * _yank + 3.0 * give), -1.0 * _yank)
+
+
+## A Cable just got your ankle: you stumble towards it, the torch jerks.
+func on_grabbed(towards: float) -> void:
+	velocity.x = 0.0
+	_yank_dir = -towards if towards != 0.0 else -float(facing)
+	_yank = 0.0
+	var vis: Node2D = $Visual
+	vis.rotation = towards * 0.35                # the stumble
+	vis.position = Vector2(towards * 3.0, 0)
+	shake(2.5, 0.35)
+	torch.global_rotation += randf_range(0.5, 0.9) * (1.0 if randf() < 0.5 else -1.0)
+	torch.flicker(0.2)
+
+
+## Let go (escaped, respawned): stand up straight again.
+func release_hold() -> void:
+	held = false
+	holder = null
+	pull_speed = 0.0
+	_yank = 0.0
+	if not is_hidden:
+		var vis: Node2D = $Visual
+		vis.rotation = 0.0
+		vis.position = Vector2.ZERO
 
 
 func _locked_move(delta: float) -> void:

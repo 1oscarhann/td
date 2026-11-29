@@ -292,6 +292,7 @@ func load_slot(n: int) -> bool:
 		return false
 	_pending = data
 	last_loaded = "slot %d, %s (saved %s)" % [n, data.where, data.saved_at]
+	get_tree().paused = false             # (loaded from the pause menu's pause)
 	get_tree().reload_current_scene()
 	return true
 

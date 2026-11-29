@@ -55,13 +55,30 @@ func _make_overlay(pos: Vector2, width: float) -> RichTextLabel:
 
 func fade_to(alpha: float, time: float) -> Tween:
 	var tw := create_tween()
-	tw.tween_property(fade_rect, "color:a", alpha, time)
+	tw.tween_method(_set_fade, fade_rect.color.a, alpha, time)
 	return tw
+
+
+## While a death (or a restart) holds the screen black, other fades (a door
+## half way through its fade-in) can't lift it. Their tweens still run and
+## finish, so nothing waiting on them hangs.
+var _black_hold := false
+
+
+func _set_fade(a: float) -> void:
+	if not _black_hold:
+		fade_rect.color.a = a
 
 
 ## Caught: cut straight to black. No gore, no animation.
 func cut_to_black() -> void:
+	_black_hold = true
 	fade_rect.color.a = 1.0
+
+
+## The death (or restart) is over: fades work again.
+func release_black() -> void:
+	_black_hold = false
 
 
 func show_card(text: String) -> void:

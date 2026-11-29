@@ -182,6 +182,12 @@ func _check_player() -> void:
 			_told = true
 			_twitch_left = TWITCH_TIME
 			_wrong_left = 0.14
+	if mode == "bite" and _lunge >= 1.0:
+		# (Checked before the gate: a bite that has started always lands.)
+		_done = true
+		bit.emit()
+		GameState.player_caught.emit(self)
+		return
 	if not GameState.encounter_ready():
 		return                                          # the pacing gate: not yet
 	match mode:
@@ -198,10 +204,6 @@ func _check_player() -> void:
 				_show_body()                  # you SEE what bites you, torch or not
 				GameState.mark_encounter("lure", "lure_%d" % get_instance_id())
 				AudioDirector.play_at("crack", global_position + _tube_pos(), 2.0, 0.1, 700.0, 0.5)
-			if _lunge >= 1.0:
-				_done = true
-				bit.emit()
-				GameState.player_caught.emit(self)
 
 
 ## The wrong choice: it flares and, for a moment, you see what it is.

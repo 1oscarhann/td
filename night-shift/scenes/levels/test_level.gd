@@ -868,6 +868,9 @@ func use_door(door: BackDoor) -> void:
 	_thing_follows(door, dest)
 	var ui = get_tree().current_scene.get_node("UI")
 	await ui.fade_to(1.0, 0.22).finished
+	if _interrupted():
+		_door_busy = false                 # died / restarted mid-door: that wins
+		return
 	p.global_position = dest.global_position
 	p.velocity = Vector2.ZERO
 	p.snap_camera()
@@ -875,8 +878,18 @@ func use_door(door: BackDoor) -> void:
 		GameState.set_zone(dest.zone)
 	AudioDirector.play_at("clunk", dest.global_position, -16.0, 0.1, 420.0, 1.1)
 	await ui.fade_to(0.0, 0.3).finished
+	if _interrupted():
+		_door_busy = false
+		return
 	p.input_locked = false
 	_door_busy = false
+
+
+## A death or a restart from the pause menu is under way: anything mid-fade
+## (doors, stairs) stops and leaves the player to it.
+func _interrupted() -> bool:
+	var m := get_tree().current_scene
+	return m != null and m.get("_dying") == true
 
 
 ## Doors the Wedged Thing never follows you through: the climax's far door.

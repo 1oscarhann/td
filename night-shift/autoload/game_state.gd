@@ -49,6 +49,8 @@ var trips := 0
 ## Zone 4's last stretch: the player is changing (slower, the hand looks wrong).
 var changed := false
 var debug := false
+## How many times a Cable has grabbed you this run (its "light" lesson is once).
+var cable_grabs := 0
 
 ## Pacing log for this run: [{t, kind}] of real encounters, and a count of false
 ## alarms (sounds and flickers that lead to nothing).
@@ -97,6 +99,7 @@ func reset_run() -> void:
 	zone = 0
 	trips = 0
 	changed = false
+	cable_grabs = 0
 	checkpoint = Vector2.ZERO
 	player = null
 	torch = null

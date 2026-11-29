@@ -43,6 +43,11 @@ func _ready() -> void:
 	level.ending_reached.connect(_on_ending_reached)
 	# Beta-test savestates (F5/F9/F6): keys the level's nodes, finishes a load.
 	SaveStates.register_level(level)
+	# Esc: pause menu (Resume / Restart from checkpoint).
+	_pause = PAUSE_MENU.new()
+	ui.add_child(_pause)
+	_pause.restart_requested.connect(restart_from_checkpoint)
+	level.descent.ending_started.connect(func(): _ending = true)
 
 	ui.fade_to(0.0, 2.0)
 	await get_tree().create_timer(START_LINE_DELAY).timeout
@@ -50,8 +55,11 @@ func _ready() -> void:
 
 
 const DEBUG_GIZMOS := preload("res://scenes/ui/debug_gizmos.gd")
+const PAUSE_MENU := preload("res://scenes/ui/pause_menu.gd")
 var _gizmos: Node2D = null
 var _pacing_debug := false
+var _pause: Control = null
+var _ending := false
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -67,6 +75,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif key.keycode == KEY_F4:
 			_pacing_debug = not _pacing_debug
 			ui.set_pacing_debug(_pacing_debug)
+		elif key.keycode == KEY_ESCAPE:
+			# (The CCTV screen uses Esc to close itself.)
+			var cctv: CCTVView = ui.get_node("CCTV")
+			if not cctv.is_open and not _ending and _pause != null and not _pause.is_open():
+				_pause.open()
+				get_viewport().set_input_as_handled()
 
 
 func _process(_delta: float) -> void:
@@ -89,13 +103,40 @@ func _on_player_caught(_by: Node) -> void:
 	level.reset_creatures()
 	await get_tree().create_timer(0.4).timeout
 	AudioDirector.set_world_silent(false)
+	ui.release_black()
 	ui.fade_to(0.0, 1.5)
+	player.input_locked = false
+	_dying = false
+
+
+## Pause menu: back to the last checkpoint without dying. The way out of
+## anything you're ever stuck in.
+func restart_from_checkpoint() -> void:
+	if _dying or _ending:
+		return
+	_dying = true
+	player.input_locked = true
+	ui.cut_to_black()
+	var cctv: CCTVView = ui.get_node("CCTV")
+	if cctv.is_open:
+		cctv.close()
+		player.input_locked = true
+	# Doors and stairs mid-fade stop where they are (see TestLevel._interrupted).
+	level._door_busy = false
+	level.descent._busy = false
+	await get_tree().create_timer(0.5).timeout
+	player.respawn(GameState.checkpoint)
+	level.reset_creatures()
+	await get_tree().create_timer(0.3).timeout
+	ui.release_black()
+	ui.fade_to(0.0, 1.0)
 	player.input_locked = false
 	_dying = false
 
 
 ## End of the slice. The basement doesn't stop: it just goes dark.
 func _on_ending_reached() -> void:
+	_ending = true
 	await get_tree().create_timer(6.0).timeout
 	player.input_locked = true
 	await ui.fade_to(1.0, 3.0).finished
@@ -179,8 +220,12 @@ func _creature_lines() -> String:
 		out.append("Ceiling Arm: %s%s (%d px)" % [words[a.state], " [floor]" if a.from_floor else "", int(best.arm[1])])
 	if best.has("cable"):
 		var cb: CableCreature = best.cable[0]
-		var words := ["disguised", "slithering", "grabbing", "retreating"]
-		out.append("Cable: %s (%d px)" % [words[cb.state], int(best.cable[1])])
+		var words := ["disguised", "slithering", "HAS YOU", "retreating"]
+		var extra := ""
+		if cb.state == CableCreature.State.GRAB:
+			extra = " escape %d%%, held %.1f s (max %.0f), gap %d px, dragging %.0f px/s" % [int(cb.escape * 100.0), cb._state_time,
+					CableCreature.HOLD_MAX, int(absf(cb.gap_position().x - player.global_position.x)), cb.drag_speed]
+		out.append("Cable: %s%s (%d px)" % [words[cb.state], extra, int(best.cable[1])])
 	if best.has("lure"):
 		var l: Lure = best.lure[0]
 		out.append("Lure: %s [%s]%s (%d px)" % ["revealed" if l._done else "waiting", l.mode,

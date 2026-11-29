@@ -20,6 +20,7 @@
 	"wasnt_there_before": {"text": "that wasn't there before", "priority": 2, "max_wait": 15},
 	"only_spiders_lie": {"text": "they're only spiders", "priority": 3, "min_gap": 6, "max_wait": 12},
 	"hide": {"text": "hide", "priority": 3, "min_gap": 0, "max_wait": 8},
+	"light": {"text": "light", "priority": 3, "min_gap": 0, "max_wait": 3},
 	"stay_low": {"text": "stay low", "priority": 1},
 	"doing_so_well": {"text": "you're doing so well", "priority": 2},
 	"keep_moving": {"text": "keep moving", "priority": 0},

@@ -8,9 +8,17 @@ extends WallCable
 ## RULE: drawn to electricity. When a switch powers the walls nearby
 ## (GameState.switch_flipped), it drops off its fixings and slithers along the
 ## floor towards the live circuit, which is usually where you're standing.
-## GRAB: wraps your leg and drags you towards the dark it came from. You can
-## still aim the torch: hold the beam on it to make it let go (decision: the doc
-## leaves the escape open).
+## GRAB: wraps your leg and drags you towards a dark gap low in the wall by its
+## fixing. Dragged into the gap = caught (the usual death). Getting free is an
+## escape meter (no bar on screen: the coils loosen, your leg pulls further):
+##   - mash E: every press yanks your leg. Mashing alone frees you in ~2.5 s of
+##     fast pressing. Stop pressing and it slowly drains.
+##   - hold the torch on it (your own feet count): ~1 s on its own, less with E.
+##   - do nothing: it has you in the gap in ~5.5 s (the drag speed is set per
+##     grab from how far you are). Whatever happens, a hold ends by HOLD_MAX.
+##   - the first time a Cable grabs you, if you're not free after 1.2 s, the
+##     voice says "light". Once.
+##   - closer to the gap, the Thing's taps come from inside it.
 ## TELL: a slightly wrong droop (extra sag), and a twitch if you hold the light
 ## on it for a couple of seconds. Otherwise, while disguised: NO movement at all.
 ## MOVING (scary phase 4): it drops off the wall and comes along the floor in
@@ -25,10 +33,17 @@ enum State { HANGING, SLITHER, GRAB, RETREAT }
 ## Reacts to switches within this distance of its fixing.
 @export var hearing_range := 420.0
 @export var crawl_speed := 24.0
-@export var drag_speed := 16.0
 @export var max_length := 320.0
-## Seconds of continuous light to make it let go once it has you.
+## Seconds of light alone to fill the escape meter once it has you.
 @export var release_light_time := 1.0
+
+## The struggle (see GRAB above).
+const MASH_PER_PRESS := 0.055     # ~18 presses: about 2.5 s of fast mashing
+const DRAIN := 0.3                # per second, once you stop pressing (and no light)
+const DRAIN_AFTER := 0.35         # ...this long after the last press
+const DRAG_TIME := 5.5            # doing nothing: in the gap this long after the grab
+const HOLD_MAX := 8.0             # no hold lasts longer than this (then the gap has you)
+const TEACH_AFTER := 1.2
 ## Gives up hunting after this long.
 @export var give_up_time := 14.0
 
@@ -48,6 +63,17 @@ var _sparks: CPUParticles2D
 var _tip_draw: Node2D
 var _arc_draw: Node2D        # unshaded: the arcs glow in the dark
 var _arc := PackedVector2Array()
+## The escape meter while it has you, 0..1 (F3 shows it).
+var escape := 0.0
+var _since_press := 99.0
+## px/s it drags you at, set per grab from how far the gap is, so that doing
+## nothing gets you dragged in after DRAG_TIME wherever it caught you.
+var drag_speed := 0.0
+var _dragged_in := false
+var _tap_t := 0.0
+var _gap_local := Vector2.ZERO   # the dark gap in the wall, at the floor by the fixing
+var _gap_ready := false
+var _gap_draw: Node2D
 
 
 func _ready() -> void:
@@ -110,6 +136,13 @@ func _ready() -> void:
 	_arc_draw.material = arc_mat
 	_arc_draw.z_as_relative = false
 	_arc_draw.z_index = 2
+	# The gap: a ragged dark hole low in the back wall, under the fixing. It's
+	# scenery until a Cable has you; then it's where you're going.
+	_gap_draw = Node2D.new()
+	_gap_draw.z_as_relative = false
+	_gap_draw.z_index = -3
+	_gap_draw.draw.connect(_draw_gap)
+	add_child(_gap_draw)
 	_arc_draw.draw.connect(func():
 		if _arc.size() == 3:
 			_arc_draw.draw_line(_arc[0], _arc[1], Color(0.85, 0.92, 1.0), 1.0)
@@ -119,6 +152,8 @@ func _ready() -> void:
 
 func reset() -> void:
 	_release_player()
+	escape = 0.0
+	_dragged_in = false
 	_enter(State.HANGING)
 	_tip = end_point
 	points = _hang_points
@@ -170,10 +205,33 @@ func _start_slither(origin: Vector2) -> void:
 	GameState.mark_encounter("cable", "cable_%d" % get_instance_id())
 
 
+## Where the gap is, in world space.
+func gap_position() -> Vector2:
+	return to_global(_gap_local)
+
+
+## You pressed E while it has you: a yank.
+func struggle() -> void:
+	if state != State.GRAB or _dragged_in:
+		return
+	escape = minf(1.0, escape + MASH_PER_PRESS)
+	_since_press = 0.0
+	if randf() < 0.5:
+		_sparks.restart()
+		_sparks.emitting = true
+	AudioDirector.play_at("scrape", to_global(_tip), -16.0, 0.2, 300.0, 1.8)
+
+
 func _physics_process(delta: float) -> void:
 	_t += delta
 	_state_time += delta
 	_check_pending()
+	if not _gap_ready:
+		var fy := _find_floor_local()
+		if fy != 40.0 or _t > 0.5:
+			_gap_local = Vector2(0.0, fy + 1.0)
+			_gap_ready = true
+			_gap_draw.queue_redraw()
 	var player = GameState.player
 	match state:
 		State.HANGING:
@@ -202,18 +260,10 @@ func _physics_process(delta: float) -> void:
 			if _state_time > give_up_time:
 				_enter(State.RETREAT)
 		State.GRAB:
-			if player == null:
-				_enter(State.RETREAT)
-			else:
-				# Drag you back towards the fixing (and the dark).
-				var to_anchor := signf(global_position.x - player.global_position.x)
-				player.pull_speed = to_anchor * drag_speed
-				_tip = to_local(player.global_position + Vector2(0, -6))
-				_build_slither()
-				if GameState.get_lit_time(self) >= release_light_time:
-					_release_player()
-					AudioDirector.play_at("tap", global_position + _tip, -6.0, 0.3, 300.0, 0.5)
-					_enter(State.RETREAT)
+			if player == null or not player.held:
+				_enter(State.RETREAT)                  # let go some other way (a respawn)
+			elif not _dragged_in:
+				_grab_tick(delta, player)
 		State.RETREAT:
 			_tip = _tip.move_toward(end_point, crawl_speed * 3.0 * delta)
 			_build_slither()
@@ -235,20 +285,84 @@ func _physics_process(delta: float) -> void:
 
 
 func _check_grab(player) -> void:
-	if player == null or player.held or player.is_hidden:
+	if player == null or player.held or player.is_hidden or player.input_locked:
 		return
 	var feet := to_local(player.global_position)
 	if absf(feet.x - _tip.x) < 7.0 and absf(feet.y - _tip.y) < 10.0 and player.is_on_floor():
-		player.held = true
-		AudioDirector.play_at("crack", player.global_position, -4.0, 0.2, 500.0, 1.4)
-		_enter(State.GRAB)
+		_grab(player)
+
+
+## It has your ankle.
+func _grab(player) -> void:
+	_enter(State.GRAB)
+	escape = 0.0
+	_since_press = 99.0
+	_dragged_in = false
+	_tap_t = 0.0
+	GameState.cable_grabs += 1
+	var gap_x := gap_position().x
+	drag_speed = maxf(absf(player.global_position.x - gap_x), 12.0) / DRAG_TIME
+	player.held = true
+	player.holder = self
+	_tip = to_local(player.global_position + Vector2(0, -6))
+	# The stumble, the torch jerking, sparks, a short sting.
+	player.on_grabbed(signf(gap_x - player.global_position.x))
+	AudioDirector.play_at("crack", player.global_position, -4.0, 0.2, 500.0, 1.4)
+	AudioDirector.play_at("notice", player.global_position, -10.0, 0.05, 500.0, 1.45)
+	_spark.energy = 1.6
+	_sparks.amount = 18
+	_sparks.restart()
+	_sparks.emitting = true
+
+
+func _grab_tick(delta: float, player) -> void:
+	var gap := gap_position()
+	var to_gap := signf(gap.x - player.global_position.x)
+	player.pull_speed = to_gap * drag_speed
+	_tip = to_local(player.global_position + Vector2(0, -6))
+	_build_slither()
+	# The meter: the torch fills it fast, E presses add to it (struggle()),
+	# and it drains once you stop pressing.
+	_since_press += delta
+	if GameState.is_lit(self):
+		escape = minf(1.0, escape + delta / release_light_time)
+	elif _since_press > DRAIN_AFTER:
+		escape = maxf(0.0, escape - DRAIN * delta)
+	# Teach it once: the first grab of the run, still held after 1.2 s.
+	if GameState.cable_grabs == 1 and _state_time >= TEACH_AFTER:
+		Narrator.say("light")
+	# Closer to the gap: its taps, from inside the wall.
+	var d := absf(gap.x - player.global_position.x)
+	if d < 110.0:
+		_tap_t -= delta
+		if _tap_t <= 0.0:
+			var k := d / 110.0
+			_tap_t = lerpf(0.3, 0.9, k) * randf_range(0.8, 1.2)
+			AudioDirector.play_at("tap", gap + Vector2(randf_range(-6.0, 6.0), -4.0), lerpf(-3.0, -15.0, k), 0.2, 360.0)
+	if escape >= 1.0:
+		_let_go(player)
+	elif d < 6.0 or _state_time >= HOLD_MAX:
+		# Into the gap. Whatever was tapping in there has you.
+		_dragged_in = true
+		player.pull_speed = 0.0
+		GameState.player_caught.emit(self)
+
+
+## You got free: it lets go and goes back to the wall.
+func _let_go(player) -> void:
+	_release_player()
+	player.shake(1.5, 0.2)
+	AudioDirector.play_at("crack", to_global(_tip), -8.0, 0.2, 400.0, 1.7)
+	AudioDirector.play_at("tap", to_global(_tip), -6.0, 0.3, 300.0, 0.5)
+	_sparks.restart()
+	_sparks.emitting = true
+	_enter(State.RETREAT)
 
 
 func _release_player() -> void:
 	var player = GameState.player
-	if player != null and player.held:
-		player.held = false
-		player.pull_speed = 0.0
+	if player != null and player.held and (player.holder == null or player.holder == self):
+		player.release_hold()
 
 
 ## Anchor -> down the wall -> along the floor to the tip. On the floor it moves
@@ -346,10 +460,11 @@ func _draw_coils(rubber: Color) -> void:
 	if p == null:
 		return
 	var ankle: Vector2 = to_local(p.global_position + Vector2(0, -5))
-	var squeeze := 0.8 + 0.2 * sin(_t * 9.0)
+	# Loosening as you fight it: wider, slacker, slipping down the ankle.
+	var squeeze := (0.8 + 0.2 * sin(_t * 9.0)) * (1.0 - escape * 0.5) + escape * 0.9
 	for c in 2:
-		var cy := ankle.y - float(c) * 4.0
-		var rx := 6.0 * squeeze
+		var cy := ankle.y - float(c) * (4.0 - escape * 2.0) + escape * 2.5
+		var rx := 6.0 * squeeze + escape * 4.0
 		var prev := ankle
 		for s in 13:
 			var ang := TAU * float(s) / 12.0
@@ -360,3 +475,17 @@ func _draw_coils(rubber: Color) -> void:
 				if front:
 					_tip_draw.draw_line(prev + Vector2(0, -1), q + Vector2(0, -1), Color(0.40, 0.40, 0.42), 1.0)
 			prev = q
+
+
+## The gap: ragged, black, about knee high, a little lighter round the edge.
+func _draw_gap() -> void:
+	if not _gap_ready:
+		return
+	var c := _gap_local
+	var rim := PackedVector2Array([c + Vector2(-12, 0), c + Vector2(-11, -8), c + Vector2(-7, -13), c + Vector2(-1, -15),
+			c + Vector2(5, -13), c + Vector2(10, -10), c + Vector2(13, -4), c + Vector2(12, 0)])
+	_gap_draw.draw_colored_polygon(rim, Color(0.11, 0.10, 0.10))
+	var hole := PackedVector2Array()
+	for v in rim:
+		hole.append(c + (v - c) * 0.8 + Vector2(0, 0.5))
+	_gap_draw.draw_colored_polygon(hole, Color(0.0, 0.0, 0.0))

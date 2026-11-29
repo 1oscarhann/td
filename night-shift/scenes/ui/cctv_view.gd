@@ -15,6 +15,10 @@ const FEED_SIZE := Vector2i(320, 180)
 const SHADER := preload("res://scenes/ui/cctv.gdshader")
 
 var is_open := false
+## The screen locks your movement while it's up, so it closes itself after this
+## long whatever you press (no state you can be stuck in for more than 10 s).
+const AUTO_CLOSE := 10.0
+var _open_t := 0.0
 var check_count := 0
 
 var _viewports: Array = []
@@ -89,6 +93,7 @@ func open() -> void:
 		vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	visible = true
 	_opened_at = Time.get_ticks_msec() / 1000.0
+	_open_t = 0.0
 	_released = false
 	if GameState.player != null:
 		GameState.player.input_locked = true
@@ -106,8 +111,13 @@ func close() -> void:
 	closed.emit(check_count)
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if not is_open:
+		return
+	# Never a trap: it closes itself after AUTO_CLOSE seconds.
+	_open_t += delta
+	if _open_t >= AUTO_CLOSE:
+		close()
 		return
 	# E opened it while held: wait for a release, then any press closes it.
 	if not Input.is_action_pressed("interact"):
