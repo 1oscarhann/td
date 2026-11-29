@@ -543,7 +543,13 @@ func _patrol(delta: float, lit: bool, player: Player) -> void:
 		_pick_patrol_point(false)                    # the pacing gate: it turns away
 	target_x = _patrol_goal
 	if absf(_patrol_goal - global_position.x) < 3.0 or (_blocked and _state_time > 0.5):
-		_patrol_pause = randf_range(1.5, 4.5)
+		if _over_hidden_player(player):
+			# It doesn't stop to listen right on top of a hiding spot it knows
+			# nothing about: it walks on over you (the 4 s of breath is for its
+			# pass, not for a pause chosen at random on top of you).
+			_pick_patrol_point(false)
+		else:
+			_patrol_pause = randf_range(1.5, 4.5)
 
 
 ## It knows. Head locked on, coming.
@@ -790,6 +796,15 @@ func _check_hidden(player, delta: float) -> void:
 			_stop_outside = randf_range(2.0, 6.0)
 			_look_target = signf(spot.global_position.x - global_position.x) * 0.5
 			_look_timer = _stop_outside
+
+
+## Standing over (within 48 px of) a hiding spot you're in, that it didn't see
+## you get into.
+func _over_hidden_player(player) -> bool:
+	return player != null and player.is_hidden and player.hiding_spot != null \
+			and not player.hiding_spot.seen_going_in \
+			and absf(player.hiding_spot.global_position.x - global_position.x) < 48.0 \
+			and absf(player.hiding_spot.global_position.y - global_position.y) < 60.0
 
 
 ## Noise system: boards, levers, footsteps.
