@@ -36,6 +36,14 @@ extends Area2D
 ##   Director: every 60-120 s of patrolling it drifts towards your general area,
 ##   never your exact position.
 ##
+## DOORS (round 2): it follows you through back-wall doors. If it's hunting you
+## (noticed, chasing, frozen) when you go through one in its room, it comes
+## through after you 2-4 s later: the door creaks open behind you, then its
+## taps. Not through a door that's locked on your side, the climax's far door,
+## or up a ladder (it doesn't fit). On the other side it's still chasing; if it
+## has lost you it searches that room (and pulls you out of a hiding spot only
+## if it saw you go in, as anywhere).
+##
 ## HIDING: its body sits high on the leg skirt. Crouched and still in the dark,
 ## in a tunnel tall enough, it can walk right over you. Moving, standing or a
 ## lit torch gives you away. In tight tunnels there's no room under it.
@@ -150,6 +158,12 @@ var notice_why := ""
 var _last_known_age := 0.0
 ## Hiding (round 2 phase 4).
 var _stop_outside := 0.0      # stopped outside your hiding spot, sniffing
+## Behind a door, coming through after you (see DOORS above).
+var _follow_left := 0.0
+var _follow_door: Node2D = null
+var _follow_creaked := false
+## Set by a scripted moment: it gives up at the door instead of following.
+var no_follow := false
 var _spot_cd := 0.0
 
 # Senses and memory.
@@ -264,8 +278,63 @@ func relocate(pos: Vector2, active: bool, delay := 3.0, chase := false) -> void:
 		_wake_left = maxf(delay, 0.01)
 
 
+## Can it follow you through a door right now? (Hunting you, not scripted.)
+func can_follow() -> bool:
+	return not puppet and not no_follow and not _caught and _follow_left <= 0.0 \
+			and (state == State.NOTICED or state == State.CHASE or state == State.FROZEN)
+
+
+## The door it's about to come out of (null if it isn't behind one).
+func following_door() -> Node2D:
+	return _follow_door if _follow_left > 0.0 else null
+
+
+## You went through a door while it was hunting you: it's behind that door now
+## and comes out of `door` (the one on your side) in 2-4 s.
+func follow_through(door: Node2D) -> void:
+	_follow_door = door
+	_follow_left = randf_range(2.0, 4.0)
+	_follow_creaked = false
+	_set_last_known(door.global_position)
+	visible = false
+	_glint_on = false
+	_glint.visible = false
+	_dust.emitting = false
+	_breath.volume_db = -60.0
+	scrape.volume_db = -60.0
+	_moving = false
+
+
+## Out of the door, into your room. Still hunting; if it can't find you it
+## searches here, then patrols here.
+func _come_through() -> void:
+	var door := _follow_door
+	_follow_door = null
+	_follow_left = 0.0
+	global_position = door.global_position
+	floor_y = global_position.y
+	_refresh_space()
+	target_x = global_position.x
+	_patrol_goal = global_position.x
+	_span_ready = false
+	_span_tries = 0
+	_init_legs()
+	visible = true
+	_immune_left = 0.0
+	_unseen = 0.0
+	_enter(State.CHASE)
+	_perceived = GameState.player != null and (_hears(GameState.player) or _sees(GameState.player))
+	if _perceived:
+		_set_last_known(GameState.player.global_position)
+	if GameState.player != null and absf(GameState.player.global_position.x - global_position.x) > 2.0:
+		dir = 1 if GameState.player.global_position.x > global_position.x else -1
+
+
 ## The last stretch: it simply stops following you. No explanation.
 func stop_chasing() -> void:
+	_follow_left = 0.0
+	_follow_door = null
+	visible = true
 	_active = false
 	_wake_left = 0.0
 	_wake_chase = false
@@ -274,6 +343,9 @@ func stop_chasing() -> void:
 
 ## Back to the spawn point after the player is caught.
 func reset() -> void:
+	_follow_left = 0.0
+	_follow_door = null
+	visible = true
 	global_position = _spawn
 	floor_y = _spawn.y
 	target_x = _spawn.x
@@ -295,6 +367,8 @@ func reset() -> void:
 
 ## Points the torch raycasts to. Lit if any of them is in the beam with clear LOS.
 func get_light_probe_points() -> Array:
+	if _follow_left > 0.0:
+		return []                     # behind a door
 	var b := _body_points()
 	var pelvis: Vector2 = b.pelvis
 	var shoulders: Vector2 = b.shoulders
@@ -334,6 +408,21 @@ func _physics_process(delta: float) -> void:
 	_notice_cooldown = maxf(0.0, _notice_cooldown - delta)
 	_kick = move_toward(_kick, 0.0, 40.0 * delta)
 	if GameState.player == null:
+		return
+	if _follow_left > 0.0:
+		# Behind the door. Half a second before it comes out, the door creaks
+		# open on your side.
+		_follow_left -= delta
+		if not _follow_creaked and _follow_left <= 0.5 and is_instance_valid(_follow_door):
+			_follow_creaked = true
+			if _follow_door.has_method("swing_open"):
+				_follow_door.swing_open()
+		if _follow_left <= 0.0:
+			if is_instance_valid(_follow_door):
+				_come_through()
+			else:
+				_follow_left = 0.0
+				visible = true
 		return
 	if state == State.DORMANT and not _moving:
 		# Tile collision may not exist on the spawn frame; keep measuring the
@@ -651,12 +740,15 @@ func debug_info() -> Dictionary:
 			else:
 				next = "searching your hiding spot, giving up in %.1f s" % maxf(0.0, search_time - _sniff_time)
 	if p != null and p.is_hidden and p.hiding_spot != null:
-		if p.hiding_spot.seen_going_in and state != State.DORMANT:
+		if p.hiding_spot.seen_going_in and state != State.DORMANT and _follow_left <= 0.0:
 			next = "coming to pull you out of the %s" % p.hiding_spot.kind
 		elif _stop_outside > 0.0:
 			next = "stopped outside your hiding spot, moving on in %.1f s" % _stop_outside
+	if _follow_left > 0.0:
+		st = "Behind the door (following you)"
+		next = "coming through the door after you in %.1f s%s" % [_follow_left, " - the door's opening" if _follow_creaked else ""]
 	var sight := 0.0
-	if state != State.DORMANT:
+	if state != State.DORMANT and _follow_left <= 0.0:
 		sight = sight_torch if torch_on else (sight_dark if state == State.CHASE else 0.0)
 	var hearing := 0.0
 	if p != null and state != State.DORMANT:
@@ -669,8 +761,8 @@ func debug_info() -> Dictionary:
 ## You got into a hiding spot. Did it see you go in? (You weren't hidden yet:
 ## sight works as normal. Hunting you and still tracking you counts.)
 func _on_player_hiding(spot) -> void:
-	if puppet or state == State.DORMANT or GameState.player == null:
-		return
+	if puppet or state == State.DORMANT or GameState.player == null or _follow_left > 0.0:
+		return                                   # (behind a door it can't see you hide)
 	var p = GameState.player
 	var saw: bool = _sees(p) or state == State.NOTICED or (state == State.CHASE and _perceived)
 	if saw:

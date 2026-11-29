@@ -854,6 +854,7 @@ func use_door(door: BackDoor) -> void:
 	var p = GameState.player
 	p.input_locked = true
 	AudioDirector.play_at("creak", door.global_position, -12.0, 0.15, 420.0, 1.25)
+	_thing_follows(door, dest)
 	var ui = get_tree().current_scene.get_node("UI")
 	await ui.fade_to(1.0, 0.22).finished
 	p.global_position = dest.global_position
@@ -865,6 +866,33 @@ func use_door(door: BackDoor) -> void:
 	await ui.fade_to(0.0, 0.3).finished
 	p.input_locked = false
 	_door_busy = false
+
+
+## Doors the Wedged Thing never follows you through: the climax's far door.
+## (It also can't come out of a door that's locked on your side, and it
+## doesn't fit up the ladders.)
+const NO_FOLLOW_DOORS := ["d3_d4"]
+
+
+## You're going through `door` to `dest`. If the Thing is hunting you in this
+## room, it comes through after you (WedgedThing.follow_through). If it's
+## already behind the door you're going back through, it turns round and
+## follows you back.
+func _thing_follows(door: BackDoor, dest: BackDoor) -> void:
+	if thing == null or not is_instance_valid(thing):
+		return
+	var passable: bool = not dest.is_locked() and dest.target == door.door_id \
+			and not door.door_id in NO_FOLLOW_DOORS and not dest.door_id in NO_FOLLOW_DOORS
+	if thing.following_door() == door:
+		if passable:
+			thing.follow_through(dest)
+		return
+	if not passable or not thing.can_follow():
+		return
+	var here := section_at(door.global_position)
+	if here.is_empty() or section_at(thing.global_position).get("id", "") != here.id:
+		return
+	thing.follow_through(dest)
 
 
 ## Return trips: the basement landing is a little different every time.

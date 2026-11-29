@@ -25,6 +25,7 @@ var level = null
 var _player_in := false
 var _hint := 0.0
 var _rattle := 0.0
+var _swing := 0.0              # opened from the other side: drawn ajar for a moment
 
 
 func _ready() -> void:
@@ -51,6 +52,14 @@ func set_look(new_look: String) -> void:
 	queue_redraw()
 
 
+## Something's coming through from the other side: it creaks open, a crack of
+## black, then it settles shut again.
+func swing_open() -> void:
+	_swing = 2.2
+	AudioDirector.play_at("creak", global_position + Vector2(0, -16), -6.0, 0.1, 520.0, 0.8)
+	queue_redraw()
+
+
 ## Won't open: a rattle, the door shudders.
 func rattle() -> void:
 	_rattle = 0.35
@@ -61,10 +70,11 @@ func _process(delta: float) -> void:
 	var p = GameState.player
 	var near: bool = _player_in and p != null and not p.input_locked and not p.climbing
 	var h := move_toward(_hint, 1.0 if near else 0.0, delta * 5.0)
-	if h != _hint or _rattle > 0.0:
+	if h != _hint or _rattle > 0.0 or _swing > 0.0:
 		_hint = h
 		queue_redraw()
 	_rattle = maxf(0.0, _rattle - delta)
+	_swing = maxf(0.0, _swing - delta)
 	if near and Input.is_action_just_pressed("move_up"):
 		used.emit(self)
 		if level != null:
@@ -80,7 +90,8 @@ func _draw() -> void:
 	draw_rect(Rect2(-10, -34, 20, 34), dark)
 	draw_rect(Rect2(-12, -36, 24, 1), Color(0.28, 0.28, 0.29))
 	var slab := Rect2(Vector2(-9, -33) + shake, Vector2(18, 33))
-	match look:
+	var drawn_look := "ajar" if _swing > 0.0 else look
+	match drawn_look:
 		"wood":
 			draw_rect(slab, Color(0.24, 0.16, 0.10))
 			for i in 4:
