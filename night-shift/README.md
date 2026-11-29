@@ -27,6 +27,8 @@ startup (the UI click, the fridge hum, the sub-bass drone, and so on).
 | Shift (hold, while hidden) | Hold your breath: 4 s, refills as you breathe |
 | W (at a back-wall door) | Go through it |
 | F3 | Debug overlay (Thing state, lit time, stamina, narrator cooldown) |
+| Esc | Pause menu: Resume / Restart from checkpoint |
+| E (mash, while a Cable has you) | Struggle free (or hold the torch on it) |
 | F4 | Pacing overlay |
 | F5 / F9 / F6 | Beta only: save state / load state / next slot (1-5) |
 

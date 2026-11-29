@@ -122,7 +122,7 @@ func _process(delta: float) -> void:
 	# E opened it while held: wait for a release, then any press closes it.
 	if not Input.is_action_pressed("interact"):
 		_released = true
-	if Time.get_ticks_msec() / 1000.0 - _opened_at < 0.4:
+	if _open_t < 0.4:
 		return
 	var wants_out := (_released and Input.is_action_just_pressed("interact")) \
 			or Input.is_action_just_pressed("ui_cancel") \

@@ -1,6 +1,41 @@
 # Night Shift: progress log
 
-## New: beta savestates (test these alongside the fixes below)
+## Test this first: the Cable softlock fix + no softlocks anywhere
+
+F3 on. The Cable line shows, while it has you: escape %, time held (max 8),
+distance to the gap, drag speed.
+
+1. **Let a Cable grab you** (Z2-5: pull the passage lever and stand there).
+   - The grab: you stumble towards it, the torch jerks, sparks, a short sting.
+   - A dark ragged gap sits low in the wall under its fixing (it was always
+     there; now you know what it's for).
+2. **Do nothing:** it drags you towards the gap. Close to it, the Thing's taps
+   come from inside. In ~5.5 s you're in it: the usual death, back to the
+   checkpoint.
+   - The first time a Cable grabs you in a run, if you're not free after
+     1.2 s, the voice says "light". Once.
+3. **Mash E:** every press yanks your leg (a lean and a kick, a small shake).
+   - Fast mashing frees you in ~2.5 s. There's no bar: the coils visibly
+     loosen and your leg pulls further out.
+   - Stop pressing and it slowly drains (F3).
+4. **Torch on it:** ~1 s frees you. **Aim at your own feet:** that counts (the
+   test checks it). Torch + mashing: ~0.7 s.
+5. **Esc = pause menu:** Resume, or Restart from checkpoint.
+   - Restart works from anything: held by a Cable, mid-door, on a ladder, in
+     the CCTV, hidden. ~0.8 s of black and you're at your checkpoint, free.
+   - Esc while the CCTV is up closes the CCTV instead.
+6. **Other fixes from the audit** (things that could hold you or break
+   later):
+   - The CCTV screen closes itself after 10 s.
+   - Dying (or restarting) half way through a door, the stairs up or the
+     "deeper" door: the death stays black and everything works after.
+     Before, dying in the "deeper" door's fade could have sealed it for
+     good.
+   - A Lure bite that's started always lands, even if the pacing gate shut
+     mid-lunge.
+   - Loading a savestate from the pause menu unpauses.
+
+## Earlier: beta savestates (test these alongside the fixes below)
 
 For beta testers only. Turn them off for a release by setting
 `ENABLED := false` at the top of `autoload/save_states.gd`.
@@ -1852,6 +1887,58 @@ is only how it moves.
   which still plays; mid-chase, still chasing). All pass. The regressions all
   pass too.
 
+### The Cable softlock + the no-softlocks audit (your playtest bug)
+
+- **The bug:** CableCreature's GRAB had one exit (1 s of continuous light),
+  no timeout and no failure. If you didn't know about the light, you were
+  stuck forever.
+- **The Cable now:**
+  - `escape` meter 0..1. Each E (`struggle()`) adds 0.055, so ~18 fast
+    presses, ~2.5 s.
+  - In the beam: +1/s (`release_light_time` 1 s). It drains 0.3/s once 0.35
+    s pass without a press or light.
+  - `drag_speed` is set per grab: distance to the gap / `DRAG_TIME` 5.5 s.
+  - Into the gap (within 6 px) or `HOLD_MAX` 8 s = `player_caught`.
+  - Taps play from inside the gap within 110 px, faster and louder as you get
+    closer.
+  - The gap is drawn behind you (z -3) at the floor under the fixing.
+  - The coils' radius, slack and slip follow the meter.
+  - `GameState.cable_grabs` drives the once-per-run "light" line (new
+    narrator line).
+- **The player:**
+  - `holder`, `on_grabbed()` (stumble, shake 2.5, the torch jerks 0.5-0.9
+    rad and flickers), `release_hold()`.
+  - While held: E is the struggle. You face away from the pull, lean against
+    it, and each yank throws you further.
+- **The torch on your own feet:** checked. The tip sits at the ankle, the
+  probe points include it, and a beam aimed at your feet has it inside the
+  cone with clear line of sight.
+- **The audit, every hold or lock** (each now has a case in
+  `softlock_test.gd`, 23 checks, all pass):
+
+| State | How it ends | Test |
+|---|---|---|
+| Cable grab | escape, or the gap ~5.5 s, cap 8 s | caught 5.2 s; drag blocked: 8.0 s |
+| Ceiling Arm | a grab is instant death, never a hold | yes |
+| Lure bite | lunge 0.25 s -> death (now even if the gate shuts mid-lunge) | 0.3 s |
+| Hiding | E always gets you out; pulled out = death | 0.03 s; death |
+| The hiding lesson | never holds or locks you, always ends | done in 17 s |
+| Back-wall doors | 0.5 s fade; a death mid-door wins, doors still work | yes |
+| Ladders | your choice to hang there; down + a step off; death resets | yes |
+| CCTV screen | any key, Esc, or 10 s by itself (new) | 10.0 s |
+| Death sequence | 4.6 s, then you're free | yes |
+| "Deeper" door / stairs up | ~1.2 s; a death mid-fade no longer seals it | yes |
+| Anything else | Esc -> Restart from checkpoint | from a Cable grab: 0.8 s |
+
+- **Infrastructure:**
+  - `TestLevel._interrupted()`: a death or restart is under way. Doors and
+    descent check it after each fade and back out.
+  - `UI.cut_to_black()` now holds the black until `release_black()`; other
+    fades' tweens still run and finish, so nothing waiting on them hangs.
+- **cable_test** rewritten (9 checks): nothing (caught 5.2 s), mash only (free
+  2.5 s), torch only at your feet (1.1 s), both (0.7 s), the drain, "light"
+  once, taps near the gap, the coils loosen.
+
 ## Untested
 - Audio, by ear (no sound card here).
 - Real input feel: mouse aiming, camera lean, crouch timing.
@@ -1908,6 +1995,11 @@ Only open questions. Everything you've answered or that's been fixed is gone.
 - **Savestates will skew pacing feedback.** A tester who reloads before every
   scare never feels the dread build. Ask testers to do their first run with no
   F5/F9 and only use savestates for retesting bits.
+- **The CCTV screen now closes itself after 10 s** (your "every hold ends
+  within 10 s"). Long enough to look? Say if it should be longer.
+- **The Cable's gap was always drawn** under its fixing, so a sharp player
+  can spot a Cable by the hole next to it. A tell, or should the gap only
+  appear when it grabs you?
 - **The hidden test arena** at the end of the map is test-only (no doors).
   Delete the TEST section in `tools/gen_network.py` if you'd rather not have
   it.
