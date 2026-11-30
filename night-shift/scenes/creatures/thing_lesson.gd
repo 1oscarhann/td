@@ -116,6 +116,9 @@ func _physics_process(delta: float) -> void:
 			if absf(target_x - global_position.x) < 3.0 or _blocked:
 				_finish(true)
 				return
+	_update_duck(delta)
+	if is_ducking():
+		target_x = global_position.x
 	_update_glint(delta)
 	_update_twitch(delta)
 	_move(delta)
@@ -176,6 +179,7 @@ func _warn(delta: float) -> void:
 	if _step_t >= WARN_TIME:
 		_to(Step.WALK)
 		visible = true
+		duck_out()                                # out of the doorway, head first
 		_enter(State.PATROL)
 		speed_override = WALK_SPEED
 		target_x = _exit.global_position.x
@@ -237,8 +241,8 @@ func _notice_you(p) -> void:
 	_snap_target = _head_target_angle()
 	_snap_frames = 2
 	if _chest_dyn != null:
-		_chest_dyn.kick(Vector2(0, -70.0))
-		_pelvis_dyn.kick(Vector2(0, -25.0))
+		_chest_dyn.kick(Vector2(0, -70.0 * K))
+		_pelvis_dyn.kick(Vector2(0, -25.0 * K))
 	AudioDirector.hush_drone(0.8)
 	AudioDirector.play_at("notice", _center(), 0.0, 0.04, 700.0)
 	p.shake(2.0, 0.3)

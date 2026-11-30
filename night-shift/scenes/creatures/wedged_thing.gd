@@ -10,11 +10,12 @@ extends Area2D
 ## low tunnel it's crammed in, head bent against the ceiling, shoulder spikes
 ## scraping it, legs splayed wider.
 ##
-## VISIBILITY (round 2): in your beam, full detail (the root has a Light Only
-## material on the creature light mask). In the dark it's invisible beyond
-## 60 px, except the pale eye glinting back when your torch points within ~30
-## degrees of it. Within 60 px its night silhouette fades in: barely there at
-## 60, clearly a shape at 20 (night_alpha()).
+## VISIBILITY (stalker rework): ALWAYS visible. In the dark it's the full black
+## silhouette with the pale eye, at any distance. Your beam reveals the skin
+## and the detail (the root has a Light Only material on the creature mask).
+## The eye still glints back at your torch from up to 340 px.
+## SIZE: ~70 px standing (1.6x you), hunched to ~56 px in the 64 px tunnels.
+## It ducks through doorways: head first, the body folding after it.
 ## ANIMATION: procedural, in layers (springs, IK legs with a gait, verlet arms,
 ## acting per state). See the rig section.
 ##
@@ -95,11 +96,19 @@ enum State { DORMANT, PATROL, NOTICED, CHASE, FROZEN, SEARCH }
 @export var nudge_min := 60.0
 @export var nudge_max := 120.0
 
-## Its full height when nothing is in the way (3.4x the player): taller than
-## almost every tunnel, so it's nearly always crammed in.
-const NATURAL_H := 150.0
-## Body proportions as fractions of its current height.
-const PELVIS := 0.42
+## Its full height when nothing is in the way: ~1.6x the player (44 px).
+## In the 64 px tunnels it hunches to ~56 px. It fits through doors (ducking).
+const NATURAL_H := 70.0
+## The rig was drawn for a 150 px creature: every absolute pixel offset in the
+## rig and the drawing is scaled by K, limb thickness by KW (a bit thicker
+## than K so the limbs still read at this size, but still spindly).
+const K := NATURAL_H / 150.0
+const KW := 0.6
+## Floor to ceiling minus this = its height (64 px tunnel -> 56 px).
+const HEADROOM := 8.0
+## Body proportions as fractions of its current height. Long legs: the pelvis
+## sits above a crouched player's head even hunched in a tunnel.
+const PELVIS := 0.48
 const SHOULDER := 0.80
 const BODY_HALF_WIDTH := 6.0
 const STEP_DISTANCE := 14.0
@@ -158,6 +167,15 @@ var notice_why := ""
 var _last_known_age := 0.0
 ## Hiding (round 2 phase 4).
 var _stop_outside := 0.0      # stopped outside your hiding spot, sniffing
+## DOORWAYS: it ducks through. Coming out of a door: the head first, low and
+## forward out of the dark, then the body unfolds up after it. Going in: the
+## reverse, the body folding down after the head, gone into the black.
+const DUCK_H := 30.0          # folded down small enough for the 36 px door frame
+const DUCK_TIME := 0.9
+var _duck_body := 0.0         # 0 standing .. 1 folded down to DUCK_H
+var _duck_head := 0.0         # 0 .. 1 the head down and forward
+var _duck_mode := 0           # 0 no, 1 coming out of a door, -1 going into one
+var _duck_t := 0.0
 ## Behind a door, coming through after you (see DOORS above).
 var _follow_left := 0.0
 var _follow_door: Node2D = null
@@ -278,6 +296,46 @@ func relocate(pos: Vector2, active: bool, delay := 3.0, chase := false) -> void:
 		_wake_left = maxf(delay, 0.01)
 
 
+## Out of a doorway (it's standing in it): ducked, head first, then up.
+func duck_out() -> void:
+	_duck_mode = 1
+	_duck_t = 0.0
+	_duck_body = 1.0
+	_duck_head = 1.0
+	modulate.a = 0.0
+
+
+## Into a doorway: the head goes in, the body folds down after it.
+func duck_in() -> void:
+	_duck_mode = -1
+	_duck_t = 0.0
+
+
+func is_ducking() -> bool:
+	return _duck_mode != 0
+
+
+func _update_duck(delta: float) -> void:
+	if _duck_mode == 0:
+		return
+	_duck_t += delta
+	var k := clampf(_duck_t / DUCK_TIME, 0.0, 1.0)
+	if _duck_mode == 1:
+		modulate.a = smoothstep(0.0, 0.18, k)            # out of the black of the doorway
+		_duck_head = 1.0 - smoothstep(0.1, 0.6, k)        # the head comes up first...
+		_duck_body = 1.0 - smoothstep(0.3, 1.0, k)        # ...the body unfolds after it
+	else:
+		_duck_head = smoothstep(0.0, 0.4, k)
+		_duck_body = smoothstep(0.15, 0.75, k)
+		modulate.a = 1.0 - smoothstep(0.8, 1.0, k)
+	if k >= 1.0:
+		if _duck_mode == 1:
+			_duck_body = 0.0
+			_duck_head = 0.0
+			modulate.a = 1.0
+		_duck_mode = 0
+
+
 ## Can it follow you through a door right now? (Hunting you, not scripted.)
 func can_follow() -> bool:
 	return not puppet and not no_follow and not _caught and _follow_left <= 0.0 \
@@ -320,6 +378,7 @@ func _come_through() -> void:
 	_span_tries = 0
 	_init_legs()
 	visible = true
+	duck_out()                                    # out of the doorway, head first
 	_immune_left = 0.0
 	_unseen = 0.0
 	_enter(State.CHASE)
@@ -346,6 +405,10 @@ func reset() -> void:
 	_follow_left = 0.0
 	_follow_door = null
 	visible = true
+	_duck_mode = 0
+	_duck_body = 0.0
+	_duck_head = 0.0
+	modulate.a = 1.0
 	global_position = _spawn
 	floor_y = _spawn.y
 	target_x = _spawn.x
@@ -473,6 +536,9 @@ func _physics_process(delta: float) -> void:
 		State.SEARCH:
 			_search(delta, lit, player)
 
+	_update_duck(delta)
+	if _duck_mode != 0:
+		target_x = global_position.x               # it doesn't walk while it ducks through
 	_update_glint(delta)
 	_update_twitch(delta)
 	_move(delta)
@@ -619,8 +685,8 @@ func _notice(at: Vector2, reason := "", why := "") -> void:
 	_snap_target = _head_target_angle()    # snaps round in two frames, no easing
 	_snap_frames = 2
 	if _chest_dyn != null:
-		_chest_dyn.kick(Vector2(0, -70.0))   # a jolt through the whole body
-		_pelvis_dyn.kick(Vector2(0, -25.0))
+		_chest_dyn.kick(Vector2(0, -70.0 * K))   # a jolt through the whole body
+		_pelvis_dyn.kick(Vector2(0, -25.0 * K))
 	# Round 2: in zone 3+ the world goes silent for 3-5 s (hum, drips, false
 	# alarms, drone). All you hear is it coming. Then the sound creeps back.
 	if GameState.zone >= 3 and GameState.pacing != null:
@@ -1062,7 +1128,10 @@ func _refresh_space() -> void:
 
 ## Its current height: as tall as the tunnel lets it be.
 func _height() -> float:
-	return clampf(gap - 2.0, 30.0, NATURAL_H)
+	var h := clampf(gap - HEADROOM, 40.0, NATURAL_H)
+	if _duck_body > 0.0:
+		h = lerpf(h, DUCK_H, _duck_body)          # folded down to go through a doorway
+	return h
 
 
 ## The catch box. Unaware or searching, only the torso counts (pelvis up), so a
@@ -1103,7 +1172,7 @@ func _update_audio(delta: float) -> void:
 	if _chest_dyn != null:
 		chest_x = (_chest_dyn.y as Vector2).x - global_position.x
 	_dust.position = Vector2(chest_x, -_height() + 3.0)
-	_dust.emission_rect_extents = Vector2(16.0 * _wscale(), 1)
+	_dust.emission_rect_extents = Vector2(16.0 * K * _wscale(), 1)
 
 	# A wet gurgle from the body every 4-10 s while it moves. Quiet.
 	if _moving:
@@ -1197,14 +1266,14 @@ func _init_legs() -> void:
 	var rng := RandomNumberGenerator.new()
 	for i in LEG_LAYOUT.size():
 		var l: Array = LEG_LAYOUT[i]
-		var rest: float = l[0]
+		var rest: float = float(l[0]) * K
 		var k: float = l[2]
 		var side := signf(rest)
 		rng.seed = 7919 + i
 		# Bone lengths from the pose at full height: the thigh angles down and
 		# out (a skirt, like the concept), the knee juts outward, a long shin
 		# comes back in to the point.
-		var root := Vector2(side * clampf(absf(rest) * 0.22, 3.0, 12.0), -NATURAL_H * PELVIS + 2.0)
+		var root := Vector2(side * clampf(absf(rest) * 0.22, 3.0 * K, 12.0 * K), -NATURAL_H * PELVIS + 2.0 * K)
 		var to := Vector2(rest, 0.0) - root
 		var d := to.length()
 		var below := atan2(to.y, absf(to.x))
@@ -1214,8 +1283,8 @@ func _init_legs() -> void:
 		var foot := Vector2(global_position.x + rest * spread, floor_y)
 		_legs.append({"rest": rest, "back": l[1], "k": k, "side": side,
 				"group": order.find(i) % 2, "a": a, "b": b,
-				"kinks": [rng.randf_range(1.2, 2.2), -rng.randf_range(1.0, 2.0), rng.randf_range(1.0, 2.2)],
-				"foot": foot, "from": foot, "to": foot, "t": 1.0, "dur": 0.3, "lift": 6.0,
+				"kinks": [rng.randf_range(1.2, 2.2) * K, -rng.randf_range(1.0, 2.0) * K, rng.randf_range(1.0, 2.2) * K],
+				"foot": foot, "from": foot, "to": foot, "t": 1.0, "dur": 0.3, "lift": 6.0 * K,
 				"style": 0, "wait": -1.0, "taps": 0, "twitch_left": 0.0})
 	_init_rig()
 
@@ -1239,11 +1308,12 @@ func _leg_scale() -> float:
 
 ## 0 = standing free .. 1 = crammed, bent forward under the ceiling.
 func _fwd() -> float:
-	return smoothstep(0.15, 0.5, 1.0 - _height() / NATURAL_H)
+	var f := smoothstep(0.05, 0.25, 1.0 - _height() / NATURAL_H)
+	return maxf(f, _duck_head)                # ducking: the head goes first, down and forward
 
 
 func _shoulder_y(h: float) -> float:
-	return lerpf(-h * SHOULDER, -(h - 5.0), _fwd())
+	return lerpf(-h * SHOULDER, -(h - 5.0 * K), _fwd())
 
 
 ## Springs and chains back to rest at the current spot.
@@ -1287,7 +1357,7 @@ func _update_legs(delta: float) -> void:
 	var spread := _spread()
 	var gp := global_position
 	var lead := 0.12 if chase else 0.3            # feet land ahead of where it's going
-	var threshold := (15.0 if chase else (9.0 if search else 11.0)) * maxf(_wscale(), 0.7)
+	var threshold := (15.0 if chase else (9.0 if search else 11.0)) * K * maxf(_wscale(), 0.7)
 	var stepping := 0
 	var busy := [0, 0]
 	var due := [0, 0]
@@ -1332,15 +1402,15 @@ func _update_legs(delta: float) -> void:
 		if float(leg.wait) > 0.0:
 			continue
 		var ahead := signf(dx - foot.x)
-		var to := Vector2(dx + ahead * (threshold * 0.45 + randf_range(-1.0, 3.0)), floor_y)
+		var to := Vector2(dx + ahead * (threshold * 0.45 + randf_range(-1.0, 3.0) * K), floor_y)
 		if chase or lurch:
-			to.x += randf_range(-5.0, 5.0)              # slammed down, not placed
+			to.x += randf_range(-5.0, 5.0) * K          # slammed down, not placed
 		leg.from = foot
 		leg.to = to
 		leg.style = 1 if chase or lurch else 0
 		var base_dur := 0.09 if lurch else (0.12 if chase else (0.26 if search else 0.36))
 		leg.dur = base_dur * randf_range(0.8, 1.25)
-		leg.lift = (randf_range(9.0, 15.0) if chase or lurch else randf_range(4.5, 8.0)) * maxf(_wscale(), 0.6)
+		leg.lift = (randf_range(9.0, 15.0) if chase or lurch else randf_range(4.5, 8.0)) * K * maxf(_wscale(), 0.6)
 		leg.taps = randi_range(1, 2) if state == State.PATROL and randf() < 0.3 else 0
 		leg.t = 0.0
 		leg.wait = -1.0
@@ -1372,8 +1442,8 @@ func _advance_step(leg: Dictionary, delta: float) -> void:
 	leg.foot = Vector2(to.x, floor_y)
 	# The footfall travels up into the body.
 	var slam := int(leg.style) == 1
-	_pelvis_dyn.kick(Vector2(0, 16.0 if slam else 6.0))
-	_chest_dyn.kick(Vector2(0, 9.0 if slam else 3.0))
+	_pelvis_dyn.kick(Vector2(0, (16.0 if slam else 6.0) * K))
+	_chest_dyn.kick(Vector2(0, (9.0 if slam else 3.0) * K))
 	if not bool(leg.back):
 		AudioDirector.play_at("tap", leg.foot, -15.0, 0.2, 380.0)
 	# Testing the floor: tap... tap... then it commits.
@@ -1382,7 +1452,7 @@ func _advance_step(leg: Dictionary, delta: float) -> void:
 		leg.from = leg.foot
 		leg.to = leg.foot
 		leg.dur = 0.13
-		leg.lift = randf_range(2.5, 4.0)
+		leg.lift = randf_range(2.5, 4.0) * K
 		leg.style = 0
 		leg.t = 0.0
 
@@ -1445,28 +1515,28 @@ func _update_pose(delta: float) -> void:
 			breath_rate = 1.0
 		State.PATROL:
 			if _moving:
-				sink = 2.0
-				lean = float(dir) * 2.0
+				sink = 2.0 * K
+				lean = float(dir) * 2.0 * K
 				head = _glance(delta, float(dir) * 0.12, 0.35, 1.6, 4.0)
 			else:
 				# Stopped: it LISTENS. The head tilts and holds, usually your way.
-				sink = 3.5
+				sink = 3.5 * K
 				head = _glance(delta, 0.0, 0.5, 2.0, 5.0, to_player)
 		State.NOTICED:
 			style = 1
 			head = _head_target_angle()
 			breath_rate = 4.0
 			if _state_time < 0.14:
-				sink = -3.0                                   # a jolt: it straightens
+				sink = -3.0 * K                               # a jolt: it straightens
 			else:
-				sink = 7.0                                    # then it coils, rearing back
-				lean = -to_player * 4.0
+				sink = 7.0 * K                                # then it coils, rearing back
+				lean = -to_player * 4.0 * K
 				raise = 1.0                                   # blades come up off the floor
 		State.CHASE:
 			style = 1
 			head = _head_target_angle()
-			sink = 4.0                                        # low, pitched forward
-			lean = float(dir) * 5.0
+			sink = 4.0 * K                                    # low, pitched forward
+			lean = float(dir) * 5.0 * K
 			raise = 0.45
 			breath_rate = 4.8
 		State.FROZEN:
@@ -1479,8 +1549,8 @@ func _update_pose(delta: float) -> void:
 			if absf(_last_known.x - gp.x) > 4.0:
 				side = signf(_last_known.x - gp.x)
 			head = _glance(delta, side * 0.25, 0.5, 0.35, 0.9)
-			sink = 5.0
-			lean = float(dir) * 2.0
+			sink = 5.0 * K
+			lean = float(dir) * 2.0 * K
 			raise = 0.15
 			breath_rate = 3.2
 	# Breathing: irregular, and now and then one too deep (see _breath_amt()).
@@ -1501,18 +1571,18 @@ func _update_pose(delta: float) -> void:
 		if float(leg.t) < 1.0:
 			lifted += 1
 			shift -= float(leg.side)
-	_sink = _sink_dyn.update(delta, sink + float(lifted) * 0.5)
+	_sink = _sink_dyn.update(delta, sink + float(lifted) * 0.5 * K)
 	_arm_raise = _raise_dyn.update(delta, raise)
 	var fwd := _fwd()
-	var pelvis_t := gp + Vector2(lean * 0.35 + shift * 0.4, -h * PELVIS + _sink * 0.8)
+	var pelvis_t := gp + Vector2(lean * 0.35 + shift * 0.4 * K, -h * PELVIS + _sink * 0.8)
 	_chest_rest = Vector2(lean + (pelvis_t.x - gp.x) * 0.5,
 			_shoulder_y(h) + _sink * (0.1 if fwd > 0.5 else 0.4) - _breath_amt() * 0.8)
 	_pelvis_dyn.update(delta, pelvis_t)
 	_chest_dyn.update(delta, gp + _chest_rest)
 	if _kick != 0.0:
 		# Out of a freeze: a lurch, all at once.
-		_chest_dyn.kick(Vector2(_kick * 22.0, -30.0))
-		_pelvis_dyn.kick(Vector2(_kick * 12.0, 0.0))
+		_chest_dyn.kick(Vector2(_kick * 22.0 * K, -30.0 * K))
+		_pelvis_dyn.kick(Vector2(_kick * 12.0 * K, 0.0))
 		_kick = 0.0
 
 	match style:
@@ -1569,14 +1639,14 @@ func _body_points() -> Dictionary:
 		pelvis = (_pelvis_dyn.y as Vector2) - gp + _tremble
 		shoulders = (_chest_dyn.y as Vector2) - gp + _tremble * 1.6
 	shoulders.y = maxf(shoulders.y, -gap + 4.0)           # never through the ceiling
-	pelvis.y = maxf(pelvis.y, shoulders.y + 8.0)
-	var sw := 16.0 * w                                     # shoulder half-width
+	pelvis.y = maxf(pelvis.y, shoulders.y + 8.0 * K)
+	var sw := 16.0 * K * w                                 # shoulder half-width
 	# Head-stalk. While it hunts, the head hangs dead still in the air, locked
 	# on you, while the body bobs and lurches underneath it.
-	var head_base := shoulders + Vector2(0, -2)
+	var head_base := shoulders + Vector2(0, -2.0 * K)
 	if state == State.CHASE or state == State.NOTICED:
-		head_base = Vector2(_chest_rest.x, maxf(_chest_rest.y, -gap + 4.0) - 2.0) + _tremble
-	var head_len := h * 0.21 + fwd * 6.0
+		head_base = Vector2(_chest_rest.x, maxf(_chest_rest.y, -gap + 4.0) - 2.0 * K) + _tremble
+	var head_len := h * 0.21 + fwd * 6.0 * K
 	var tilt := _head_angle + _twitch
 	var room := maxf(4.0, gap - 3.0 + head_base.y)        # px from the head base to the ceiling
 	if fwd < 0.5 and cos(tilt) * head_len > room:
@@ -1594,12 +1664,12 @@ func _body_points() -> Dictionary:
 	# it wanders), lifted and spread in the wind-up, reaching forward when it hunts.
 	var arms := []
 	for side: float in [-1.0, 1.0]:
-		var sh := shoulders + Vector2(side * sw, 2.0)
+		var sh := shoulders + Vector2(side * sw, 2.0 * K)
 		var r := _arm_raise
-		var elbow := sh + Vector2(side * (11.0 * w + 4.0 * c + 6.0 * r), h * 0.30 - h * 0.10 * r)
-		var tip := Vector2(sh.x + side * (15.0 * w + 9.0 * r), -2.0 - h * 0.24 * r)
+		var elbow := sh + Vector2(side * (11.0 * w + 4.0 * c + 6.0 * r) * K, h * 0.30 - h * 0.10 * r)
+		var tip := Vector2(sh.x + side * (15.0 * w + 9.0 * r) * K, -2.0 * K - h * 0.24 * r)
 		if state == State.CHASE:
-			tip.x += float(dir) * 6.0
+			tip.x += float(dir) * 6.0 * K
 		arms.append({"side": side, "shoulder": sh, "elbow": elbow, "tip": tip})
 	return {"h": h, "c": c, "w": w, "fwd": fwd, "pelvis": pelvis, "shoulders": shoulders, "sw": sw,
 			"head_base": head_base, "head_top": head_top, "axis": axis, "head_len": head_len,
@@ -1616,9 +1686,9 @@ func _arm_pose(arm: Dictionary, gp: Vector2) -> PackedVector2Array:
 	var h := _height()
 	var c := 1.0 - h / NATURAL_H
 	var w := _wscale()
-	var upper := sh.lerp(el, 0.5) + Vector2(side * 2.0, 0)
-	var ctrl := el.lerp(tip, 0.45) + Vector2(side * (6.0 * w + 3.0 * c), 0)
-	var blade := _bez(el, ctrl, tip + Vector2(side * 2.0 * w, -h * 0.12), tip, 3)
+	var upper := sh.lerp(el, 0.5) + Vector2(side * 2.0 * K, 0)
+	var ctrl := el.lerp(tip, 0.45) + Vector2(side * (6.0 * w + 3.0 * c) * K, 0)
+	var blade := _bez(el, ctrl, tip + Vector2(side * 2.0 * w * K, -h * 0.12), tip, 3)
 	return PackedVector2Array([sh + gp, upper + gp, el + gp, blade[1] + gp, blade[2] + gp, tip + gp])
 
 
@@ -1662,21 +1732,10 @@ func _redraw() -> void:
 		_night_node.queue_redraw()
 
 
-## THE DARK (round 2): out of the beam it's invisible beyond 60 px, except the
-## eye glinting back at your torch. Within 60 px the night silhouette fades in:
-## barely there at 60, clearly a shape at 20. (Horizontal distance from you to
-## its centre line; the F3 gizmo draws the 60 px circle.)
-const NIGHT_RANGE := 60.0
-const NIGHT_FULL := 20.0
+## THE DARK (stalker rework): the night silhouette is always fully there, at
+## any distance. (Was: invisible beyond 60 px.)
 func night_alpha() -> float:
-	var p = GameState.player
-	if p == null or not is_instance_valid(p):
-		return 0.0
-	if absf(p.global_position.y - global_position.y) > 120.0:
-		return 0.0
-	var d := absf(p.global_position.x - global_position.x)
-	# A faint edge at the very limit (~0.13 at 60 px), full at 20 px.
-	return clampf((NIGHT_RANGE + 6.0 - d) / (NIGHT_RANGE + 6.0 - NIGHT_FULL), 0.0, 1.0)
+	return 1.0
 
 
 func _c(lit: Color, night_col: Color) -> Color:
@@ -1734,7 +1793,7 @@ func _paint(ci: CanvasItem, night: bool) -> void:
 	var h: float = b.h
 	var c: float = b.c
 	var w: float = b.w
-	var lw := maxf(w, 0.7)                                # limb thickness scale
+	var lw := maxf(w, 0.7) * KW                           # limb thickness scale
 	var pelvis: Vector2 = b.pelvis
 	var shoulders: Vector2 = b.shoulders
 	var sw: float = b.sw
@@ -1765,11 +1824,11 @@ func _paint(ci: CanvasItem, night: bool) -> void:
 			if bool(leg.back) != pass_back:
 				continue
 			var side: float = leg.side
-			var root := pelvis + Vector2(side * clampf(absf(float(leg.rest)) * 0.22, 3.0, 12.0) * w, 2.0)
+			var root := pelvis + Vector2(side * clampf(absf(float(leg.rest)) * 0.22, 3.0 * K, 12.0 * K) * w, 2.0 * K)
 			var foot: Vector2 = (leg.foot as Vector2) - gp
 			var twitching := float(leg.twitch_left) > 0.0
 			if twitching:
-				foot.y -= 5.0                                 # a sudden twitch: up, and back down
+				foot.y -= 5.0 * K                             # a sudden twitch: up, and back down
 			if frozen:
 				foot += Vector2(_tremble.x * (1.0 if i % 2 == 0 else -1.0), -absf(_tremble.y)).round()
 			var knee := IK.two_bone(root, foot, float(leg.a) * ls, float(leg.b) * ls, -side)
@@ -1779,9 +1838,9 @@ func _paint(ci: CanvasItem, night: bool) -> void:
 			var pts := PackedVector2Array([root, _kink(root, knee, 0.5, float(kk[0]) * amp), knee,
 					_kink(knee, foot, 0.36, float(kk[1]) * amp), _kink(knee, foot, 0.7, float(kk[2]) * amp), foot])
 			if pass_back:
-				_limb(ci, pts, 3.6 * lw, 1.0, SKIN_BACK, SKIN, N_BACK, N_EDGE, ldir)
+				_limb(ci, pts, maxf(3.6 * lw, 1.2), 1.0, SKIN_BACK, SKIN, N_BACK, N_EDGE, ldir)
 			else:
-				_limb(ci, pts, 5.6 * lw, 1.0, SKIN, RIM, N_FILL, N_RIM, ldir)
+				_limb(ci, pts, maxf(5.6 * lw, 2.0), 1.0, SKIN, RIM, N_FILL, N_RIM, ldir)
 				if detail:
 					for j in range(1, pts.size() - 1):          # a knuckle at every joint
 						var kn := pts[j].round()
@@ -1802,9 +1861,9 @@ func _paint(ci: CanvasItem, night: bool) -> void:
 	var y := top
 	while y <= bot:
 		var t := (y - top) / span
-		var hw := _torso_half(t) * w
+		var hw := maxf(_torso_half(t) * w * K, 1.5)
 		if t < 0.5:
-			hw += breath * (1.0 - t * 2.0) * 1.2
+			hw += breath * (1.0 - t * 2.0) * 1.2 * K
 		var cx := lerpf(shoulders.x, pelvis.x, t)
 		ci.draw_rect(Rect2(cx - hw, y, hw * 2.0, 1), _c(SKIN, N_FILL))
 		var lit_x := cx + hw - 2.0 if lit_right else cx - hw
@@ -1814,8 +1873,8 @@ func _paint(ci: CanvasItem, night: bool) -> void:
 			ci.draw_rect(Rect2(dark_x, y, 1, 1), DARK)
 			# Ribs: ridges arcing down and out from the sternum, every 3 px,
 			# catching the light on one side only.
-			if t > 0.08 and t < 0.4 and int(y - top) % 3 == 0:
-				var rib := hw - 2.5
+			if t > 0.08 and t < 0.4 and int(y - top) % 2 == 0:
+				var rib := maxf(hw - 1.5, 1.0)
 				var near := 1.0 if lit_right else -1.0
 				ci.draw_line(Vector2(cx + near, y), Vector2(cx + near * rib, y + 2), RIM.darkened(0.15 + t), 1.0)
 				ci.draw_line(Vector2(cx - near, y), Vector2(cx - near * rib, y + 2), SKIN_LIT, 1.0)
@@ -1833,34 +1892,34 @@ func _paint(ci: CanvasItem, night: bool) -> void:
 		var mid := lerpf(top, bot, 0.66)
 		var cxm := lerpf(shoulders.x, pelvis.x, 0.66)
 		for i in 4:
-			var gpt := Vector2(cxm + (i % 2) * 3.0 - 1.5 + sin(_t * 0.9 + i) * 0.6, mid - 4.0 + i * 3.0)
-			ci.draw_arc(gpt, 1.8 + (i % 2) * 0.6, 0.0, TAU * 0.8, 6, GUT, 1.0)
+			var gpt := Vector2(cxm + ((i % 2) * 3.0 - 1.5 + sin(_t * 0.9 + i) * 0.6) * K, mid + (-4.0 + i * 3.0) * K)
+			ci.draw_arc(gpt, maxf((1.8 + (i % 2) * 0.6) * K, 0.8), 0.0, TAU * 0.8, 6, GUT, 1.0)
 		ci.draw_line(Vector2(shoulders.x, top + 1), Vector2(lerpf(shoulders.x, pelvis.x, 0.4), lerpf(top, bot, 0.4)), DARK, 1.0)   # sternum
 		for side: float in [-1.0, 1.0]:                        # collar bones
-			ci.draw_line(shoulders + Vector2(side * 2.0, 2.0), shoulders + Vector2(side * (sw - 3.0), 1.0), BONE.darkened(0.2), 1.0)
+			ci.draw_line(shoulders + Vector2(side * 1.0, 1.0), shoulders + Vector2(side * (sw - 1.5), 1.0), BONE.darkened(0.2), 1.0)
 	# Hip ring: a lumpy mass the legs grow out of.
 	for i in 7:
-		var hx := pelvis.x + (float(i) - 3.0) * 3.6 * w
-		ci.draw_circle(Vector2(hx, pelvis.y + 2.0 + absf(float(i) - 3.0) * 0.6), 2.8 * lw,
+		var hx := pelvis.x + (float(i) - 3.0) * 3.6 * w * K
+		ci.draw_circle(Vector2(hx, pelvis.y + (2.0 + absf(float(i) - 3.0) * 0.6) * K), maxf(2.8 * lw, 1.0),
 				_c(SKIN if i % 2 else SKIN_LIT, N_FILL))
 	if detail:
-		ci.draw_line(pelvis + Vector2(-11.0 * w, 4.0), pelvis + Vector2(11.0 * w, 4.0), DARK, 1.0)
+		ci.draw_line(pelvis + Vector2(-11.0 * w * K, 4.0 * K), pelvis + Vector2(11.0 * w * K, 4.0 * K), DARK, 1.0)
 
 	# 3) Shoulders: bony knobs with spikes curling up and out (they scrape the
 	#    ceiling in low tunnels).
 	for side: float in [-1.0, 1.0]:
 		var knob := shoulders + Vector2(side * sw, 1.0)
-		ci.draw_circle(knob, 4.0 * lw, _c(SKIN, N_FILL))
+		ci.draw_circle(knob, maxf(4.0 * lw, 1.5), _c(SKIN, N_FILL))
 		if detail:
 			ci.draw_circle(knob + Vector2(-side * 0.5, -1.0), 1.4, SKIN_LIT)
 		elif night and not silhouette:
 			ci.draw_rect(Rect2((knob + Vector2(-1.5, -4.0 * lw)).round(), Vector2(3, 1)), N_RIM)
 		for s in 2:
-			var root := knob + Vector2(side * (1.0 - s * 3.0), -2.0)
-			var tip := root + Vector2(side * (5.0 - s * 2.0), -10.0 + s * 3.0)
+			var root := knob + Vector2(side * (1.0 - s * 3.0) * K, -2.0 * K)
+			var tip := root + Vector2(side * (5.0 - s * 2.0) * K, (-10.0 + s * 3.0) * K)
 			tip.y = maxf(tip.y, -gap + 2.0)
-			_limb(ci, _bez(root, root + Vector2(0, -3), tip + Vector2(-side * 2.0, 2.0), tip, 4),
-					3.0, 1.0, SKIN, RIM, N_FILL, N_RIM, ldir)
+			_limb(ci, _bez(root, root + Vector2(0, -3.0 * K), tip + Vector2(-side * 2.0 * K, 2.0 * K), tip, 4),
+					2.0, 1.0, SKIN, RIM, N_FILL, N_RIM, ldir)
 			if not silhouette:
 				ci.draw_rect(Rect2(tip.round(), Vector2(1, 1)), _c(BONE, N_RIM))
 
@@ -1875,15 +1934,15 @@ func _paint(ci: CanvasItem, night: bool) -> void:
 		for pt in ch.p:
 			q.append(pt - gp + (_tremble if frozen else Vector2.ZERO))
 		var upper := _smooth(PackedVector2Array([q[0], q[1], q[2]]), 3)
-		_limb(ci, upper, 5.5 * lw, 4.0 * lw, SKIN, RIM, N_FILL, N_RIM, ldir)
+		_limb(ci, upper, maxf(5.5 * lw, 2.0), maxf(4.0 * lw, 1.5), SKIN, RIM, N_FILL, N_RIM, ldir)
 		var blade := _smooth(PackedVector2Array([q[2], q[3], q[4], q[5]]), 4)
-		_limb(ci, blade, 4.0 * lw, 1.0, SKIN, BONE, N_FILL, N_RIM, ldir)
+		_limb(ci, blade, maxf(4.0 * lw, 1.5), 1.0, SKIN, BONE, N_FILL, N_RIM, ldir)
 		var tip := q[5]
 		var el := q[2]
-		ci.draw_line(tip, tip + Vector2(-side * 3.0, -2.0), _c(BONE, N_RIM), 1.0)            # the hook
-		ci.draw_line(el, el + Vector2(side * 4.0, -5.0), _c(SKIN_LIT, N_FILL), 2.0)          # elbow spur
+		ci.draw_line(tip, tip + Vector2(-side * 2.0, -1.0), _c(BONE, N_RIM), 1.0)            # the hook
+		ci.draw_line(el, el + Vector2(side * 2.0, -3.0), _c(SKIN_LIT, N_FILL), 1.0)          # elbow spur
 		if not silhouette:
-			ci.draw_rect(Rect2((el + Vector2(side * 4.0, -5.0)).round(), Vector2(1, 1)), _c(BONE, N_RIM))
+			ci.draw_rect(Rect2((el + Vector2(side * 2.0, -3.0)).round(), Vector2(1, 1)), _c(BONE, N_RIM))
 
 	# 5) The head: one tall stalk, rounded at the top, a seam of a mouth running
 	#    down the front (it splits open, teeth showing, when it hunts) and ONE
@@ -1892,10 +1951,10 @@ func _paint(ci: CanvasItem, night: bool) -> void:
 	var ht: Vector2 = b.head_top
 	var axis: Vector2 = b.axis
 	var hl: float = b.head_len
-	_limb(ci, PackedVector2Array([hb, hb.lerp(ht, 0.5), ht]), 9.0 * lw, 6.0 * lw, SKIN, RIM, N_FILL, N_RIM, ldir)
-	ci.draw_circle(ht, 3.2 * lw, _c(SKIN, N_FILL))
+	_limb(ci, PackedVector2Array([hb, hb.lerp(ht, 0.5), ht]), maxf(9.0 * lw, 3.0), maxf(6.0 * lw, 2.5), SKIN, RIM, N_FILL, N_RIM, ldir)
+	ci.draw_circle(ht, maxf(3.2 * lw, 1.5), _c(SKIN, N_FILL))
 	if night and not silhouette:
-		ci.draw_rect(Rect2((ht + Vector2(-1.0, -3.2 * lw)).round(), Vector2(2, 1)), N_RIM)
+		ci.draw_rect(Rect2((ht + Vector2(-1.0, -maxf(3.2 * lw, 1.5))).round(), Vector2(2, 1)), N_RIM)
 	if detail:
 		var perp := axis.orthogonal()
 		var seam := 1.0 + (1.0 if hunting else 0.0)

@@ -1,6 +1,30 @@
 # Night Shift: progress log
 
-## Test this first: the Cable softlock fix + no softlocks anywhere
+## Test this first: Stalker rework, Phase A (size + always visible)
+
+Phases B (relentless AI), C (doors and ladders) and D (scarier) come next.
+Its behaviour hasn't changed yet: only its size and how you see it.
+
+1. **Size:** next to you it's ~70 px tall, about 1.6x you, still thin and
+   spindly with the long legs, the blade arms and the one eye.
+   - In the 64 px tunnels (B1, B3, Z2-3, A1, C1) it's hunched to ~56 px,
+     bent forward with its head hanging in front.
+   - In rooms it stands up straight. F3's last line shows its gap; its height
+     follows it.
+2. **Always visible:** torch off, it's a full black silhouette with a cold
+   rim and the pale eye, at ANY distance (the old 60 px rule is gone).
+   - The torch shows the skin and the detail.
+   - Ceiling Arms, spiders and the leg are still torch-only.
+3. **Ducking through doorways:** watch it come out of a door after you (get
+   it chasing you in A3, go through a door, wait ~3 s; the timing changes in
+   Phase C).
+   - It comes out folded small, head low and forward out of the black, then
+     the head comes up and the body unfolds after it, then it walks.
+   - The hiding lesson's Thing (Z2-4) comes out of its door the same way.
+4. **Crouched and still in a 64 px tunnel, it can still walk right over you**
+   (its legs are longer now so the pelvis clears a crouched head).
+
+## Earlier: the Cable softlock fix + no softlocks anywhere
 
 F3 on. The Cable line shows, while it has you: escape %, time held (max 8),
 distance to the gap, drag speed.
@@ -1938,6 +1962,33 @@ is only how it moves.
 - **cable_test** rewritten (9 checks): nothing (caught 5.2 s), mash only (free
   2.5 s), torch only at your feet (1.1 s), both (0.7 s), the drain, "light"
   once, taps near the gap, the coils loosen.
+
+### Stalker rework, Phase A: size + visibility
+
+- **Size:**
+  - `NATURAL_H` 150 -> 70 px. Height is `clamp(gap - 8, 40, 70)`: 70 in
+    rooms, 56 in the 64 px tunnels.
+  - The rig was built for 150 px. Every absolute pixel offset in it is scaled
+    by `K` = 70/150: leg layout, bone roots, kinks, step thresholds and lifts,
+    footfall kicks, sinks and leans, shoulder width, elbows, blade tips,
+    spikes, torso half-widths, hip ring, gut.
+  - Limb thickness uses `KW` 0.6 with 1-3 px minimums, so it stays readable
+    and spindly.
+  - `PELVIS` 0.42 -> 0.48 (longer legs): hunched at 56 px its pelvis is still
+    above a crouched player.
+  - It bends forward sooner (`_fwd()` from 5% squeezed), so the 64 px tunnels
+    hunch it.
+- **Always visible:** `night_alpha()` is 1.0 (the night pass is always fully
+  drawn), the F3 60 px circle is gone, and the eye glint at the torch stays.
+- **Ducking:**
+  - `duck_out()` / `duck_in()`, 0.9 s. They fold its height to 30 px (the
+    door frame is 36) and push its head down and forward, then unfold: head
+    first, body after. Out: a fade in from the doorway's black first. In: a
+    fade at the end.
+  - It doesn't walk while ducking.
+  - Used when it comes through a door after you, and by the hiding lesson's
+    entrance. Phase C uses `duck_in()` when it goes into doors.
+- **Renders:** `_smoketest/stalker_a_shots.gd`.
 
 ## Untested
 - Audio, by ear (no sound card here).
