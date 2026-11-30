@@ -101,6 +101,7 @@ func _on_player_caught(_by: Node) -> void:
 	await get_tree().create_timer(DEATH_STING_TIME + DEATH_SILENCE).timeout
 	player.respawn(GameState.checkpoint)
 	level.reset_creatures()
+	level.on_respawn()
 	await get_tree().create_timer(0.4).timeout
 	AudioDirector.set_world_silent(false)
 	ui.release_black()
@@ -127,6 +128,7 @@ func restart_from_checkpoint() -> void:
 	await get_tree().create_timer(0.5).timeout
 	player.respawn(GameState.checkpoint)
 	level.reset_creatures()
+	level.on_respawn()
 	await get_tree().create_timer(0.3).timeout
 	ui.release_black()
 	ui.fade_to(0.0, 1.0)

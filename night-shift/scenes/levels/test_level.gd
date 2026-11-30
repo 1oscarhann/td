@@ -887,6 +887,18 @@ func use_door(door: BackDoor) -> void:
 	_door_busy = false
 
 
+## After a death: zone 4's climax runs again (the Thing isn't loose down there
+## until it brings it in from behind you; see Descent).
+func on_respawn() -> void:
+	if GameState.zone != 4 or GameState.changed or thing == null:
+		return
+	for t in triggers.get_children():
+		if t is LevelTrigger and t.event_name == "climax" and t._fired:
+			t.rearm()
+			thing.stalking = false
+			thing.relocate(thing._spawn, false)
+
+
 ## A death or a restart from the pause menu is under way: anything mid-fade
 ## (doors, stairs) stops and leaves the player to it.
 func _interrupted() -> bool:
