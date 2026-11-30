@@ -26,6 +26,8 @@ var _player_in := false
 var _hint := 0.0
 var _rattle := 0.0
 var _swing := 0.0              # opened from the other side: drawn ajar for a moment
+var _swing_bus := &"World"
+var _swing_reach := 520.0
 
 
 func _ready() -> void:
@@ -54,9 +56,13 @@ func set_look(new_look: String) -> void:
 
 ## Something's coming through from the other side: it creaks open, a crack of
 ## black, then it settles shut again.
-func swing_open() -> void:
+func swing_open(bus := &"World", reach := 520.0) -> void:
 	_swing = 2.2
-	AudioDirector.play_at("creak", global_position + Vector2(0, -16), -6.0, 0.1, 520.0, 0.8)
+	_swing_bus = bus
+	_swing_reach = reach
+	var pl = AudioDirector.play_at("creak", global_position + Vector2(0, -16), -6.0, 0.1, reach, 0.8)
+	if pl != null:
+		pl.bus = bus
 	queue_redraw()
 
 
@@ -74,6 +80,11 @@ func _process(delta: float) -> void:
 		_hint = h
 		queue_redraw()
 	_rattle = maxf(0.0, _rattle - delta)
+	if _swing > 0.0 and _swing - delta <= 0.0:
+		# ...and it bangs shut again behind whatever came through.
+		var pl = AudioDirector.play_at("clunk", global_position, -10.0, 0.1, _swing_reach, 0.9)
+		if pl != null:
+			pl.bus = _swing_bus
 	_swing = maxf(0.0, _swing - delta)
 	if near and Input.is_action_just_pressed("move_up"):
 		used.emit(self)

@@ -913,12 +913,17 @@ func _thing_follows(door: BackDoor, dest: BackDoor) -> void:
 		if passable:
 			thing.follow_through(dest)
 		return
-	if not passable or not thing.can_follow():
+	if not passable:
 		return
 	var here := section_at(door.global_position)
 	if here.is_empty() or section_at(thing.global_position).get("id", "") != here.id:
 		return
-	thing.follow_through(dest)
+	var dist := absf(thing.global_position.x - door.global_position.x)
+	if thing.can_follow():
+		thing.follow_through(dest, dist)                  # hunting you: right behind you
+	elif thing.stalking and not thing.puppet and not thing.is_busy() and dist <= thing.DOOR_HEARING \
+			and (thing.state == WedgedThing.State.PATROL or thing.state == WedgedThing.State.SEARCH):
+		thing.follow_heard(dest, dist)                    # it heard you go through
 
 
 ## Return trips: the basement landing is a little different every time.

@@ -211,7 +211,31 @@ var _travel_goal := Vector2.INF   # the director: your general area
 var _hurry := false               # walking with a purpose: a bit faster
 var search_reason := ""
 var _search_len := 10.0
-var _route: Array = []            # doors to go through, in order
+var _route: Array = []            # portals (doors, ladders) to take, in order
+var _portals: Array = []          # every door pair and ladder it can use (built once)
+var _point_spans := {}            # "x,y" -> {sec, lo, hi, y}
+## Climbing a ladder (phase C): slower than you climb (40).
+const CLIMB_SPEED := 22.0
+var _climbing := false
+var _respan_t := 0.0              # a door it forced: look at the floor again in a moment
+## You're somewhere it can't get to (past a crouch gap, up somewhere with no
+## way round): it doesn't camp the gap. It gives up after a few seconds and
+## goes elsewhere (through a door), and the director leaves you be for a bit.
+const CANT_REACH_GIVE_UP := 4.0
+var _cant_reach_t := 0.0
+## After giving up on you like that, it pays you no mind for this long while
+## you're still out of its reach (no coming straight back to the gap).
+const SHRUG_TIME := 20.0
+var _shrug_t := 0.0
+var _reach_cache_t := 0.0
+var _reach_cache := true
+var _climb_to := 0.0
+var _climb_x := 0.0
+## When following you through a door: it comes out this long after you if
+## it was close (1-1.5 s); further away it walks to the door first.
+const FOLLOW_CLOSE := 150.0
+## It hears a door being used this far away (and follows you through it).
+const DOOR_HEARING := 260.0
 var _route_goal := Vector2.INF
 var _door_spans := {}             # door_id -> {sec, lo, hi, y}
 var _entering: Node2D = null      # the door it's ducking into
@@ -232,6 +256,7 @@ var _lunge_cd := 0.0
 ## Counters (F3, the bot, tests).
 var lunges := 0
 var doors_used := 0
+var ladders_used := 0
 var _spot_cd := 0.0
 
 # Senses and memory.
@@ -417,9 +442,26 @@ func following_door() -> Node2D:
 
 ## You went through a door while it was hunting you: it's behind that door now
 ## and comes out of `door` (the one on your side) in 2-4 s.
-func follow_through(door: Node2D) -> void:
-	_go_behind(door, randf_range(2.0, 4.0), State.CHASE)
+func follow_through(door: Node2D, dist := 0.0) -> void:
 	_set_last_known(door.global_position)
+	if dist > FOLLOW_CLOSE:
+		_unseen = 0.0                 # too far to be right behind you: it walks to the door
+		return
+	_go_behind(door, 1.0 + clampf(dist / 300.0, 0.0, 0.5), State.CHASE)
+
+
+## It HEARD you go through a door (not hunting you): it comes after you and
+## searches the other side. Close by, 1-1.5 s behind you; further, it walks.
+func follow_heard(door: Node2D, dist: float) -> void:
+	_travel_goal = Vector2.INF
+	_start_search(door.global_position, "heard you go through a door")
+	if dist <= FOLLOW_CLOSE:
+		_go_behind(door, 1.0 + clampf(dist / 300.0, 0.0, 0.5), State.SEARCH)
+
+
+## Busy with a door, a ladder or a lunge (the level asks before following).
+func is_busy() -> bool:
+	return _follow_left > 0.0 or _entering != null or _climbing or _duck_mode != 0 or _lunge != 0
 
 
 ## Through a door: hidden for `t` s, then out of `door` (ducking), carrying on
@@ -430,6 +472,12 @@ func _go_behind(door: Node2D, t: float, st: State) -> void:
 	_follow_creaked = false
 	_transit_state = st
 	_lunge = 0
+	_climbing = false
+	_entering = null
+	_duck_mode = 0
+	_duck_body = 0.0
+	_duck_head = 0.0
+	modulate.a = 1.0
 	doors_used += 1
 	visible = false
 	_glint_on = false
@@ -459,8 +507,8 @@ func _come_through() -> void:
 	_immune_left = 0.0
 	_unseen = 0.0
 	_sec_id = str(level.section_at(global_position).get("id", "")) if level != null else ""
-	if not _route.is_empty() and _route[0] != null and is_instance_valid(_route[0]) \
-			and level != null and level.back_door(_route[0].target) == door:
+	if not _route.is_empty() and str(_route[0].kind) == "door" and is_instance_valid(_route[0].door) \
+			and level != null and level.back_door(_route[0].door.target) == door:
 		_route.pop_front()                        # that leg of the route is done
 	if _transit_state != State.CHASE:
 		_enter(_transit_state)
@@ -513,6 +561,7 @@ func reset() -> void:
 	_route.clear()
 	_travel_goal = Vector2.INF
 	_entering = null
+	_climbing = false
 	_lunge = 0
 	_hurry = false
 	search_reason = ""
@@ -571,6 +620,14 @@ func _physics_process(delta: float) -> void:
 	_lurch_left = maxf(0.0, _lurch_left - delta)
 	_notice_cooldown = maxf(0.0, _notice_cooldown - delta)
 	_lunge_cd = maxf(0.0, _lunge_cd - delta)
+	_shrug_t = maxf(0.0, _shrug_t - delta)
+	_reach_cache_t -= delta
+	if _respan_t > 0.0:
+		_respan_t -= delta
+		if _respan_t <= 0.0:
+			_span_ready = false
+			_span_tries = 0
+			_route.clear()
 	_kick = move_toward(_kick, 0.0, 40.0 * delta)
 	if GameState.player == null:
 		return
@@ -580,8 +637,7 @@ func _physics_process(delta: float) -> void:
 		_follow_left -= delta
 		if not _follow_creaked and _follow_left <= 0.5 and is_instance_valid(_follow_door):
 			_follow_creaked = true
-			if _follow_door.has_method("swing_open"):
-				_follow_door.swing_open()
+			_door_swing(_follow_door)
 		if _follow_left <= 0.0:
 			if is_instance_valid(_follow_door):
 				_come_through()
@@ -600,7 +656,9 @@ func _physics_process(delta: float) -> void:
 		if not _span_ready:
 			_compute_span()
 		_sense_timer -= delta
-		if _sense_timer <= 0.0:
+		if _sense_timer <= 0.0 and level != null and level._door_busy:
+			_sense_timer = 0.1          # you're mid-door: gone from this side already
+		elif _sense_timer <= 0.0:
 			_sense_timer = 0.1
 			_perceived = _hears(player) or _sees(player)
 			if _perceived:
@@ -638,6 +696,14 @@ func _physics_process(delta: float) -> void:
 		State.SEARCH:
 			_search(delta, lit, player)
 
+	if _climbing:
+		_climb_tick(delta)
+		_update_legs(delta)
+		_update_shape()
+		_update_audio(delta)
+		_check_catch()
+		_redraw()
+		return
 	_update_duck(delta)
 	if _entering != null and _duck_mode == 0:
 		# Ducked into the door: through it, out of its other side in a moment.
@@ -684,7 +750,7 @@ func _patrol(delta: float, lit: bool, player: Player) -> void:
 		if _perceived and _hears(player):
 			_notice(player.global_position, "heard")
 		return
-	if _perceived:
+	if _perceived and not _shrugging(player):
 		# It saw you (your torch, or you moving close in the dark) or heard you.
 		_notice(player.global_position, "heard" if _hears(player) else "saw")
 		return
@@ -701,18 +767,23 @@ func _patrol(delta: float, lit: bool, player: Player) -> void:
 	if absf(player.global_position.x - global_position.x) < 26.0 \
 			and absf(player.global_position.y - global_position.y) < 40.0:
 		GameState.mark_encounter("thing_pass", "thing", 15.0)
-	if _perceived:
-		_notice(player.global_position, "heard" if _hears(player) else "saw")
-		return
 	# The director: every 20-40 s it heads for your general area.
 	if stalking and not puppet:
 		_director_t -= delta
 		if _director_t <= 0.0:
 			_director_t = randf_range(DIRECTOR_MIN, DIRECTOR_MAX)
-			var off := randf_range(60.0, 160.0) * (1.0 if randf() < 0.5 else -1.0)
-			_travel_goal = player.global_position + Vector2(off, 0.0)
-			_hurry = true
-			_patrol_pause = 0.0
+			if _can_get_to(player.global_position):
+				_travel_goal = _near_point(player.global_position, 60.0, 160.0)
+				_hurry = true
+				_patrol_pause = 0.0
+			else:
+				_wander_off()                          # no way to you: somewhere else, then
+	if _travel_goal != Vector2.INF and not _goal_reachable(_travel_goal) and _route.is_empty() \
+			and _plan_route(_travel_goal).is_empty() and _shut_door_toward(_travel_goal) == null:
+		_travel_goal = Vector2.INF                      # can't get there: forget it
+		_hurry = false
+		_pick_patrol_point(false)
+		return
 	if _travel_goal != Vector2.INF:
 		target_x = _go_toward(_travel_goal)
 		var arrived := _goal_reachable(_travel_goal) and absf(target_x - global_position.x) < 4.0
@@ -755,6 +826,17 @@ func _chase(delta: float, lit: bool) -> void:
 		_unseen += delta
 	target_x = _go_toward(_last_known)
 	var p = GameState.player
+	if _route.is_empty() and not _goal_reachable(_last_known) and _shut_door_toward(_last_known) == null:
+		_cant_reach_t += delta
+		if _cant_reach_t >= CANT_REACH_GIVE_UP:
+			_cant_reach_t = 0.0
+			_director_t = maxf(_director_t, randf_range(DIRECTOR_MIN, DIRECTOR_MAX))
+			_shrug_t = SHRUG_TIME
+			_enter(State.PATROL)
+			_wander_off()                              # it can't get to you: it goes
+			return
+	else:
+		_cant_reach_t = 0.0
 	if _perceived and p != null and not p.is_hidden and _lunge_cd <= 0.0 and _duck_mode == 0 \
 			and absf(p.global_position.x - global_position.x) < LUNGE_RANGE \
 			and absf(p.global_position.y - global_position.y) < 40.0:
@@ -821,14 +903,56 @@ func _go_toward(goal: Vector2) -> float:
 	if _route.is_empty() or _route_goal.distance_to(goal) > 48.0:
 		_route = _plan_route(goal)
 		_route_goal = goal
-	while not _route.is_empty() and (_route[0] == null or not is_instance_valid(_route[0])):
-		_route.pop_front()
 	if _route.is_empty():
+		# No way round. A shut heavy door in the way? It goes and forces it.
+		var hd = _shut_door_toward(goal)
+		if hd != null and (state == State.CHASE or state == State.SEARCH or _travel_goal != Vector2.INF):
+			if absf(hd.global_position.x - global_position.x) < 20.0:
+				_force_door(int(signf(hd.global_position.x - global_position.x)))
+			return hd.global_position.x
 		return clampf(goal.x, _patrol_min, _patrol_max)   # no way there: as close as it gets
-	var door: Node2D = _route[0]
-	if absf(door.global_position.x - global_position.x) < 4.0 and _duck_mode == 0 and _entering == null:
-		_enter_door(door)
-	return door.global_position.x
+	var portal: Dictionary = _route[0]
+	var entry: Vector2 = portal["in"]
+	if absf(entry.x - global_position.x) < 4.0 and not is_busy():
+		_take_portal(portal)
+	return entry.x
+
+
+## At a door or a ladder on its route: through the door (ducking), or up/down
+## the ladder (climbing, slower than you).
+func _take_portal(portal: Dictionary) -> void:
+	if str(portal.kind) == "door":
+		if is_instance_valid(portal.door):
+			_enter_door(portal.door)
+		else:
+			_route.clear()
+		return
+	_climbing = true
+	ladders_used += 1
+	_climb_x = float(portal["in"].x)
+	_climb_to = float(portal["out"].y)
+	global_position.x = _climb_x
+	target_x = _climb_x
+	_moving = false
+	AudioDirector.play_at("scrape", global_position, -10.0, 0.1, 700.0, 1.3)
+
+
+## Up (or down) the rungs, blades hooked over them. Off at the top/bottom.
+func _climb_tick(delta: float) -> void:
+	var y := move_toward(global_position.y, _climb_to, CLIMB_SPEED * delta)
+	global_position = Vector2(_climb_x, y)
+	floor_y = y
+	_arm_raise = 1.0
+	if int(_t * 3.0) != int((_t - delta) * 3.0):
+		_tap(global_position + Vector2(0, -20), -14.0)     # a hand on a rung
+	if absf(y - _climb_to) < 0.5:
+		_climbing = false
+		_refresh_space()
+		_span_ready = false
+		_span_tries = 0
+		_compute_span()
+		if not _route.is_empty() and str(_route[0].kind) == "ladder":
+			_route.pop_front()
 
 
 ## Can it walk to `goal` from here (same room, same stretch of floor)?
@@ -847,8 +971,18 @@ func _enter_door(door: Node2D) -> void:
 		return
 	_entering = door
 	duck_in()
-	if door.has_method("swing_open"):
-		door.swing_open()
+	_door_swing(door)
+
+
+## A door it uses swings and creaks, and you hear it from the next room too
+## (muffled).
+func _door_swing(door: Node2D) -> void:
+	if not door.has_method("swing_open"):
+		return
+	var p = GameState.player
+	var yours: bool = p == null or level == null \
+			or str(level.section_at(p.global_position).get("id", "")) == str(level.section_at(door.global_position).get("id", ""))
+	door.swing_open(AudioDirector.WORLD_BUS if yours else AudioDirector.MUFFLED_BUS, 600.0 if yours else 1100.0)
 
 
 func _door_ok(d) -> bool:
@@ -872,34 +1006,70 @@ func _in_span(sp: Dictionary, pos: Vector2) -> bool:
 			and pos.x <= float(sp.hi) + 12.0 and absf(pos.y - float(sp.y)) < 40.0
 
 
-## Doors to go through, in order, to get from here to `goal` (breadth first:
-## the fewest doors). [] if there's no way.
+## Every door pair and ladder it can use: {kind, door/lad, in, out}.
+func _all_portals() -> Array:
+	if _portals.is_empty() and level != null:
+		for d in level._back_doors.values():
+			if _door_ok(d):
+				_portals.append({"kind": "door", "door": d, "in": d.global_position,
+						"out": level.back_door(d.target).global_position})
+		var i := 0
+		for n in level.get_node("Props").get_children():
+			if n is Stairs and not n.exit_up and n != level._main_stairs:
+				var top := Vector2(n.center_x, n.top_y)
+				var bot := Vector2(n.center_x, n.bottom_y)
+				_portals.append({"kind": "ladder", "lad": n, "in": bot, "out": top})
+				_portals.append({"kind": "ladder", "lad": n, "in": top, "out": bot})
+				i += 1
+	return _portals
+
+
+## Somewhere `lo`-`hi` px to either side of `at`, but on the same stretch of
+## floor (your general area, never through a wall into another room).
+func _near_point(at: Vector2, lo: float, hi: float) -> Vector2:
+	var off := randf_range(lo, hi) * (1.0 if randf() < 0.5 else -1.0)
+	if level == null:
+		return at + Vector2(off, 0.0)
+	var sp := _span_at(at)
+	var x := at.x + off
+	if x < float(sp.lo) or x > float(sp.hi):
+		x = at.x - off                                  # the other side, then
+	return Vector2(clampf(x, float(sp.lo), float(sp.hi)), at.y)
+
+
+## The stretch of floor it can walk from a point (cached).
+func _span_at(pos: Vector2) -> Dictionary:
+	var key := "%d,%d" % [int(pos.x), int(pos.y)]
+	if not _point_spans.has(key):
+		_point_spans[key] = {"sec": str(level.section_at(pos).get("id", "")),
+				"lo": _scan_from(pos.x, pos.y, -1), "hi": _scan_from(pos.x, pos.y, 1), "y": pos.y}
+	return _point_spans[key]
+
+
+## Portals to take, in order, to get from here to `goal` (breadth first: the
+## fewest). [] if there's no way.
 func _plan_route(goal: Vector2) -> Array:
-	var doors := []
-	for d in level._back_doors.values():
-		if _door_ok(d):
-			doors.append(d)
+	var portals := _all_portals()
 	var here := {"sec": _sec_id, "lo": _patrol_min, "hi": _patrol_max, "y": floor_y}
 	var queue := []
 	var seen := {}
-	for d in doors:
-		if _in_span(here, d.global_position):
-			queue.append([d, [d]])
-			seen[d.door_id] = true
+	for i in portals.size():
+		if _in_span(here, portals[i]["in"]):
+			queue.append([i, [portals[i]]])
+			seen[i] = true
 	while not queue.is_empty():
 		var item: Array = queue.pop_front()
-		var d = item[0]
+		var pi: int = item[0]
 		var path: Array = item[1]
-		var out = level.back_door(d.target)
-		var sp := _span_of_door(out)
+		var sp := _span_at(portals[pi]["out"])
 		if _in_span(sp, goal):
 			return path
-		for e in doors:
-			if seen.has(e.door_id) or e == out:
+		for j in portals.size():
+			if seen.has(j):
 				continue
-			if _in_span(sp, e.global_position):
-				seen[e.door_id] = true
-				queue.append([e, path + [e]])
+			if _in_span(sp, portals[j]["in"]):
+				seen[j] = true
+				queue.append([j, path + [portals[j]]])
 	return []
 
 
@@ -929,6 +1099,45 @@ func _start_search(at: Vector2, why: String) -> void:
 	_search_len = randf_range(8.0, 12.0)
 	_hurry = true
 	_lunge = 0
+	if level != null and not _can_get_to(at):
+		_search_len = randf_range(3.0, 5.0)             # it can't get there: a short look, then it goes
+		_shrug_t = SHRUG_TIME
+
+
+## It gave up on you because it can't get to you, and it still can't.
+func _shrugging(player) -> bool:
+	if _shrug_t <= 0.0 or player == null:
+		return false
+	if _reach_cache_t <= 0.0:
+		_reach_cache_t = 0.5
+		_reach_cache = _can_get_to(player.global_position)
+	if _reach_cache:
+		_shrug_t = 0.0                                  # you came round to its side
+		return false
+	return true
+
+
+## Can it get to `pos` at all (walk there, or a route through doors/ladders)?
+func _can_get_to(pos: Vector2) -> bool:
+	if level == null:
+		return true
+	return _goal_reachable(pos) or not _plan_route(pos).is_empty() or _shut_door_toward(pos) != null
+
+
+## Off through a door (or up/down a ladder) somewhere else.
+func _wander_off() -> void:
+	var here := {"sec": _sec_id, "lo": _patrol_min, "hi": _patrol_max, "y": floor_y}
+	var options := []
+	for pt in _all_portals():
+		if _in_span(here, pt["in"]):
+			options.append(pt)
+	if options.is_empty():
+		_pick_patrol_point(false)
+		return
+	var pt: Dictionary = options.pick_random()
+	_travel_goal = _near_point(pt["out"], 0.0, 60.0)
+	_hurry = false
+	_patrol_pause = 0.0
 
 
 ## Lost you. Goes where it last had you, then sniffs about.
@@ -942,7 +1151,7 @@ func _search(delta: float, lit: bool, player: Player) -> void:
 	if lit:
 		_notice(player.global_position, "light", "saw torch")   # the light came from somewhere
 		return
-	if _perceived:
+	if _perceived and not _shrugging(player):
 		_notice(player.global_position, "heard" if _hears(player) else "saw")
 		return
 	if not _sniffing:
@@ -962,7 +1171,11 @@ func _search(delta: float, lit: bool, player: Player) -> void:
 	if _sniff_time >= _search_len:
 		_enter(State.PATROL)
 		search_reason = ""
-		_pick_patrol_point(false)
+		if level != null and not _can_get_to(_last_known):
+			_shrug_t = SHRUG_TIME
+			_wander_off()                              # it couldn't get to you: it goes
+		else:
+			_pick_patrol_point(false)
 
 
 ## Something gave you away: freeze, snap the head round, sting, then come.
@@ -1124,6 +1337,10 @@ func debug_info() -> Dictionary:
 			next = "coming to pull you out of the %s" % p.hiding_spot.kind
 		elif _stop_outside > 0.0:
 			next = "stopped outside your hiding spot, moving on in %.1f s" % _stop_outside
+	if _climbing:
+		next = "climbing the ladder (%s)" % ("up" if _climb_to < global_position.y else "down")
+	elif _entering != null:
+		next = "ducking into a door"
 	if _follow_left > 0.0:
 		st = "Behind the door (following you)"
 		next = "coming through the door after you in %.1f s%s" % [_follow_left, " - the door's opening" if _follow_creaked else ""]
@@ -1257,6 +1474,19 @@ func _pick_patrol_point(near_player: bool) -> void:
 	var lo := _patrol_min
 	var hi := _patrol_max
 	_patrol_pause = 0.0
+	# Now and then it wanders off through a door (or up a ladder) on its own:
+	# you hear the door in the next room, and it can turn up anywhere.
+	if stalking and not puppet and level != null and randf() < 0.3:
+		var here := {"sec": _sec_id, "lo": lo, "hi": hi, "y": floor_y}
+		var options := []
+		for pt in _all_portals():
+			if _in_span(here, pt["in"]):
+				options.append(pt)
+		if not options.is_empty():
+			var pt: Dictionary = options.pick_random()
+			_travel_goal = _near_point(pt["out"], 0.0, 60.0)
+			_hurry = false
+			return
 	if hi - lo < 40.0:
 		_patrol_goal = global_position.x
 		return
@@ -1431,10 +1661,39 @@ func _move(delta: float) -> void:
 	_blocked = not wall.is_empty() or ahead.x - ahead.y < min_squeeze \
 			or absf(ahead.x - floor_y) > 2.0
 	if _blocked:
+		_force_door(step_dir)
 		return
 	global_position.x += float(step_dir) * advance
 	_moving = true
 	_refresh_space()
+
+
+## A shut heavy door in its way while it's after you (or something): it forces
+## it open. Only the climax's final door stops it (that's a back-wall door).
+func _force_door(step_dir: int) -> void:
+	if level == null or puppet or not (state == State.CHASE or state == State.SEARCH or _travel_goal != Vector2.INF):
+		return
+	for hd in level._doors.values():
+		if not hd.is_open and absf(hd.global_position.x - (global_position.x + float(step_dir) * 10.0)) < 22.0 \
+				and absf(hd.global_position.y - global_position.y) < 40.0:
+			hd.open()
+			AudioDirector.play_at("crack", hd.global_position + Vector2(0, -30), 0.0, 0.1, 900.0, 0.6)
+			_respan_t = 1.2                                # the way on opens up
+
+
+## A shut heavy door between it and `goal`, right at the end of its floor.
+func _shut_door_toward(goal: Vector2):
+	if level == null:
+		return null
+	var s := signf(goal.x - global_position.x)
+	for hd in level._doors.values():
+		if hd.is_open or absf(hd.global_position.y - floor_y) > 40.0:
+			continue
+		var hx: float = hd.global_position.x
+		if signf(hx - global_position.x) == s and absf(hx - global_position.x) < absf(goal.x - global_position.x) \
+				and hx >= _patrol_min - 24.0 and hx <= _patrol_max + 24.0:
+			return hd
+	return null
 
 
 ## Returns Vector2(floor_y, ceiling_y) at world x.
@@ -1927,6 +2186,9 @@ func _update_pose(delta: float) -> void:
 			lean = float(dir) * 2.0 * K
 			raise = 0.15
 			breath_rate = 3.2
+	if _climbing:
+		raise = 1.0                                       # blades hooked over the rungs
+		sink = 0.0
 	# Breathing: irregular, and now and then one too deep (see _breath_amt()).
 	_breath_phase += delta * breath_rate * (1.0 + 0.3 * sin(_t * 0.41) + 0.15 * sin(_t * 1.7))
 

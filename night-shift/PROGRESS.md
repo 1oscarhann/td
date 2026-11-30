@@ -1,6 +1,34 @@
 # Night Shift: progress log
 
-## Test this first: Stalker rework, Phase B (relentless AI)
+## Test this first: Stalker rework, Phase C (doors and ladders)
+
+F3: the Thing's NEXT shows "ducking into a door", "climbing the ladder (up)",
+"Behind the door (following you)".
+
+1. **It follows you through any door** if it's hunting you OR it heard you
+   use the door (within ~260 px).
+   - Close (within ~150 px): it comes out of your door 1-1.5 s after you. You
+     hear the creak, see the door swing open, and it ducks through, head
+     first.
+   - Further away: it walks to the door and comes through when it gets
+     there. Nothing teleports.
+   - Heard but not hunting: it comes through searching ("heard you go
+     through a door"), not straight at you.
+2. **It uses doors on its own while patrolling.** You'll hear doors creak
+   open and bang shut in other rooms, muffled through the rock, and it can
+   turn up anywhere. In your room the door sounds are clear.
+3. **It climbs ladders,** slower than you (22 px/s, you 40). The staff room
+   (Z2-2) and the A3 alcove (A4) aren't safe from it any more. Its blades
+   hook over the rungs.
+4. **Heavy doors don't stop it:** a shut one between you (the C4 timed door
+   after it's closed) it forces open with a crack and comes through.
+5. **Only the climax's final door (D3 -> D4) stops it.**
+6. **It doesn't camp places it can't reach.** If you're past a crouch gap or
+   A2's water step with no way round, it may spot you and rush the edge,
+   then give up after ~4 s and go elsewhere. For 20 s after that it ignores
+   you while you're still out of reach.
+
+## Earlier: Stalker rework, Phase B (relentless AI)
 
 F3 on: the Thing's NEXT line says what it's doing ("heading for your area (1
 door on the way)", "heard a switch: going there", "LUNGE wind-up (sprint!)",
@@ -2031,6 +2059,56 @@ is only how it moves.
   - Used when it comes through a door after you, and by the hiding lesson's
     entrance. Phase C uses `duck_in()` when it goes into doors.
 - **Renders:** `_smoketest/stalker_a_shots.gd`.
+
+### Stalker rework, Phases B and C: the relentless AI, doors and ladders
+
+- **Phase B**, in `wedged_thing.gd` (THE STALKER block):
+  - It never sleeps again once it's loose (`stalking`).
+  - The director every 20-40 s (`_near_point`, clamped to the floor stretch
+    you're on).
+  - Noises: `_on_noise` sends it to search the source (`_start_search`, 8-12
+    s); your own noises make it notice you.
+  - Sight while hunting is 420 px with a clear line, torch or not; unaware
+    in the dark, only you moving upright within 80 px.
+  - The lunge (`_start_lunge`/`_lunge_tick`), flat speeds, footsteps on the
+    Muffled bus from other rooms (`_tap`).
+  - The player: 6 s sprint, then a 68 px/s jog with panting.
+  - Pacing ignores its encounters.
+- **Routes (B, extended in C):**
+  - Portals are door pairs plus ladder up/down (`_all_portals`).
+  - `_span_at` caches the walkable stretch of floor from any point (scanned
+    with its own movement rules). `_plan_route` is a breadth-first search
+    over portals.
+  - `_go_toward` walks the route; at a portal it ducks into the door
+    (`_enter_door`, then `_go_behind`, then `_come_through`) or climbs
+    (`_climb_tick`, 22 px/s).
+- **Phase C following:**
+  - `TestLevel._thing_follows` passes the distance. Hunting: `follow_through`
+    (close: 1-1.5 s; far: it walks). Heard you (patrol/search, within 260 px):
+    `follow_heard`.
+  - It's blind to you while you're mid-door (your 0.2 s fade happens at the
+    door you're leaving).
+- **Doors sounds:** `BackDoor.swing_open(bus, reach)` plus a clunk when it
+  settles shut; muffled when the door isn't in your room.
+- **Heavy doors:** `_force_door` / `_shut_door_toward`; then it re-scans its
+  floor after 1.2 s.
+- **No camping:** `_can_get_to`, `CANT_REACH_GIVE_UP` 4 s, `SHRUG_TIME` 20 s,
+  `_wander_off`. This was found by the bot: seed 83 sat for an hour at
+  Z2-3's crouch gap with the Thing on the other side.
+- **Fixed on the way:**
+  - A leftover second "perceived -> notice" in its patrol skipped the new
+    guards.
+  - The director's "your area" could land outside your room, so no route
+    matched.
+- **Tests:**
+  - `stalker_b_test.gd`, 11 checks: loose after the lesson; reset keeps it
+    patrolling; the director A3 -> A5 through a door; investigates a switch;
+    sprint and jog; lunge hit and dodge; still in its sight doesn't lose it;
+    muffled footsteps.
+  - `stalker_c_test.gd`, 8 checks: close follow 1.2 s; heard follow 1.4 s;
+    far follow walks there (5.9 s); its own door use (muffled); the ladder
+    (22 px/s); forcing the timed door; the climax door.
+  - `ai_test` and `door_follow_test` updated to the new rules.
 
 ## Untested
 - Audio, by ear (no sound card here).
