@@ -227,6 +227,9 @@ var _cant_reach_t := 0.0
 ## you're still out of its reach (no coming straight back to the gap).
 const SHRUG_TIME := 20.0
 var _shrug_t := 0.0
+## After you lose it: its own sounds stop dead for a few seconds (the silence),
+## then its footsteps come back, somewhere close, still searching.
+var _hush_t := 0.0
 var _reach_cache_t := 0.0
 var _reach_cache := true
 var _climb_to := 0.0
@@ -255,6 +258,8 @@ var _lunge_from := 0.0
 var _lunge_cd := 0.0
 ## Counters (F3, the bot, tests).
 var lunges := 0
+var screams := 0
+var follows := 0
 var doors_used := 0
 var ladders_used := 0
 var _spot_cd := 0.0
@@ -444,6 +449,7 @@ func following_door() -> Node2D:
 ## and comes out of `door` (the one on your side) in 2-4 s.
 func follow_through(door: Node2D, dist := 0.0) -> void:
 	_set_last_known(door.global_position)
+	follows += 1
 	if dist > FOLLOW_CLOSE:
 		_unseen = 0.0                 # too far to be right behind you: it walks to the door
 		return
@@ -453,10 +459,22 @@ func follow_through(door: Node2D, dist := 0.0) -> void:
 ## It HEARD you go through a door (not hunting you): it comes after you and
 ## searches the other side. Close by, 1-1.5 s behind you; further, it walks.
 func follow_heard(door: Node2D, dist: float) -> void:
+	follows += 1
 	_travel_goal = Vector2.INF
 	_start_search(door.global_position, "heard you go through a door")
 	if dist <= FOLLOW_CLOSE:
 		_go_behind(door, 1.0 + clampf(dist / 300.0, 0.0, 0.5), State.SEARCH)
+
+
+## Hunting you right now (noticed, chasing, frozen, or behind a door after you).
+func is_hunting() -> bool:
+	return not puppet and (state == State.NOTICED or state == State.CHASE or state == State.FROZEN \
+			or (_follow_left > 0.0 and _transit_state == State.CHASE))
+
+
+## The silence after you lose it: nothing from it for `t` s.
+func go_quiet(t: float) -> void:
+	_hush_t = t
 
 
 ## Busy with a door, a ladder or a lunge (the level asks before following).
@@ -621,6 +639,7 @@ func _physics_process(delta: float) -> void:
 	_notice_cooldown = maxf(0.0, _notice_cooldown - delta)
 	_lunge_cd = maxf(0.0, _lunge_cd - delta)
 	_shrug_t = maxf(0.0, _shrug_t - delta)
+	_hush_t = maxf(0.0, _hush_t - delta)
 	_reach_cache_t -= delta
 	if _respan_t > 0.0:
 		_respan_t -= delta
@@ -1206,7 +1225,10 @@ func _notice(at: Vector2, reason := "", why := "") -> void:
 	if _notice_cooldown <= 0.0:
 		_notice_cooldown = 4.0
 		AudioDirector.hush_drone(0.8)
+		# It sees you: the sting, and its scream, close and clear (phase D).
 		AudioDirector.play_at("notice", _center(), 0.0, 0.04, 700.0)
+		AudioDirector.play_at("scream", _center() + Vector2(0, -10), -1.0, 0.06, 1000.0, 1.05)
+		screams += 1
 	var p = GameState.player
 	if p != null and p.global_position.distance_to(global_position) < 450.0:
 		p.shake(2.0, 0.3)
@@ -1751,6 +1773,8 @@ func _update_shape() -> void:
 ## Its footsteps carry: you can always roughly tell where it is by ear. In
 ## your room they're clear; through a wall (another room) they're muffled.
 func _tap(pos: Vector2, vol: float):
+	if _hush_t > 0.0:
+		return null                                    # the silence after you lose it
 	var near := _same_room_as_player()
 	var pl = AudioDirector.play_at("tap", pos, vol + (0.0 if near else -2.0), 0.2, 1100.0)
 	if pl != null:
@@ -1768,6 +1792,10 @@ func _same_room_as_player() -> bool:
 
 
 func _update_audio(delta: float) -> void:
+	if _hush_t > 0.0:
+		scrape.volume_db = -80.0
+		_breath.volume_db = -80.0
+		return
 	# The drag carries far too, muffled through the walls.
 	scrape.max_distance = 950.0
 	scrape.attenuation = 1.1

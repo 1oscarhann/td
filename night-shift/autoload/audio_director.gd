@@ -41,6 +41,8 @@ const FILES := {
 	"growl": [CREATURE + "creature_growl_1.ogg", CREATURE + "creature_growl_2.ogg",
 			CREATURE + "creature_growl_3.ogg"],
 	"call": [CREATURE + "creature_call.ogg"],
+	# The Thing's scream when it sees you: the same call, up close and clear.
+	"scream": [CREATURE + "creature_call.ogg"],
 	# False alarm: something tapping and scrabbling inside a vent.
 	"rattle": [CREATURE + "creature_taps_1.ogg", CREATURE + "creature_taps_2.ogg",
 			CREATURE + "creature_taps_3.ogg"],
@@ -283,6 +285,7 @@ func _build_library() -> void:
 	_streams["breath_out"] = _to_wav(_synth_breath(false))
 	_streams["exhale"] = _to_wav(_synth_exhale())
 	_streams["gasp"] = _to_wav(_synth_gasp())
+	_streams["heartbeat"] = _to_wav(_synth_heartbeat())
 	# Everything is a list of variants.
 	for k in _streams:
 		_streams[k] = [_streams[k]]
@@ -332,6 +335,21 @@ func _synth_exhale() -> PackedFloat32Array:
 
 
 ## A gasp: sudden, loud, a rasping inhale with a bit of voice in it.
+## Your heart in a chase: lub-dub, low and thick.
+func _synth_heartbeat() -> PackedFloat32Array:
+	var dur := 0.55
+	var s := _buffer(dur)
+	for i in s.size():
+		var t := float(i) / RATE
+		var v := 0.0
+		for beat in [[0.0, 52.0, 1.0], [0.19, 44.0, 0.7]]:
+			var bt: float = t - float(beat[0])
+			if bt >= 0.0:
+				v += sin(TAU * float(beat[1]) * bt) * exp(-bt * 20.0) * float(beat[2]) * minf(bt / 0.004, 1.0)
+		s[i] = v * 0.95
+	return s
+
+
 func _synth_gasp() -> PackedFloat32Array:
 	var dur := 0.65
 	var s := _buffer(dur)

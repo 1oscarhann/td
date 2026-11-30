@@ -76,6 +76,20 @@ var _last_sound := ""             # never the same sound twice in a row
 var _gap_roll := randf()          # where in 25-70 s the current gap falls
 var _flicker_in := -1.0           # torch flicker scheduled inside a silence
 
+## THE CHASE (stalker phase D). While it's hunting you every ambient layer is
+## out (hum, drips, false alarms, the drone), and a heartbeat and your own
+## breathing build with how long it's been on you and how close it is. When you
+## lose it: total silence for 3-4.5 s (its footsteps too), then its footsteps
+## again, close by, still searching.
+var chase := 0.0                  # 0..1
+var beats := 0                    # (counters for the tests)
+var silences := 0
+var _beat_t := 0.0
+var _cbreath_t := 0.0
+var _cbreath_in := true
+var _was_hunting := false
+var after_silence := 0.0
+
 
 func _ready() -> void:
 	GameState.encounter.connect(_on_encounter)
@@ -152,6 +166,7 @@ func _process(delta: float) -> void:
 		if x >= r.x and x <= r.y:
 			in_safe = true
 	_update_tension(delta, p)
+	_update_chase(delta, p)
 	if GameState.zone >= 1 and not in_safe and not is_silent():
 		_alarm_tick(delta, p)
 	if _flicker_in > 0.0:
@@ -182,6 +197,47 @@ func _update_tension(delta: float, p: Node2D) -> void:
 			target = 0.05
 	var rate := 0.15 if target > tension else 0.06
 	tension = move_toward(tension, target, rate * delta)
+
+
+func _update_chase(delta: float, p: Node2D) -> void:
+	var thing = level.thing if level != null else null
+	var hunting: bool = thing != null and is_instance_valid(thing) and thing.has_method("is_hunting") and thing.is_hunting()
+	after_silence = maxf(0.0, after_silence - delta)
+	if hunting:
+		_silent_left = maxf(_silent_left, 0.6)       # everything ambient out
+		AudioDirector.hush_drone(0.6)
+		var close := clampf(1.0 - thing.global_position.distance_to(p.global_position) / 300.0, 0.0, 1.0)
+		chase = move_toward(chase, 0.45 + 0.55 * close, delta * 0.35)
+		_was_hunting = true
+		after_silence = 0.0
+	else:
+		if _was_hunting:
+			_was_hunting = false
+			if thing != null and is_instance_valid(thing) and thing.state == WedgedThing.State.SEARCH:
+				# You lost it. Nothing. Then, somewhere close, its feet again.
+				after_silence = randf_range(3.0, 4.5)
+				silences += 1
+				thing.go_quiet(after_silence)
+				_silent_left = maxf(_silent_left, after_silence + 1.5)
+				AudioDirector.hush_drone(after_silence + 2.5)
+				chase = 0.0
+		chase = move_toward(chase, 0.0, delta * 0.5)
+	if chase <= 0.02 or after_silence > 0.0:
+		return
+	# The heartbeat: faster and louder as it builds.
+	_beat_t -= delta
+	if _beat_t <= 0.0:
+		_beat_t = lerpf(0.95, 0.36, chase)
+		AudioDirector.play_ui("heartbeat", lerpf(-24.0, -3.0, chase))
+		beats += 1
+	# Your breathing, ragged (unless you're already panting from the sprint).
+	if p.has_method("is_panting") and not p.is_panting() and not p.get("is_hidden"):
+		_cbreath_t -= delta
+		if _cbreath_t <= 0.0:
+			_cbreath_t = lerpf(0.9, 0.4, chase) * randf_range(0.9, 1.1)
+			AudioDirector.play_at("breath_in" if _cbreath_in else "breath_out", p.global_position + Vector2(0, -36),
+					lerpf(-22.0, -8.0, chase), 0.1, 300.0, 1.1)
+			_cbreath_in = not _cbreath_in
 
 
 ## 0..1: how close the awake Thing is (0 = asleep or further than `reach`).

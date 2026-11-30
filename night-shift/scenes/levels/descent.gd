@@ -74,10 +74,15 @@ func _on_exited_up(s: Stairs) -> void:
 	GameState.checkpoint = p.global_position
 	main_stairs.extra_loops = s.trip * 4
 	_pending = s.trip
-	if GameState.thing_stalking and resume_points.has(s.trip):
+	if GameState.thing_stalking and resume_points.has(s.trip) and bool(resume_points[s.trip].thing_active):
 		# It never sleeps: it's already down there, ahead of you, waiting.
 		var r0: Dictionary = resume_points[s.trip]
 		level.thing.relocate(r0.thing_pos, true, 0.01)
+	elif GameState.thing_stalking and resume_points.has(s.trip):
+		# Zone 4 (no hiding spots, one long corridor of rooms): it isn't down
+		# there yet. The climax brings it in from behind you.
+		level.thing.stalking = false
+		level.thing.relocate(resume_points[s.trip].thing_pos, false)
 	else:
 		level.thing.relocate(level.thing.global_position + Vector2(0, 0), false)
 	level.apply_shop_changes(s.trip)
