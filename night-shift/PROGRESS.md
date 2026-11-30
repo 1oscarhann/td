@@ -1,6 +1,30 @@
 # Night Shift: progress log
 
-## Test this first: Stalker rework, Phase C (doors and ladders)
+## Test this first: Stalker rework, Phase D (scarier) + the bot report
+
+Headphones for this one.
+
+1. **It sees you:** a short sting, its scream (the creature call, close and
+   clear now, not distant), and its head snaps round to you. Every time a
+   chase starts.
+2. **During a chase:**
+   - All ambience drops out: the hum, drips, distant calls and the drone.
+   - A heartbeat comes in and builds, faster and louder the longer it's on
+     you and the closer it gets.
+   - Your own breathing gets ragged on top (or the sprint panting, if you're
+     out of breath).
+3. **You lose it** (out of its sight and hidden or still in the dark):
+   - The heartbeat stops dead and there's total silence for 3-4.5 s. Not even
+     its feet.
+   - Then its footsteps again, somewhere close, still searching.
+4. **Zone 4:** it isn't down there until the climax brings it in from behind
+   you. Die in the climax and the climax runs again (it doesn't stay loose in
+   zone 4, which has no hiding spots).
+5. **Esc -> Restart from checkpoint** in zone 4 does the same.
+
+BOT_REPORT_HERE
+
+## Earlier: Stalker rework, Phase C (doors and ladders)
 
 F3: the Thing's NEXT shows "ducking into a door", "climbing the ladder (up)",
 "Behind the door (following you)".
