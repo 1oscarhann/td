@@ -74,7 +74,12 @@ func _on_exited_up(s: Stairs) -> void:
 	GameState.checkpoint = p.global_position
 	main_stairs.extra_loops = s.trip * 4
 	_pending = s.trip
-	level.thing.relocate(level.thing.global_position + Vector2(0, 0), false)
+	if GameState.thing_stalking and resume_points.has(s.trip):
+		# It never sleeps: it's already down there, ahead of you, waiting.
+		var r0: Dictionary = resume_points[s.trip]
+		level.thing.relocate(r0.thing_pos, true, 0.01)
+	else:
+		level.thing.relocate(level.thing.global_position + Vector2(0, 0), false)
 	level.apply_shop_changes(s.trip)
 	await ui.fade_to(0.0, 1.2).finished
 	if level._interrupted():
@@ -116,7 +121,8 @@ func go_deeper() -> void:
 	GameState.set_zone(r.zone)
 	GameState.checkpoint = r.pos
 	_max_x = r.pos.x
-	level.thing.relocate(r.thing_pos, r.thing_active, 5.0)
+	if not level.thing.stalking:
+		level.thing.relocate(r.thing_pos, r.thing_active, 5.0)
 	await ui.fade_to(0.0, 0.8).finished
 	if level._interrupted():
 		_busy = false

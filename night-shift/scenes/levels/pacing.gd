@@ -130,7 +130,11 @@ func seconds_since_encounter() -> float:
 	return _since_encounter
 
 
-func _on_encounter(_kind: String) -> void:
+func _on_encounter(kind: String) -> void:
+	# The stalker has nothing to do with the gate, either way: its moments
+	# don't hold anything else back.
+	if kind in ["thing", "thing_pass"]:
+		return
 	_since_encounter = 0.0
 	_gap_roll = randf()
 	_alarm_timer = maxf(_alarm_timer, quiet_after_encounter)

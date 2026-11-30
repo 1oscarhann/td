@@ -17,6 +17,8 @@ extends Node
 const RATE := 22050
 const WORLD_BUS := &"World"
 const DISTANT_BUS := &"Distant"
+## Through a wall: the Thing's footsteps in another room (low-passed, dull).
+const MUFFLED_BUS := &"Muffled"
 
 const ENGINE := "res://audio/engine/"
 const CREATURE := "res://audio/creature/"
@@ -115,7 +117,7 @@ func hush_drone(seconds: float) -> void:
 ## Death: every world sound stops dead (creatures, ambience, far-away calls,
 ## the drone). UI sounds (the caught sting, the bottom text) still play.
 func set_world_silent(on: bool) -> void:
-	for bus: StringName in [WORLD_BUS, DISTANT_BUS]:
+	for bus: StringName in [WORLD_BUS, DISTANT_BUS, MUFFLED_BUS]:
 		var idx := AudioServer.get_bus_index(bus)
 		if idx != -1:
 			AudioServer.set_bus_mute(idx, on)
@@ -219,6 +221,23 @@ func _setup_buses() -> void:
 	far.dry = 0.35
 	far.wet = 0.75
 	AudioServer.add_bus_effect(d, far)
+
+	# Muffled: heard through the rock, from the next room. Dull, bassy, close-ish.
+	var m := AudioServer.bus_count
+	AudioServer.add_bus(m)
+	AudioServer.set_bus_name(m, MUFFLED_BUS)
+	AudioServer.set_bus_send(m, &"Master")
+	AudioServer.set_bus_volume_db(m, -3.0)
+	var mlp := AudioEffectLowPassFilter.new()
+	mlp.cutoff_hz = 520.0
+	mlp.resonance = 0.5
+	AudioServer.add_bus_effect(m, mlp)
+	var mrev := AudioEffectReverb.new()
+	mrev.room_size = 0.6
+	mrev.damping = 0.8
+	mrev.dry = 0.8
+	mrev.wet = 0.3
+	AudioServer.add_bus_effect(m, mrev)
 
 
 ## Recordings replace the synth fallback for every name that has files.

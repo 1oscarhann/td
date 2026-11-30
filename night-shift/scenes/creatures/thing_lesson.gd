@@ -34,7 +34,8 @@ const STEP_WORDS := ["waiting for you", "warning (taps and the drag behind the d
 		"stopped, sniffing: it can hear you breathing", "noticed you", "chasing you to the door",
 		"giving up at the door", "leaving", "done"]
 
-var level = null
+# (`level` is the WedgedThing's: the level sets it.)
+var _out_door: Node2D = null      # ducking into this door, on its way out
 var step := Step.WAIT
 var outcome := ""                 # what happened, in plain words (F3, the bot, the tests)
 var _step_t := 0.0
@@ -83,6 +84,14 @@ func _physics_process(delta: float) -> void:
 	_step_t += delta
 	var p = GameState.player
 	if p == null or level == null or step == Step.DONE:
+		return
+	if _out_door != null:
+		# Ducking out through the door: head first, the body folding after.
+		_update_duck(delta)
+		_update_legs(delta)
+		_redraw()
+		if not is_ducking():
+			_really_finish()
 		return
 	if step == Step.WAIT:
 		_wait(p)
@@ -300,8 +309,28 @@ func _give_up(_delta: float) -> void:
 
 ## Out through a door (it creaks open, it's gone), or just gone.
 func _finish(through_door := false) -> void:
-	if through_door and _leave_by != null and _leave_by.has_method("swing_open"):
+	if through_door and _leave_by != null and is_instance_valid(_leave_by) and _out_door == null:
+		_out_door = _leave_by
 		_leave_by.swing_open()
+		duck_in()
+		target_x = global_position.x
+		return
+	_really_finish()
+
+
+## Gone. From here on the real Thing is loose: it starts in the room beyond
+## the door it left by.
+func _really_finish() -> void:
+	var gone_by := _out_door if _out_door != null else _leave_by
+	_out_door = null
+	if level != null and level.thing != null and is_instance_valid(level.thing) and not level.thing.stalking:
+		var beyond = level.back_door(gone_by.target) if gone_by != null and gone_by.get("target") != null else null
+		var at: Vector2 = beyond.global_position if beyond != null else global_position
+		level.thing.start_stalking(at)
+	_finish_quiet()
+
+
+func _finish_quiet() -> void:
 	step = Step.DONE
 	visible = false
 	scrape.volume_db = -60.0

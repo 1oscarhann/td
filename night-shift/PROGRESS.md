@@ -1,6 +1,48 @@
 # Night Shift: progress log
 
-## Test this first: Stalker rework, Phase A (size + always visible)
+## Test this first: Stalker rework, Phase B (relentless AI)
+
+F3 on: the Thing's NEXT line says what it's doing ("heading for your area (1
+door on the way)", "heard a switch: going there", "LUNGE wind-up (sprint!)",
+"searching the area, moving on in x s", "comes looking for you in x s").
+
+1. **It's loose after the hiding lesson (Z2-4), for the rest of the game.**
+   - After the lesson it starts in the room the lesson's Thing left into, and
+     it's never asleep again: not after a death, not between trips (going up,
+     it waits down in the next zone, awake).
+   - Zone 2 is now dangerous after the lesson. The old eye/silhouette
+     glimpses retire once it's loose.
+2. **It comes looking for you every 20-40 s**, to your general area (not your
+   spot), through doors if you're in another room: it walks to the door,
+   ducks in, and ducks out of the other side ~1 s later.
+   - It can't use crouch gaps, A2's water step, or a heavy door that's shut,
+     so those are real escapes.
+3. **No pacing gate:** it never turns away from you on purpose any more, and
+   its moments don't hold back the other creatures either.
+4. **It checks every noise:** a switch, the boards, a door you use (now a
+   noise too). It walks over ("heard a switch: going there") and searches.
+   Your own footsteps, running, climbing or a gasp give YOU away: it comes
+   straight at you.
+5. **You can hear it from far away:** its taps and the drag carry ~1100 px.
+   In your room they're clear; from the next room, muffled (low, dull,
+   through the rock). Close your eyes and point at it.
+6. **The torch gives you away:** torch on in its line of sight (up to 420 px)
+   and it sees you at once. Torch off, keep still, and it doesn't see you,
+   even close.
+7. **Chases:** it runs at 75 px/s, in tunnels and rooms alike. You walk 55,
+   sprint 100 for ~6 s, then you're out of breath: a jog at 68 (slower than
+   it), heavy panting (it can hear that if you stop close by), until your
+   stamina's back to half.
+8. **The lunge:** within ~30 px in a chase it rears back with its blades up
+   (a short wind-up), then throws itself at you. Sprint away during the
+   wind-up and it misses. Stand there or walk and it gets you.
+9. **Losing it:** break its line of sight (a door, a crouch gap, distance
+   past 420 px) AND hide or keep still in the dark. Then it searches where
+   it lost you for 8-12 s and moves on. Keeping still in plain sight while
+   it's hunting you does NOT work.
+10. **Hiding rules are the same** (it saw you go in = it pulls you out).
+
+## Earlier: Stalker rework, Phase A (size + always visible)
 
 Phases B (relentless AI), C (doors and ladders) and D (scarier) come next.
 Its behaviour hasn't changed yet: only its size and how you see it.

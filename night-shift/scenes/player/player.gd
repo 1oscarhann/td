@@ -23,11 +23,15 @@ extends CharacterBody2D
 
 @export_group("Stamina")
 ## Seconds of running from full.
-@export var stamina_max := 5.0
+@export var stamina_max := 6.0
 ## Stamina regained per second while not running.
 @export var stamina_regen := 0.7
 ## Once empty, running is locked until stamina is back above this fraction.
-@export_range(0.0, 1.0) var exhausted_until := 0.35
+@export_range(0.0, 1.0) var exhausted_until := 0.5
+## Out of breath and still holding Shift: a heavy jog. Slower than the Thing
+## chases (75), faster than walking, so you can't outrun it forever.
+@export var jog_speed := 68.0
+@export var jog_noise := 150.0
 
 @export_group("Noise radius (px)")
 ## How far away the Wedged Thing can hear you. Footsteps also send these as
@@ -68,6 +72,11 @@ var _yank_dir := 1.0             # away from what's dragging you
 var pull_speed := 0.0
 var stamina := 0.0
 var exhausted := false
+var jogging := false
+## Heavy breathing: while you're out of breath and a little after.
+var _pant_left := 0.0
+var _pant_t := 0.0
+var _pant_in := true
 var idle_time := 0.0
 
 var _step_accum := 0.0
@@ -311,6 +320,8 @@ func respawn(pos: Vector2) -> void:
 	torch.set_on(true, false)
 	stamina = stamina_max
 	exhausted = false
+	jogging = false
+	_pant_left = 0.0
 	idle_time = 0.0
 	snap_camera()
 
@@ -329,11 +340,14 @@ func hearing_radius() -> float:
 	if climbing:
 		return climb_noise
 	if absf(velocity.x) < 4.0:
-		return still_crouched_noise if crouching else still_noise
+		var still := still_crouched_noise if crouching else still_noise
+		return maxf(still, 36.0) if _pant_left > 0.0 else still    # panting gives you away
 	if crouching:
 		return crouch_noise
 	if running:
 		return run_noise
+	if jogging:
+		return jog_noise
 	return walk_noise
 
 
@@ -360,13 +374,17 @@ func _ground_move(delta: float) -> void:
 	var dir := Input.get_axis("move_left", "move_right")
 	var wants_run := Input.is_action_pressed("run") and absf(dir) > 0.1 and not crouching
 	running = wants_run and not exhausted
+	jogging = wants_run and exhausted
 	_update_stamina(delta)
+	_update_panting(delta)
 
 	var speed := walk_speed
 	if crouching:
 		speed = crouch_speed
 	elif running:
 		speed = run_speed
+	elif jogging:
+		speed = jog_speed
 	if GameState.changed:
 		speed *= 0.72   # near the end: slower, stiffer. Never explained.
 	velocity.x = move_toward(velocity.x, dir * speed, acceleration * delta)
@@ -463,9 +481,30 @@ func _update_stamina(delta: float) -> void:
 		if stamina <= 0.0:
 			exhausted = true
 	else:
-		stamina = minf(stamina + stamina_regen * delta, stamina_max)
+		# Jogging still recovers, but half as fast as walking or standing.
+		stamina = minf(stamina + stamina_regen * (0.5 if jogging else 1.0) * delta, stamina_max)
 		if exhausted and stamina >= stamina_max * exhausted_until:
 			exhausted = false
+
+
+## Out of breath: heavy, ragged breathing, loud enough for it to hear you if
+## you stand still close by. It carries on a couple of seconds after.
+func _update_panting(delta: float) -> void:
+	if exhausted:
+		_pant_left = 2.5
+	_pant_left = maxf(0.0, _pant_left - delta)
+	if _pant_left <= 0.0:
+		return
+	_pant_t -= delta
+	if _pant_t <= 0.0:
+		_pant_t = randf_range(0.3, 0.42) if exhausted else randf_range(0.5, 0.7)
+		AudioDirector.play_at("breath_in" if _pant_in else "breath_out", global_position + Vector2(0, -36),
+				-6.0 if exhausted else -12.0, 0.1, 360.0, 1.15)
+		_pant_in = not _pant_in
+
+
+func is_panting() -> bool:
+	return _pant_left > 0.0
 
 
 ## Every footstep is both a sound and a noise event creatures can hear.
@@ -480,8 +519,11 @@ func _footstep() -> void:
 	elif running:
 		noise = run_noise
 		vol = -11.0
+	elif jogging:
+		noise = jog_noise
+		vol = -14.0
 	AudioDirector.play_at("step", global_position, vol, 0.12)
-	GameState.make_noise(global_position, noise, "running" if running and not crouching else "footsteps")
+	GameState.make_noise(global_position, noise, "running" if (running or jogging) and not crouching else "footsteps")
 
 
 func _update_hand() -> void:

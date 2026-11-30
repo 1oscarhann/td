@@ -48,6 +48,9 @@ func _physics_process(delta: float) -> void:
 	var p = GameState.player
 	if p == null:
 		return
+	if GameState.thing_stalking and not _leaving:
+		queue_free()                        # it's loose now: no more glimpses of it
+		return
 	if not _moving:
 		_refresh_space()
 	var dist := absf(p.global_position.x - global_position.x)

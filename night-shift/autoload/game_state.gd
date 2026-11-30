@@ -51,6 +51,8 @@ var changed := false
 var debug := false
 ## How many times a Cable has grabbed you this run (its "light" lesson is once).
 var cable_grabs := 0
+## The Wedged Thing is loose (after the hiding lesson): it never sleeps again.
+var thing_stalking := false
 
 ## Pacing log for this run: [{t, kind}] of real encounters, and a count of false
 ## alarms (sounds and flickers that lead to nothing).
@@ -100,6 +102,7 @@ func reset_run() -> void:
 	trips = 0
 	changed = false
 	cable_grabs = 0
+	thing_stalking = false
 	checkpoint = Vector2.ZERO
 	player = null
 	torch = null

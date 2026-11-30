@@ -865,6 +865,8 @@ func use_door(door: BackDoor) -> void:
 	var p = GameState.player
 	p.input_locked = true
 	AudioDirector.play_at("creak", door.global_position, -12.0, 0.15, 420.0, 1.25)
+	# A door is a noise: the Thing comes to see.
+	GameState.make_noise(door.global_position, 260.0, "door")
 	_thing_follows(door, dest)
 	var ui = get_tree().current_scene.get_node("UI")
 	await ui.fade_to(1.0, 0.22).finished
@@ -1070,6 +1072,7 @@ func _place_marker(ch: String, cell: Vector2i) -> void:
 		"W":
 			thing = THING_SCENE.instantiate()
 			thing.position = floor_point
+			thing.level = self
 			creatures.add_child(thing)
 		"S":
 			var shelf: Node2D = SHELF_SCENE.instantiate()

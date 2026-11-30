@@ -56,9 +56,9 @@ extends Area2D
 enum State { DORMANT, PATROL, NOTICED, CHASE, FROZEN, SEARCH }
 
 @export_group("Speed (px/s at normal_gap)")
-@export var patrol_speed := 20.0
+@export var patrol_speed := 30.0
 @export var chase_speed := 75.0
-@export var search_speed := 32.0
+@export var search_speed := 40.0
 ## Floor-to-ceiling gap (px) at which speed is exactly 1x. Smaller = slower.
 ## 72: tight tunnels (48) ~50 px/s, corridors (64-96) 67-100, rooms 130+.
 @export var normal_gap := 72.0
@@ -182,6 +182,56 @@ var _follow_door: Node2D = null
 var _follow_creaked := false
 ## Set by a scripted moment: it gives up at the door instead of following.
 var no_follow := false
+
+# --------------------------------------------------------------- the stalker
+## THE STALKER (rework phase B). Once introduced (the zone 2 hiding lesson, or
+## zone 3 if you got there some other way) it never sleeps again:
+##   - no pacing gate: it never turns away from you on purpose
+##   - the director: every 20-40 s it heads for your general area (never your
+##     exact spot), through doors if you're in another room
+##   - it goes to check every noise it hears (switches, boards, doors), and
+##     your own footsteps, running, climbing or a gasp give YOU away
+##   - chasing: 75 px/s (you walk 55, sprint 100 for ~6 s, then jog 68)
+##   - within 30 px in a chase it lunges: a short wind-up you can dodge by
+##     sprinting
+##   - it only loses you if you break its line of sight AND hide or keep still
+##     in the dark; then it searches there for 8-12 s and moves on
+## Routes: rooms are joined by back-wall doors. It works out which doors it
+## can walk to (crouch gaps, A2's water step and shut heavy doors stop it) and
+## goes through them, ducking in and out.
+var stalking := false
+## The level (sections, doors), set when the level makes it.
+var level = null
+const DIRECTOR_MIN := 20.0
+const DIRECTOR_MAX := 40.0
+## In the dark, unaware, it sees you only if you move upright this close.
+const SIGHT_MOVING_DARK := 80.0
+var _director_t := 30.0
+var _travel_goal := Vector2.INF   # the director: your general area
+var _hurry := false               # walking with a purpose: a bit faster
+var search_reason := ""
+var _search_len := 10.0
+var _route: Array = []            # doors to go through, in order
+var _route_goal := Vector2.INF
+var _door_spans := {}             # door_id -> {sec, lo, hi, y}
+var _entering: Node2D = null      # the door it's ducking into
+var _transit_state := State.CHASE # what it carries on doing on the other side
+var _sec_id := ""
+# The lunge.
+const LUNGE_RANGE := 30.0
+const LUNGE_WINDUP := 0.28
+const LUNGE_STRIKE := 0.15
+const LUNGE_RECOVER := 0.45
+const LUNGE_DIST := 34.0
+const LUNGE_REACH := 14.0
+var _lunge := 0                   # 0 none, 1 wind-up, 2 strike, 3 recover
+var _lunge_t := 0.0
+var _lunge_dir := 1
+var _lunge_from := 0.0
+var _lunge_cd := 0.0
+## Counters (F3, the bot, tests).
+var lunges := 0
+var doors_used := 0
 var _spot_cd := 0.0
 
 # Senses and memory.
@@ -280,8 +330,20 @@ func _ready() -> void:
 ## Wake it up. It starts patrolling (it doesn't know where you are).
 func activate() -> void:
 	_active = true
+	_set_stalking()
 	if state == State.DORMANT and _wake_left <= 0.0:
 		_wake()
+
+
+## From now on it never sleeps (see THE STALKER).
+func _set_stalking() -> void:
+	stalking = true
+	GameState.thing_stalking = true
+
+
+## The hiding lesson is over: it's loose. It starts at `pos`, patrolling.
+func start_stalking(pos: Vector2) -> void:
+	relocate(pos, true, 0.01)
 
 
 ## Move it to another section of the basement (return trips). It starts
@@ -290,9 +352,15 @@ func activate() -> void:
 func relocate(pos: Vector2, active: bool, delay := 3.0, chase := false) -> void:
 	_spawn = pos
 	_active = active
+	if active:
+		_set_stalking()
 	reset()
 	_wake_chase = chase
-	if active:
+	if chase:
+		# The climax: a beat, then it comes hunting.
+		_enter(State.DORMANT)
+		_wake_left = maxf(delay, 0.01)
+	elif active and not stalking:
 		_wake_left = maxf(delay, 0.01)
 
 
@@ -350,10 +418,19 @@ func following_door() -> Node2D:
 ## You went through a door while it was hunting you: it's behind that door now
 ## and comes out of `door` (the one on your side) in 2-4 s.
 func follow_through(door: Node2D) -> void:
-	_follow_door = door
-	_follow_left = randf_range(2.0, 4.0)
-	_follow_creaked = false
+	_go_behind(door, randf_range(2.0, 4.0), State.CHASE)
 	_set_last_known(door.global_position)
+
+
+## Through a door: hidden for `t` s, then out of `door` (ducking), carrying on
+## with `st` on the other side.
+func _go_behind(door: Node2D, t: float, st: State) -> void:
+	_follow_door = door
+	_follow_left = t
+	_follow_creaked = false
+	_transit_state = st
+	_lunge = 0
+	doors_used += 1
 	visible = false
 	_glint_on = false
 	_glint.visible = false
@@ -381,6 +458,13 @@ func _come_through() -> void:
 	duck_out()                                    # out of the doorway, head first
 	_immune_left = 0.0
 	_unseen = 0.0
+	_sec_id = str(level.section_at(global_position).get("id", "")) if level != null else ""
+	if not _route.is_empty() and _route[0] != null and is_instance_valid(_route[0]) \
+			and level != null and level.back_door(_route[0].target) == door:
+		_route.pop_front()                        # that leg of the route is done
+	if _transit_state != State.CHASE:
+		_enter(_transit_state)
+		return
 	_enter(State.CHASE)
 	_perceived = GameState.player != null and (_hears(GameState.player) or _sees(GameState.player))
 	if _perceived:
@@ -394,6 +478,7 @@ func stop_chasing() -> void:
 	_follow_left = 0.0
 	_follow_door = null
 	visible = true
+	stalking = false
 	_active = false
 	_wake_left = 0.0
 	_wake_chase = false
@@ -423,8 +508,24 @@ func reset() -> void:
 	_span_ready = false
 	_span_tries = 0
 	_head_angle = 0.0
-	_enter(State.DORMANT)
-	_wake_left = respawn_grace if _active else 0.0
+	_perceived = false                  # (a fresh start: nothing it sensed before counts)
+	_sense_timer = 0.0
+	_route.clear()
+	_travel_goal = Vector2.INF
+	_entering = null
+	_lunge = 0
+	_hurry = false
+	search_reason = ""
+	if stalking:
+		# It never sleeps: back where it started, patrolling, and it comes
+		# looking for you again in 20-40 s.
+		_enter(State.PATROL)
+		_wake_left = 0.0
+		_patrol_pause = randf_range(0.5, 1.5)
+		_director_t = randf_range(DIRECTOR_MIN, DIRECTOR_MAX)
+	else:
+		_enter(State.DORMANT)
+		_wake_left = respawn_grace if _active else 0.0
 	_init_legs()
 
 
@@ -469,6 +570,7 @@ func _physics_process(delta: float) -> void:
 	_immune_left = maxf(0.0, _immune_left - delta)
 	_lurch_left = maxf(0.0, _lurch_left - delta)
 	_notice_cooldown = maxf(0.0, _notice_cooldown - delta)
+	_lunge_cd = maxf(0.0, _lunge_cd - delta)
 	_kick = move_toward(_kick, 0.0, 40.0 * delta)
 	if GameState.player == null:
 		return
@@ -537,6 +639,14 @@ func _physics_process(delta: float) -> void:
 			_search(delta, lit, player)
 
 	_update_duck(delta)
+	if _entering != null and _duck_mode == 0:
+		# Ducked into the door: through it, out of its other side in a moment.
+		var into := _entering
+		_entering = null
+		var out = level.back_door(into.target) if level != null else null
+		if out != null:
+			_go_behind(out, randf_range(0.6, 1.0), state if state != State.NOTICED else State.CHASE)
+			return
 	if _duck_mode != 0:
 		target_x = global_position.x               # it doesn't walk while it ducks through
 	_update_glint(delta)
@@ -574,6 +684,10 @@ func _patrol(delta: float, lit: bool, player: Player) -> void:
 		if _perceived and _hears(player):
 			_notice(player.global_position, "heard")
 		return
+	if _perceived:
+		# It saw you (your torch, or you moving close in the dark) or heard you.
+		_notice(player.global_position, "heard" if _hears(player) else "saw")
+		return
 	if lit or _beam_on_me:
 		# The light holds it still, and if it stays on it, it notices.
 		_light_seen += delta
@@ -587,26 +701,33 @@ func _patrol(delta: float, lit: bool, player: Player) -> void:
 	if absf(player.global_position.x - global_position.x) < 26.0 \
 			and absf(player.global_position.y - global_position.y) < 40.0:
 		GameState.mark_encounter("thing_pass", "thing", 15.0)
-	if _perceived and _hears(player):
-		_notice(player.global_position, "heard")
+	if _perceived:
+		_notice(player.global_position, "heard" if _hears(player) else "saw")
 		return
-	# The director: now and then it drifts towards where you roughly are.
-	_nudge_left -= delta
-	if _nudge_left <= 0.0:
-		if GameState.encounter_ready():
-			_nudge_left = randf_range(nudge_min, nudge_max)
-			_pick_patrol_point(true)
-		else:
-			_nudge_left = 5.0                          # the pacing gate: not yet
+	# The director: every 20-40 s it heads for your general area.
+	if stalking and not puppet:
+		_director_t -= delta
+		if _director_t <= 0.0:
+			_director_t = randf_range(DIRECTOR_MIN, DIRECTOR_MAX)
+			var off := randf_range(60.0, 160.0) * (1.0 if randf() < 0.5 else -1.0)
+			_travel_goal = player.global_position + Vector2(off, 0.0)
+			_hurry = true
+			_patrol_pause = 0.0
+	if _travel_goal != Vector2.INF:
+		target_x = _go_toward(_travel_goal)
+		var arrived := _goal_reachable(_travel_goal) and absf(target_x - global_position.x) < 4.0
+		if arrived or (_route.is_empty() and not _goal_reachable(_travel_goal) and absf(target_x - global_position.x) < 4.0) \
+				or (_blocked and _state_time > 0.5):
+			_travel_goal = Vector2.INF
+			_hurry = false
+			_patrol_pause = randf_range(1.5, 3.5)       # here somewhere: it stops and listens
+		return
 	if _patrol_pause > 0.0:
 		_patrol_pause -= delta
 		target_x = global_position.x
 		if _patrol_pause <= 0.0:
 			_pick_patrol_point(false)
 		return
-	if not puppet and not GameState.encounter_ready() and _crosses_player(_patrol_goal, player.global_position.x) \
-			and absf(player.global_position.x - global_position.x) < 320.0:
-		_pick_patrol_point(false)                    # the pacing gate: it turns away
 	target_x = _patrol_goal
 	if absf(_patrol_goal - global_position.x) < 3.0 or (_blocked and _state_time > 0.5):
 		if _over_hidden_player(player):
@@ -620,6 +741,9 @@ func _patrol(delta: float, lit: bool, player: Player) -> void:
 
 ## It knows. Head locked on, coming.
 func _chase(delta: float, lit: bool) -> void:
+	if _lunge > 0:
+		_lunge_tick(delta)
+		return
 	if lit and _immune_left <= 0.0:
 		_anger = mini(_anger + 1, 4)
 		_enter(State.FROZEN)
@@ -629,11 +753,182 @@ func _chase(delta: float, lit: bool) -> void:
 		_unseen = 0.0
 	else:
 		_unseen += delta
-	target_x = _last_known.x
+	target_x = _go_toward(_last_known)
+	var p = GameState.player
+	if _perceived and p != null and not p.is_hidden and _lunge_cd <= 0.0 and _duck_mode == 0 \
+			and absf(p.global_position.x - global_position.x) < LUNGE_RANGE \
+			and absf(p.global_position.y - global_position.y) < 40.0:
+		_start_lunge(p)
+		return
 	if _unseen >= lose_time:
-		_enter(State.SEARCH)
-		_sniffing = false
-		_sniff_time = 0.0
+		_start_search(_last_known, "lost you")
+
+
+## Within reach: it winds up (rears back, blades up), then throws itself at
+## you. Sprinting away during the wind-up gets you clear.
+func _start_lunge(p) -> void:
+	_lunge = 1
+	_lunge_t = 0.0
+	lunges += 1
+	_lunge_dir = 1 if p.global_position.x > global_position.x else -1
+	dir = _lunge_dir
+	target_x = global_position.x
+	AudioDirector.play_at("gurgle", _center(), -2.0, 0.05, 500.0, 1.6)
+	if _chest_dyn != null:
+		_chest_dyn.kick(Vector2(-_lunge_dir * 30.0 * K, -20.0 * K))
+
+
+func _lunge_tick(delta: float) -> void:
+	_lunge_t += delta
+	match _lunge:
+		1:
+			target_x = global_position.x
+			if _lunge_t >= LUNGE_WINDUP:
+				_lunge = 2
+				_lunge_t = 0.0
+				_lunge_from = global_position.x
+				AudioDirector.play_at("crack", _center(), 0.0, 0.1, 600.0, 0.7)
+				if _chest_dyn != null:
+					_chest_dyn.kick(Vector2(_lunge_dir * 70.0 * K, 10.0 * K))
+		2:
+			target_x = _lunge_from + float(_lunge_dir) * LUNGE_DIST
+			var p = GameState.player
+			var tip := global_position.x + float(_lunge_dir) * LUNGE_REACH * 0.5
+			if p != null and not _caught and not p.is_hidden and absf(p.global_position.x - tip) < LUNGE_REACH \
+					and absf(p.global_position.y - global_position.y) < 40.0:
+				_caught = true
+				notice_why = "lunged and got you"
+				GameState.player_caught.emit(self)
+				return
+			if _lunge_t >= LUNGE_STRIKE:
+				_lunge = 3
+				_lunge_t = 0.0
+		3:
+			target_x = global_position.x
+			if _lunge_t >= LUNGE_RECOVER:
+				_lunge = 0
+				_lunge_cd = 0.9
+
+
+# ------------------------------------------------------------------ routes
+## Head for `goal` anywhere in the zone. If it's in this stretch it can walk
+## to, straight there; if not, the next door on the way (planned through the
+## doors it can reach). Returns the x to walk to now; at a door it ducks in.
+func _go_toward(goal: Vector2) -> float:
+	if level == null or _goal_reachable(goal):
+		_route.clear()
+		return clampf(goal.x, _patrol_min, _patrol_max)
+	if _route.is_empty() or _route_goal.distance_to(goal) > 48.0:
+		_route = _plan_route(goal)
+		_route_goal = goal
+	while not _route.is_empty() and (_route[0] == null or not is_instance_valid(_route[0])):
+		_route.pop_front()
+	if _route.is_empty():
+		return clampf(goal.x, _patrol_min, _patrol_max)   # no way there: as close as it gets
+	var door: Node2D = _route[0]
+	if absf(door.global_position.x - global_position.x) < 4.0 and _duck_mode == 0 and _entering == null:
+		_enter_door(door)
+	return door.global_position.x
+
+
+## Can it walk to `goal` from here (same room, same stretch of floor)?
+func _goal_reachable(goal: Vector2) -> bool:
+	if level == null:
+		return true
+	if str(level.section_at(goal).get("id", "")) != _sec_id:
+		return false
+	return goal.x >= _patrol_min - 12.0 and goal.x <= _patrol_max + 12.0 and absf(goal.y - floor_y) < 40.0
+
+
+## Into a door on its route: it ducks in; _physics_process takes it through.
+func _enter_door(door: Node2D) -> void:
+	if level == null or level.back_door(door.target) == null:
+		_route.clear()
+		return
+	_entering = door
+	duck_in()
+	if door.has_method("swing_open"):
+		door.swing_open()
+
+
+func _door_ok(d) -> bool:
+	if d == null or not (d is BackDoor) or d.is_locked() or d.door_id in level.NO_FOLLOW_DOORS:
+		return false
+	var other = level.back_door(d.target)
+	return other != null and not other.is_locked() and other.target == d.door_id
+
+
+## The stretch of floor it can walk from a door (cached).
+func _span_of_door(d) -> Dictionary:
+	if not _door_spans.has(d.door_id):
+		var y: float = d.global_position.y
+		_door_spans[d.door_id] = {"sec": str(level.section_at(d.global_position).get("id", "")),
+				"lo": _scan_from(d.global_position.x, y, -1), "hi": _scan_from(d.global_position.x, y, 1), "y": y}
+	return _door_spans[d.door_id]
+
+
+func _in_span(sp: Dictionary, pos: Vector2) -> bool:
+	return str(level.section_at(pos).get("id", "")) == sp.sec and pos.x >= float(sp.lo) - 12.0 \
+			and pos.x <= float(sp.hi) + 12.0 and absf(pos.y - float(sp.y)) < 40.0
+
+
+## Doors to go through, in order, to get from here to `goal` (breadth first:
+## the fewest doors). [] if there's no way.
+func _plan_route(goal: Vector2) -> Array:
+	var doors := []
+	for d in level._back_doors.values():
+		if _door_ok(d):
+			doors.append(d)
+	var here := {"sec": _sec_id, "lo": _patrol_min, "hi": _patrol_max, "y": floor_y}
+	var queue := []
+	var seen := {}
+	for d in doors:
+		if _in_span(here, d.global_position):
+			queue.append([d, [d]])
+			seen[d.door_id] = true
+	while not queue.is_empty():
+		var item: Array = queue.pop_front()
+		var d = item[0]
+		var path: Array = item[1]
+		var out = level.back_door(d.target)
+		var sp := _span_of_door(out)
+		if _in_span(sp, goal):
+			return path
+		for e in doors:
+			if seen.has(e.door_id) or e == out:
+				continue
+			if _in_span(sp, e.global_position):
+				seen[e.door_id] = true
+				queue.append([e, path + [e]])
+	return []
+
+
+## Like _scan, from any spot.
+func _scan_from(x0: float, fy: float, s: int) -> float:
+	var space := get_world_2d().direct_space_state
+	var x := x0
+	for i in 200:
+		var nx := x + float(s) * 8.0
+		var lead := nx + float(s) * BODY_HALF_WIDTH
+		var wall := space.intersect_ray(PhysicsRayQueryParameters2D.create(
+				Vector2(x, fy - 8.0), Vector2(lead, fy - 8.0), GameState.LAYER_WORLD))
+		var m := _measure_at_y(lead, fy)
+		if not wall.is_empty() or m.x - m.y < min_squeeze or absf(m.x - fy) > 2.0:
+			break
+		x = nx
+	return x
+
+
+## Lost you (or heard something): go there, then search the area 8-12 s.
+func _start_search(at: Vector2, why: String) -> void:
+	_enter(State.SEARCH)
+	_set_last_known(at)
+	search_reason = why
+	_sniffing = false
+	_sniff_time = 0.0
+	_search_len = randf_range(8.0, 12.0)
+	_hurry = true
+	_lunge = 0
 
 
 ## Lost you. Goes where it last had you, then sniffs about.
@@ -648,21 +943,25 @@ func _search(delta: float, lit: bool, player: Player) -> void:
 		_notice(player.global_position, "light", "saw torch")   # the light came from somewhere
 		return
 	if _perceived:
-		_notice(player.global_position, "heard")
+		_notice(player.global_position, "heard" if _hears(player) else "saw")
 		return
 	if not _sniffing:
-		target_x = _last_known.x
-		if absf(_last_known.x - global_position.x) < 4.0 or _blocked or _state_time > 10.0:
+		target_x = _go_toward(_last_known)
+		var there := _goal_reachable(_last_known) and absf(target_x - global_position.x) < 4.0
+		var stuck := _route.is_empty() and not _goal_reachable(_last_known) and absf(target_x - global_position.x) < 4.0
+		if there or stuck or (_blocked and _state_time > 1.0) or _state_time > 30.0:
 			_sniffing = true
 			_sniff_next = 0.0
+			_hurry = false
 		return
 	_sniff_time += delta
 	_sniff_next -= delta
 	if _sniff_next <= 0.0:
 		_sniff_next = randf_range(0.9, 1.7)
-		target_x = _last_known.x + randf_range(-36.0, 36.0)
-	if _sniff_time >= search_time:
+		target_x = clampf(_last_known.x + randf_range(-80.0, 80.0), _patrol_min, _patrol_max)
+	if _sniff_time >= _search_len:
 		_enter(State.PATROL)
+		search_reason = ""
 		_pick_patrol_point(false)
 
 
@@ -732,6 +1031,8 @@ func _why_for(reason: String) -> String:
 			return "walked into you"
 		"woke hunting":
 			return "woke up hunting you"
+		"saw":
+			return "saw your torch" if GameState.torch != null and GameState.torch.is_on else "saw you move"
 	return reason if reason != "" else "none"
 
 
@@ -789,28 +1090,35 @@ func debug_info() -> Dictionary:
 				next = "listening, moving on in %.1f s" % _patrol_pause
 			else:
 				next = "walking to x=%d" % int(_patrol_goal)
-			if GameState.encounter_ready():
-				next += "; director nudging patrol towards you in %d s" % int(ceilf(_nudge_left))
-			else:
-				next += "; director nudge held by the pacing gate"
+			if _travel_goal != Vector2.INF:
+				next = "heading for your area%s" % ((" (%d door%s on the way)" % [_route.size(), "" if _route.size() == 1 else "s"]) if not _route.is_empty() else "")
+			elif stalking:
+				next += "; comes looking for you in %d s" % int(ceilf(_director_t))
 		State.NOTICED:
 			next = "charging in %.1f s" % maxf(0.0, notice_time - _state_time)
 		State.CHASE:
 			if _lurch_left > 0.0:
 				next = "lurching at you"
+			elif _lunge == 1:
+				next = "LUNGE wind-up (sprint!)"
+			elif _lunge == 2:
+				next = "LUNGING"
+			elif _lunge == 3:
+				next = "recovering from a lunge"
 			elif _perceived:
-				next = "running you down (%d px/s)" % int(_current_speed())
+				next = "running you down (%d px/s)%s" % [int(_current_speed()), "" if _route.is_empty() else ", through a door"]
 			else:
-				next = "giving up in %.1f s" % maxf(0.0, lose_time - _unseen)
+				next = "lost sight of you: searching in %.1f s" % maxf(0.0, lose_time - _unseen)
 			if _immune_left > 0.0:
 				next += "; the light won't stop it for %.1f s" % _immune_left
 		State.FROZEN:
 			next = "lurching free in %.1f s" % maxf(0.0, freeze_time - _state_time)
 		State.SEARCH:
 			if not _sniffing:
-				next = "heading to where it lost you (x=%d)" % int(_last_known.x)
+				next = "%s: going there (x=%d)%s" % [search_reason if search_reason != "" else "lost you", int(_last_known.x),
+						"" if _route.is_empty() else ", through %d door%s" % [_route.size(), "" if _route.size() == 1 else "s"]]
 			else:
-				next = "searching your hiding spot, giving up in %.1f s" % maxf(0.0, search_time - _sniff_time)
+				next = "searching the area (%s), moving on in %.1f s" % [search_reason, maxf(0.0, _search_len - _sniff_time)]
 	if p != null and p.is_hidden and p.hiding_spot != null:
 		if p.hiding_spot.seen_going_in and state != State.DORMANT and _follow_left <= 0.0:
 			next = "coming to pull you out of the %s" % p.hiding_spot.kind
@@ -875,17 +1183,36 @@ func _over_hidden_player(player) -> bool:
 
 ## Noise system: boards, levers, footsteps.
 func _on_noise(origin: Vector2, radius: float) -> void:
-	if puppet or state == State.DORMANT or state == State.FROZEN or state == State.NOTICED:
+	if puppet or state == State.DORMANT or state == State.FROZEN or state == State.NOTICED or _follow_left > 0.0:
 		return
 	if _ear().distance_to(origin) > radius:
 		return
+	var kind := GameState.last_noise_kind
+	# Your own footsteps, running, climbing, a gasp: that's YOU, it knows.
+	# Anything else (a switch, boards, a door): it goes to see what it was.
+	var yours: bool = kind in ["footsteps", "running", "climbing", "gasp"]
 	match state:
 		State.PATROL, State.SEARCH:
-			_notice(origin, "noise")
+			if yours:
+				_notice(origin, "noise")
+			else:
+				_travel_goal = Vector2.INF
+				_start_search(origin, "heard %s" % _noise_words(kind))
 		State.CHASE:
 			if not _perceived:
 				_set_last_known(origin)
 				_unseen = 0.0
+
+
+func _noise_words(kind: String) -> String:
+	match kind:
+		"switch":
+			return "a switch"
+		"boards":
+			return "the boards"
+		"door":
+			return "a door"
+	return "something (%s)" % kind
 
 
 ## Can it hear you? Only depends on how you move (Player.hearing_radius). It
@@ -902,7 +1229,15 @@ func _sees(player: Player) -> bool:
 	if player.is_hidden:
 		return player.hiding_spot != null and player.hiding_spot.seen_going_in
 	var torch_on: bool = GameState.torch != null and GameState.torch.is_on
-	var reach := sight_torch if torch_on else (sight_dark if state == State.CHASE else 0.0)
+	# Hunting you, it keeps you in sight while it has a line to you, light or
+	# not: breaking that line is how you lose it. Unaware in the dark, it only
+	# catches you moving upright close by.
+	var hunting := state == State.CHASE or state == State.NOTICED or state == State.FROZEN
+	var reach := 0.0
+	if torch_on or hunting:
+		reach = sight_torch
+	elif absf(player.velocity.x) > 10.0 and not player.crouching:
+		reach = SIGHT_MOVING_DARK
 	if reach <= 0.0:
 		return false
 	var eye := global_position + (_body_points().eye as Vector2)
@@ -939,10 +1274,6 @@ func _pick_patrol_point(near_player: bool) -> void:
 			goal = randf_range(lo, hi)
 			if absf(goal - global_position.x) <= 120.0:
 				continue
-			# The pacing gate shut: wander AWAY from you (no surprise visit
-			# right after the last encounter).
-			if p != null and not GameState.encounter_ready() and _crosses_player(goal, p.global_position.x):
-				continue
 			break
 	_patrol_goal = clampf(goal, lo, hi)
 
@@ -964,6 +1295,8 @@ func _compute_span() -> void:
 	_span_tries += 1
 	_patrol_min = _scan(-1)
 	_patrol_max = _scan(1)
+	if level != null:
+		_sec_id = str(level.section_at(global_position).get("id", ""))
 	_span_ready = _patrol_max - _patrol_min > 24.0 or _span_tries > 30
 
 
@@ -1060,14 +1393,20 @@ func _current_speed() -> float:
 	else:
 		match state:
 			State.PATROL:
-				base = patrol_speed
+				base = patrol_speed * (1.35 if _hurry else 1.0)
 			State.SEARCH:
 				base = search_speed
 			State.CHASE:
 				base = chase_speed * (1.0 + 0.06 * float(_anger))
 				if _lurch_left > 0.0:
 					base *= 1.7
-	return base * clampf(gap / normal_gap, 0.5, 1.8)
+				if _lunge == 2:
+					base = LUNGE_DIST / LUNGE_STRIKE
+				elif _lunge != 0:
+					base = 0.0
+	# The stalker keeps one pace (it's small enough now); only the tightest
+	# tunnels slow it a little.
+	return base * (0.85 if gap < 60.0 and speed_override < 0.0 else 1.0)
 
 
 func _move(delta: float) -> void:
@@ -1100,11 +1439,15 @@ func _move(delta: float) -> void:
 
 ## Returns Vector2(floor_y, ceiling_y) at world x.
 func _measure_at(x: float) -> Vector2:
+	return _measure_at_y(x, floor_y)
+
+
+func _measure_at_y(x: float, fy: float) -> Vector2:
 	var space := get_world_2d().direct_space_state
-	var from := Vector2(x, floor_y - 6.0)
+	var from := Vector2(x, fy - 6.0)
 	var down := space.intersect_ray(PhysicsRayQueryParameters2D.create(
 			from, from + Vector2(0, 48), GameState.LAYER_WORLD))
-	var f := floor_y
+	var f := fy
 	if not down.is_empty():
 		var dp: Vector2 = down.position
 		f = dp.y
@@ -1146,7 +1489,30 @@ func _update_shape() -> void:
 	$Shape.position = Vector2(0, (top + bottom) * 0.5)
 
 
+## Its footsteps carry: you can always roughly tell where it is by ear. In
+## your room they're clear; through a wall (another room) they're muffled.
+func _tap(pos: Vector2, vol: float):
+	var near := _same_room_as_player()
+	var pl = AudioDirector.play_at("tap", pos, vol + (0.0 if near else -2.0), 0.2, 1100.0)
+	if pl != null:
+		pl.attenuation = 1.1
+		if not near:
+			pl.bus = AudioDirector.MUFFLED_BUS
+	return pl
+
+
+func _same_room_as_player() -> bool:
+	var p = GameState.player
+	if p == null or level == null or _sec_id == "":
+		return true
+	return str(level.section_at(p.global_position).get("id", "")) == _sec_id
+
+
 func _update_audio(delta: float) -> void:
+	# The drag carries far too, muffled through the walls.
+	scrape.max_distance = 950.0
+	scrape.attenuation = 1.1
+	scrape.bus = AudioDirector.WORLD_BUS if _same_room_as_player() else AudioDirector.MUFFLED_BUS
 	# Silence when it stops is part of the scare: it's frozen, or it's listening.
 	var target_db := -60.0
 	if _moving:
@@ -1381,7 +1747,7 @@ func _update_legs(delta: float) -> void:
 		if float(leg.twitch_left) > 0.0:
 			leg.twitch_left = float(leg.twitch_left) - delta
 			if float(leg.twitch_left) <= 0.0 and not bool(leg.back):
-				AudioDirector.play_at("tap", foot, -18.0, 0.2, 300.0)
+				_tap(foot, -18.0)
 		var dx: float = desired[i]
 		if still or absf(foot.x - dx) <= threshold:
 			leg.wait = -1.0
@@ -1445,7 +1811,7 @@ func _advance_step(leg: Dictionary, delta: float) -> void:
 	_pelvis_dyn.kick(Vector2(0, (16.0 if slam else 6.0) * K))
 	_chest_dyn.kick(Vector2(0, (9.0 if slam else 3.0) * K))
 	if not bool(leg.back):
-		AudioDirector.play_at("tap", leg.foot, -15.0, 0.2, 380.0)
+		_tap(leg.foot, -15.0)
 	# Testing the floor: tap... tap... then it commits.
 	if int(leg.taps) > 0:
 		leg.taps = int(leg.taps) - 1
@@ -1539,6 +1905,14 @@ func _update_pose(delta: float) -> void:
 			lean = float(dir) * 5.0 * K
 			raise = 0.45
 			breath_rate = 4.8
+			if _lunge == 1:
+				sink = 7.0 * K                                # the wind-up: coiled, blades up
+				lean = -float(_lunge_dir) * 5.0 * K
+				raise = 1.0
+			elif _lunge == 2:
+				sink = 2.0 * K                                # thrown forward
+				lean = float(_lunge_dir) * 10.0 * K
+				raise = 0.3
 		State.FROZEN:
 			style = 1
 			head = _head_angle
@@ -1670,6 +2044,9 @@ func _body_points() -> Dictionary:
 		var tip := Vector2(sh.x + side * (15.0 * w + 9.0 * r) * K, -2.0 * K - h * 0.24 * r)
 		if state == State.CHASE:
 			tip.x += float(dir) * 6.0 * K
+			if _lunge == 2:
+				tip.x += float(_lunge_dir) * 22.0 * K       # both blades thrown out at you
+				tip.y -= h * 0.3
 		arms.append({"side": side, "shoulder": sh, "elbow": elbow, "tip": tip})
 	return {"h": h, "c": c, "w": w, "fwd": fwd, "pelvis": pelvis, "shoulders": shoulders, "sw": sw,
 			"head_base": head_base, "head_top": head_top, "axis": axis, "head_len": head_len,
