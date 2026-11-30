@@ -22,7 +22,35 @@ Headphones for this one.
    zone 4, which has no hiding spots).
 5. **Esc -> Restart from checkpoint** in zone 4 does the same.
 
-BOT_REPORT_HERE
+**Bot report, 8 runs on the final code** (seeds 11, 29, 47, 83, 101-104):
+
+| seed | time | chased | caught by it | spot hides: saved / it never came close / caught hidden | it followed you through a door | ghosted |
+|---|---|---|---|---|---|---|
+| 11 | 9.7 min | 8 | 3 | 6: 3 / 3 / 0 | 12 | - |
+| 29 | 14.7 min | 16 | 8 | 7: 2 / 2 / 3 | 22 | z2, z3a |
+| 47 | 7.9 min | 7 | 2 | 3: 1 / 1 / 1 | 9 | - |
+| 83 | 5.9 min | 2 | 0 | 3: 2 / 1 / 0 | 1 | - |
+| 101 | 14.2 min | 11 | 6 | 10: 3 / 5 / 2 | 14 | z2 |
+| 102 | 11.2 min | 12 | 6 | 6: 1 / 4 / 1 | 12 | - |
+| 103 | 6.9 min | 6 | 2 | 4: 2 / 2 / 0 | 4 | - |
+| 104 | 6.6 min | 4 | 2 | 3: 1 / 1 / 1 | 2 | - |
+
+- **Chased 8.3 times per run** on average (2-16). 6 of 8 runs hit your 4-5+
+  target; 83 and 104 got through quickly with few encounters.
+- **It caught the bot in 29 of 66 chases (44%)**, 3.6 deaths a run. Zone 4
+  is 1 death a run: the third Lure's bite, not the Thing (the climax is
+  survived now).
+- **Hiding: 42 spot hides.**
+  - 15 saved it: it came within 46 px and walked on.
+  - 19 it never came close.
+  - **8 caught hidden**, mostly the bot hiding with it in sight, or breathing
+    as it lingered.
+- **It followed the bot through a door 9.5 times per run** (1-22). Of
+  those, the bot hid on the other side before it came out 10 times in all.
+- **Hard spots:** zone 2 after the lesson (it ghosted z2 in 2 runs, 3-4
+  deaths each) and A3. In zone 2 the bot often flees through a door with
+  the Thing close; it comes out 1-1.5 s later, the bot's sprint is spent,
+  and zone 2 has few spots near doors since we cut them.
 
 ## Earlier: Stalker rework, Phase C (doors and ladders)
 
@@ -2134,6 +2162,43 @@ is only how it moves.
     (22 px/s); forcing the timed door; the climax door.
   - `ai_test` and `door_follow_test` updated to the new rules.
 
+### Stalker rework, Phase D: scarier, the bot, the report
+
+- **It sees you:** `_notice` plays the sting and the new `scream` sound
+  (creature_call.ogg on the world bus, not distant) and snaps its head (the
+  existing two-frame snap). The `screams` counter feeds the report.
+- **The chase:** `Pacing._update_chase`.
+  - While `thing.is_hunting()`: `_silent_left` and `hush_drone` are held
+    (hum, drips, false alarms and drone are all out). `chase` (0..1) builds
+    at 0.35/s towards 0.45 + 0.55 x closeness.
+  - Heartbeat: a synthesised lub-dub, every 0.95 s down to 0.36 s, -24 to
+    -3 dB.
+  - Your breathing: breath_in/out every 0.9 s down to 0.4 s, unless you're
+    sprint-panting already.
+- **The silence after:** chase -> SEARCH with you gone gives `after_silence`
+  3-4.5 s. Ambience is held out, the heartbeat cuts, and
+  `WedgedThing.go_quiet()` mutes its taps, drag and breath. Then they come
+  back while it searches.
+- **Zone 4:**
+  - The trip-3 relocation keeps it out (`thing_active` false). Zone 4 has no
+    hiding spots and its arrival room is a dead end, and the bot died 4 times
+    a run there with it loose.
+  - `TestLevel.on_respawn()` re-arms the climax after a death or a restart in
+    zone 4.
+- **The bot:**
+  - Runs for the nearest door that isn't past the Thing, including the one
+    it's standing at and the climax's (`escape_door`).
+  - Hides on the other side before it comes out.
+  - Sprints on a lunge wind-up, and freezes it with the torch when it's
+    within 70 px and the door's further.
+  - Keeps the torch off within 450 px from the moment it's loose.
+  - Fixed: it stayed in "going up the stairs" after a death on the way up.
+- **New test `stalker_d_test.gd`** (4 checks): sting + scream + snap; chase
+  ambience out + heartbeat + breathing; the 3-4.5 s silence with its feet
+  muted; its footsteps back while searching.
+- **Every test passes:** AI, stalker B/C/D, door-follow, lesson, hiding,
+  both savestate tests, Cable, gate, softlock, death, systems.
+
 ## Untested
 - Audio, by ear (no sound card here).
 - Real input feel: mouse aiming, camera lean, crouch timing.
@@ -2195,6 +2260,23 @@ Only open questions. Everything you've answered or that's been fixed is gone.
 - **The Cable's gap was always drawn** under its fixing, so a sharp player
   can spot a Cable by the hole next to it. A tell, or should the gap only
   appear when it grabs you?
+- **The stalker's difficulty** (bot: caught in 44% of chases, 3.6 deaths a
+  run). Knobs, in `wedged_thing.gd`:
+  - chase 75 px/s
+  - `FOLLOW_CLOSE` 150 px and the 1-1.5 s door delay
+  - `DOOR_HEARING` 260 px
+  - the lunge: `LUNGE_RANGE` 30, wind-up 0.28 s
+  - torch-on sight 420 px
+  - the director, 20-40 s
+
+  Zone 2 right after the lesson is the roughest: few spots near doors since
+  we cut them.
+- **Zone 4 is the climax's, not the stalker's** (it isn't down there until
+  the climax; a death re-runs the climax). That's my call against "always
+  active": with no hiding spots and a dead-end arrival it was unwinnable.
+  Say if you want it loose there anyway, then zone 4 needs spots.
+- **The torch on in its line of sight = seen at 420 px.** It makes the torch
+  a real risk once it's loose. Say if that's too harsh.
 - **The hidden test arena** at the end of the map is test-only (no doors).
   Delete the TEST section in `tools/gen_network.py` if you'd rather not have
   it.
