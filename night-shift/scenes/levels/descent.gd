@@ -41,16 +41,8 @@ func _process(_delta: float) -> void:
 	if p == null:
 		return
 	var thing: WedgedThing = level.thing
-	# Zone 3 lie: "you're alone" while the Thing is right there (and unlit).
-	if GameState.zone == 3 and not _said_lie and thing.state != WedgedThing.State.DORMANT \
-			and thing.global_position.distance_to(p.global_position) < 170.0 and not GameState.is_lit(thing):
-		_said_lie = Narrator.say("youre_alone_lie")
-	# Zone 4: "don't go back" when you turn back the way you came.
 	if GameState.zone == 4:
-		var x: float = p.global_position.x
-		_max_x = maxf(_max_x, x)
-		if _max_x - x > 140.0:
-			Narrator.say("dont_go_back")
+		_max_x = maxf(_max_x, p.global_position.x)
 
 
 # ------------------------------------------------------------------ return trips
@@ -96,8 +88,7 @@ func _on_exited_up(s: Stairs) -> void:
 
 
 func _on_main_bottom(_s: Stairs) -> void:
-	if _pending < 0 and GameState.trips == 0:
-		Narrator.say("mind_the_step")   # true, a small kindness
+	pass
 
 
 ## Through the "deeper" door on the basement landing: it rattles (sealed)

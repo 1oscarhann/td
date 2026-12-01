@@ -49,7 +49,7 @@ var trips := 0
 ## Zone 4's last stretch: the player is changing (slower, the hand looks wrong).
 var changed := false
 var debug := false
-## How many times a Cable has grabbed you this run (its "light" lesson is once).
+## How many times a Cable has grabbed you this run.
 var cable_grabs := 0
 ## The Wedged Thing is loose (after the hiding lesson): it never sleeps again.
 var thing_stalking := false

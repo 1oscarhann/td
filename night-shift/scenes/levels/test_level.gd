@@ -79,19 +79,16 @@ const MAP := [
 
 ## Trigger markers -> LevelTrigger settings.
 const TRIGGERS := {
-	"1": {"line": "fuse_box_downstairs", "after_power": true},
+	"1": {"line": "", "after_power": true},
 	# Bottom of the basement stairs: the first FUSE BOX sign.
 	"2": {"line": "follow_the_signs", "checkpoint": true},
 	# Through the boarded panel: the tunnels.
 	"0": {"zone": 2, "checkpoint": true},
-	"3": {"line": "stay_low"},
-	"4": {"line": "doing_so_well", "checkpoint": true},
-	"5": {"line": "further_than_that"},
 	"6": {"line": "crisps_left"},
 	# Shop <-> storeroom doorway: zone 0 is the shop, zone 1 the back room.
 	"7": {"zone": 0, "repeat": true},
 	"8": {"zone": 1, "repeat": true},
-	"9": {"line": "check_cameras"},
+	"9": {"line": "dont_bother_cameras"},
 }
 
 ## Set dressing (Phase 3): things the torch finds as you sweep it around.
@@ -154,7 +151,6 @@ const DECOR := [
 	{"type": "cable", "cell": Vector2i(42, 6), "to_x": 53, "below_ceiling": 16, "sag": 7},
 	{"type": "sprite", "name": "stock_boxes", "cell": Vector2i(31, 8)},
 	{"type": "sprite", "name": "stock_boxes", "cell": Vector2i(45, 8)},
-	{"type": "line", "cell": Vector2i(38, 8), "id": "look_up_sometimes"},
 	# The underground: a network of short sections (round 2, phase 3).
 	{"type": "backdoor", "cell": Vector2i(40, 19), "id": "b1_b2", "to": "b2_b1", "look": "wood"},
 	{"type": "backdoor", "cell": Vector2i(49, 19), "id": "deeper", "to": "", "look": "sealed"},
@@ -165,7 +161,6 @@ const DECOR := [
 	{"type": "spiders", "cell": Vector2i(61, 18), "count": 3},
 	{"type": "sprite", "cell": Vector2i(37, 19), "name": "stock_boxes"},
 	{"type": "mop", "cell": Vector2i(34, 19)},
-	{"type": "line", "cell": Vector2i(44, 19), "id": "wasnt_there_before"},
 	{"type": "bggrate", "cell": Vector2i(57, 17)},
 	{"type": "hide", "cell": Vector2i(8, 8), "kind": "freezer"},
 	{"type": "hide", "cell": Vector2i(56, 19), "kind": "stairs"},
@@ -179,7 +174,6 @@ const DECOR := [
 	{"type": "vent", "cell": Vector2i(103, 13)},
 	{"type": "bgdoor", "cell": Vector2i(100, 18)},
 	{"type": "backdoor", "cell": Vector2i(132, 19), "id": "b3_b2", "to": "b2_b3"},
-	{"type": "line", "cell": Vector2i(137, 19), "id": "stay_low"},
 	{"type": "tube", "cell": Vector2i(135, 16)},
 	{"type": "vent", "cell": Vector2i(144, 16)},
 	{"type": "bggrate", "cell": Vector2i(150, 17)},
@@ -202,7 +196,6 @@ const DECOR := [
 	{"type": "safe", "cell": Vector2i(166, 10), "to_x": 179},
 	{"type": "backdoor", "cell": Vector2i(203, 19), "id": "z23_z21", "to": "z21_z23"},
 	{"type": "hush", "cell": Vector2i(208, 19)},
-	{"type": "line", "cell": Vector2i(213, 19), "id": "stay_low"},
 	{"type": "glimpse", "cell": Vector2i(227, 19), "mode": "eye"},
 	{"type": "landmark", "cell": Vector2i(210, 19), "kind": "radio"},
 	{"type": "backdoor", "cell": Vector2i(228, 19), "id": "z23_z24", "to": "z24_z23", "tight": true},
@@ -235,12 +228,11 @@ const DECOR := [
 	{"type": "beam", "cell": Vector2i(341, 17), "w": 2, "h": 4},
 	{"type": "door", "cell": Vector2i(349, 19), "id": "passage_door"},
 	{"type": "checkpoint", "cell": Vector2i(350, 19)},
-	{"type": "line", "cell": Vector2i(351, 19), "id": "doing_so_well"},
 	{"type": "sprite", "cell": Vector2i(351, 19), "name": "red_door"},
 	{"type": "upstairs", "cell": Vector2i(354, 19), "trip": 1},
 	{"type": "arrival", "cell": Vector2i(382, 19), "trip": 1, "zone": 3, "thing": Vector2i(483, 19), "thing_active": true},
 	{"type": "landmark", "cell": Vector2i(386, 19), "kind": "boot"},
-	{"type": "line", "cell": Vector2i(388, 19), "id": "go_to_the_light"},
+	{"type": "line", "cell": Vector2i(388, 19), "id": "lights_this_way"},
 	{"type": "hush", "cell": Vector2i(391, 19)},
 	{"type": "lure", "cell": Vector2i(396, 18), "mode": "vanish", "cord": 26},
 	{"type": "backdoor", "cell": Vector2i(399, 19), "id": "a1_a2", "to": "a2_a1"},
@@ -319,7 +311,7 @@ const DECOR := [
 	{"type": "backdoor", "cell": Vector2i(891, 19), "id": "d4_d3", "to": "", "look": "sealed"},
 	{"type": "trigger", "cell": Vector2i(893, 19), "event": "last_stretch"},
 	{"type": "squeeze", "cell": Vector2i(895, 19), "to_x": 917},
-	{"type": "line", "cell": Vector2i(899, 19), "id": "closer_than_last_time"},
+	{"type": "line", "cell": Vector2i(909, 19), "id": "follow_the_signs_last"},
 	{"type": "sign", "cell": Vector2i(914, 17), "text": "fuse box <"},
 	{"type": "trigger", "cell": Vector2i(915, 19), "event": "never_was", "line": "there_isnt"},
 	{"type": "trigger", "cell": Vector2i(918, 19), "event": "ending"},
@@ -341,6 +333,7 @@ const ZONE_DARKNESS := {
 const ZONE_HUM_DB := {0: -80.0, 1: -16.0, 2: -11.0, 3: -13.0, 4: -8.0}
 ## Pacing (tension, false alarms incl. far-away calls, silence, safe rooms).
 const PACING_SCRIPT := preload("res://scenes/levels/pacing.gd")
+const VOICE_SCRIPT := preload("res://scenes/levels/voice_director.gd")
 const ZONE_REVERB := {0: [0.25, 0.08], 1: [0.45, 0.15], 2: [0.75, 0.28], 3: [0.95, 0.4], 4: [0.6, 0.32]}
 
 const PANEL_SCENE := preload("res://scenes/props/boarded_panel.tscn")
@@ -383,6 +376,8 @@ var size_tiles := Vector2i.ZERO
 
 var _drip_timer := 3.0
 var pacing: Pacing
+## The voice's watched triggers (voice_director.gd).
+var voice: Node
 ## "Silence is a tool. Drop the ambience completely before key moments."
 ## When the Thing is this close, the hum and drips go: all that's left is it.
 const SILENCE_RADIUS := 240.0
@@ -428,6 +423,10 @@ func _ready() -> void:
 	pacing.name = "Pacing"
 	pacing.level = self
 	add_child(pacing)
+	voice = VOICE_SCRIPT.new()
+	voice.name = "Voice"
+	voice.level = self
+	add_child(voice)
 	var tile_set := TileSetBuilder.build()
 	_variants = TileSetBuilder.variant_count(tile_set)
 	back_wall.tile_set = tile_set
@@ -1233,9 +1232,7 @@ func _on_switch_flipped(switch_id: String) -> void:
 
 func _on_board_ripped(remaining: int) -> void:
 	if remaining == panel.board_count - 1:
-		Narrator.say("its_fine")
-	elif remaining == 0:
-		Narrator.say("dont_worry_boards")
+		Narrator.say("board_up_again")
 
 
 func _apply_zone(zone: int, instant := false) -> void:

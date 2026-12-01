@@ -42,7 +42,7 @@ func _ready() -> void:
 
 func _on_body_entered(body: Node2D) -> void:
 	if body.is_in_group("player") and not is_on:
-		Narrator.say("switch_is_loud")
+		pass
 
 
 func can_interact() -> bool:
@@ -85,8 +85,6 @@ func _flip() -> void:
 	GameState.make_noise(global_position, noise_radius, "switch")
 	GameState.switch_flipped.emit(global_position)
 	flipped.emit(switch_id)
-	await get_tree().create_timer(2.0).timeout
-	Narrator.say("they_heard_that")
 
 
 func _draw() -> void:

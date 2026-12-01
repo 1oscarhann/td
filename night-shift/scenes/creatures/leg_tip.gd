@@ -42,7 +42,6 @@ func _physics_process(delta: float) -> void:
 			_lit_time = _lit_time + delta if GameState.is_lit(self) else 0.0
 			if _lit_time > 0.6 and GameState.encounter_ready("leg"):
 				state = State.REVEAL
-				Narrator.say("only_spiders_lie")
 				GameState.mark_encounter("leg", "leg", 1e9)
 				AudioDirector.play_at("scrape", global_position, -14.0, 0.05, 260.0, 0.6)
 		State.REVEAL:

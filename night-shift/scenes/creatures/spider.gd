@@ -81,7 +81,7 @@ func on_torch_lit_changed(lit: bool) -> void:
 		GameState.mark_encounter("spiders", "spiders_%d" % int(_home_x / 96.0), 1e9)
 	if not _told:
 		_told = true
-		Narrator.say("only_spiders")
+		Narrator.say("just_spiders")
 
 
 func _physics_process(delta: float) -> void:

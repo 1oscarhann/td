@@ -69,13 +69,13 @@ func _on_task_completed(task: ShopTask) -> void:
 				view.open()
 		"breaker":
 			AudioDirector.play_at("clunk", task.global_position, -2.0, 0.05)
-			Narrator.say("breaker_wont_help")
+			Narrator.say("breaker_never_worked")
 		_:
 			if task.task_id in SHIFT_TASKS:
 				_tasks_done += 1
 				if _tasks_done == 2:
 					_flicker_all(1.0)
-					Narrator.say("lights_sometimes")
+					Narrator.say("lights_do_that")
 				elif _tasks_done == SHIFT_TASKS.size() and not _cut_started:
 					await get_tree().create_timer(delay_after_last_task).timeout
 					cut_power()
@@ -101,7 +101,7 @@ func cut_power() -> void:
 	for t: LevelTrigger in _after_power:
 		t.arm()
 	await get_tree().create_timer(2.5).timeout
-	Narrator.say("torch_under_counter")
+	Narrator.say("torch_under_till")
 
 
 func _flicker_all(duration: float) -> void:

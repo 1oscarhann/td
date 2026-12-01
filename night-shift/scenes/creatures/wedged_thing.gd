@@ -646,7 +646,6 @@ func on_torch_lit_changed(lit: bool) -> void:
 	GameState.mark_encounter("thing", "thing", 15.0)
 	if not _seen_once:
 		_seen_once = true
-		Narrator.say("it_can_see_you")
 
 
 func debug_text() -> String:
@@ -740,8 +739,6 @@ func _physics_process(delta: float) -> void:
 				_lurch_left = lurch_time
 				_kick = 8.0 * float(dir)
 				_enter(State.CHASE)
-				if _anger == 1:
-					Narrator.say("it_likes_the_light")
 		State.SEARCH:
 			_search(delta, lit, player)
 
@@ -1243,6 +1240,8 @@ func _notice(at: Vector2, reason := "", why := "") -> void:
 	_set_last_known(at)
 	_light_seen = 0.0
 	_enter(State.NOTICED)
+	if level != null and level.get("voice") != null and not puppet:
+		level.voice.on_thing_noticed(self, at)
 	target_x = global_position.x
 	if absf(at.x - global_position.x) > 2.0:
 		dir = 1 if at.x > global_position.x else -1
@@ -1634,7 +1633,6 @@ func _update_glint(delta: float) -> void:
 		_glint_on = not silhouette and _torch_points_at_eye(glint_range, deg_to_rad(10.0))
 		if _glint_on and not _seen_once and state != State.DORMANT:
 			_seen_once = true
-			Narrator.say("it_can_see_you")   # first time the eye glints
 	_glint.visible = _glint_on
 	if _glint_on:
 		_glint.position = _body_points().eye
@@ -1885,8 +1883,6 @@ func _check_events(player_pos: Vector2) -> void:
 		_flickered = true
 		if GameState.torch != null:
 			GameState.torch.flicker(0.5)
-	if GameState.get_lit_time(self) > 3.0:
-		Narrator.say("stop_looking")
 
 
 func _check_catch() -> void:

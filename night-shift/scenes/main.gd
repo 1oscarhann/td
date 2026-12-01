@@ -38,7 +38,7 @@ func _ready() -> void:
 	cctv.setup(level.cctv_feeds())
 	cctv.closed.connect(func(n: int):
 		if n == 1:
-			Narrator.say("see"))
+			Narrator.say("see_nothing"))
 	GameState.player_caught.connect(_on_player_caught)
 	level.ending_reached.connect(_on_ending_reached)
 	# Beta-test savestates (F5/F9/F6): keys the level's nodes, finishes a load.

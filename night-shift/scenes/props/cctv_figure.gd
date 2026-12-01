@@ -7,7 +7,7 @@ extends Node2D
 ## He never moves while you watch: on_check() repositions him only when the
 ## view opens, i.e. between checks.
 ## Stages from the doc used in this slice:
-##   check 1: empty shop (the voice says "see")
+##   check 1: empty shop (the voice says "see. nothing")
 ##   check 2+: far corner of the shop-floor feed, half out of frame
 ## Later stages (by the crisps, by the counter, facing the panel, facing the
 ## camera) need the return trips upstairs, which the slice doesn't have yet.

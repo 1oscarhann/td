@@ -202,7 +202,6 @@ func _physics_process(delta: float) -> void:
 				scratch.pitch_scale = randf_range(0.95, 1.1)
 				scratch.volume_db = -4.0
 				scratch.play(randf() * 20.0)
-				Narrator.say("dont_stand_under_it")
 		State.SCRATCH:
 			if _state_time >= scratch_time:
 				scratch.stop()
@@ -230,6 +229,8 @@ func _physics_process(delta: float) -> void:
 			if _prog <= 0.0:
 				_cooldown = lit_cooldown
 				_enter(State.HIDDEN)
+				if harmless:
+					Narrator.say("dont_look_up")      # the teaching arm's gone back in
 
 	length = _reach_length()
 	_update_points()

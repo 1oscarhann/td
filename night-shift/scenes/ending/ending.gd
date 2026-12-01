@@ -71,8 +71,6 @@ func _ready() -> void:
 	worker = _make_worker(Vector2(24 * TILE, FLOOR_ROW * TILE), true)
 	GameState.player = worker       # the Thing's systems look for "the player": him now
 	ui.fade_to(0.0, 2.5)
-	await get_tree().create_timer(2.0).timeout
-	Narrator.say("it_can_see_you_end")
 
 
 func _make_worker(pos: Vector2, with_torch: bool) -> Node2D:

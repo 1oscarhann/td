@@ -555,8 +555,6 @@ func _update_idle(delta: float) -> void:
 		idle_time += delta
 	else:
 		idle_time = 0.0
-	if idle_time > IDLE_LINE_TIME and GameState.zone >= 1:
-		Narrator.say("keep_moving")
 
 
 # ------------------------------------------------------------------------ crouch

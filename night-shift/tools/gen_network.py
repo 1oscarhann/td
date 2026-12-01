@@ -108,7 +108,6 @@ d('vent', 61, 18)
 d('spiders', 61, 18, count=3)
 d('sprite', 37, 19, name='stock_boxes')
 d('mop', 34, 19)
-d('line', 44, 19, id='wasnt_there_before')
 d('bggrate', 57, 17)
 # Hiding spots: zones 1-2 only a few (by the teaching arm, the Cables, the
 # hiding lesson, plus the shop freezer and under B1's stairs); zone 3 has one
@@ -130,7 +129,6 @@ d('bgdoor', X(B2, 13), 18)
 # B3 runs straight on into the first tunnel through the boarded panel.
 B3 = section('B3', 1, 24, 16, crouch=[(8, 11)], floors=[(15, 17, 20)])
 d('backdoor', X(B3, 1), 19, id='b3_b2', to='b2_b3')
-d('line', X(B3, 6), 19, id='stay_low')
 d('tube', X(B3, 4), 16)
 d('vent', X(B3, 13), 16)
 d('bggrate', X(B3, 19), 17)
@@ -170,7 +168,6 @@ d('safe', X(Z22, 0), 10, to_x=X(Z22, 13))
 Z23 = section('Z2-3', 2, 28, 16, crouch=[(13, 15)], ceil=[(16, 27, 13), (23, 24, 17)])
 d('backdoor', X(Z23, 1), 19, id='z23_z21', to='z21_z23')
 d('hush', X(Z23, 6), 19)
-d('line', X(Z23, 11), 19, id='stay_low')
 d('glimpse', X(Z23, 25), 19, mode='eye')
 d('landmark', X(Z23, 8), 19, kind='radio')
 d('backdoor', X(Z23, 26), 19, id='z23_z24', to='z24_z23', tight=True)   # the beam's just inside: it squeezes
@@ -211,7 +208,6 @@ d('hide', X(Z26, 9), 19, kind='cupboard')    # behind the beam, ~2.3 s walk, bef
 d('beam', X(Z26, 3), 17, w=2, h=4)
 d('door', X(Z26, 11), 19, id='passage_door')
 d('checkpoint', X(Z26, 12), 19)
-d('line', X(Z26, 13), 19, id='doing_so_well')
 d('sprite', X(Z26, 13), 19, name='red_door')
 d('upstairs', X(Z26, 16), 19, trip=1)
 
@@ -219,7 +215,7 @@ d('upstairs', X(Z26, 16), 19, trip=1)
 A1 = section('A1', 3, 20, 16)
 d('arrival', X(A1, 2), 19, trip=1, zone=3, thing=(0, 19), thing_active=True)   # thing patched below
 d('landmark', X(A1, 6), 19, kind='boot')
-d('line', X(A1, 8), 19, id='go_to_the_light')
+d('line', X(A1, 8), 19, id='lights_this_way')   # T: the first Lure
 d('hush', X(A1, 11), 19)
 d('lure', X(A1, 16), 18, mode='vanish', cord=26)
 d('backdoor', X(A1, 19), 19, id='a1_a2', to='a2_a1')
@@ -255,7 +251,7 @@ d('safe', X(A4, 0), 8, to_x=X(A4, 15))
 
 A5 = section('A5', 3, 24, 12)
 d('backdoor', X(A5, 1), 19, id='a5_a3', to='a3_a5')
-d('line', X(A5, 8), 19, id='not_that_one')
+d('line', X(A5, 8), 19, id='not_that_one')       # W: the second Lure
 d('hide', X(A5, 5), 19, kind='tarp')
 d('upstairs', X(A5, 12), 19, trip=2)
 d('lure', X(A5, 14), 12, mode='real', cord=80)
@@ -326,7 +322,7 @@ D4 = section('D4', 4, 30, 13)
 d('backdoor', X(D4, 1), 19, id='d4_d3', to='', look='sealed')
 d('trigger', X(D4, 3), 19, event='last_stretch')
 d('squeeze', X(D4, 5), 19, to_x=X(D4, 27))
-d('line', X(D4, 9), 19, id='closer_than_last_time')
+d('line', X(D4, 19), 19, id='follow_the_signs_last')   # T: the last sign, the zone 1 line
 d('sign', X(D4, 24), 17, text='fuse box <')
 d('trigger', X(D4, 25), 19, event='never_was', line='there_isnt')
 d('trigger', X(D4, 28), 19, event='ending')

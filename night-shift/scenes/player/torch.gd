@@ -337,8 +337,6 @@ func _update_hold_still(delta: float) -> void:
 	else:
 		_still_time = 0.0
 		_last_rot = global_rotation
-	if _still_time > hold_still_line_time and not _any_lit():
-		Narrator.say("what_are_you_looking_for")
 
 
 func _cone_polygon() -> PackedVector2Array:

@@ -16,8 +16,8 @@ extends WallCable
 ##   - hold the torch on it (your own feet count): ~1 s on its own, less with E.
 ##   - do nothing: it has you in the gap in ~5.5 s (the drag speed is set per
 ##     grab from how far you are). Whatever happens, a hold ends by HOLD_MAX.
-##   - the first time a Cable grabs you, if you're not free after 1.2 s, the
-##     voice says "light". Once.
+##   - (the voice doesn't teach this: the first one you see come off the wall
+##     gets W "that one isn't a cable", that's all)
 ##   - closer to the gap, the Thing's taps come from inside it.
 ## TELL: a slightly wrong droop (extra sag), and a twitch if you hold the light
 ## on it for a couple of seconds. Otherwise, while disguised: NO movement at all.
@@ -201,6 +201,7 @@ func _start_slither(origin: Vector2) -> void:
 	_floor_local = _find_floor_local()
 	_target_x = to_local(origin).x
 	_enter(State.SLITHER)
+	Narrator.say("isnt_a_cable")                 # the first one you see come off the wall
 	_crackle.play()
 	GameState.mark_encounter("cable", "cable_%d" % get_instance_id())
 
@@ -328,9 +329,6 @@ func _grab_tick(delta: float, player) -> void:
 		escape = minf(1.0, escape + delta / release_light_time)
 	elif _since_press > DRAIN_AFTER:
 		escape = maxf(0.0, escape - DRAIN * delta)
-	# Teach it once: the first grab of the run, still held after 1.2 s.
-	if GameState.cable_grabs == 1 and _state_time >= TEACH_AFTER:
-		Narrator.say("light")
 	# Closer to the gap: its taps, from inside the wall.
 	var d := absf(gap.x - player.global_position.x)
 	if d < 110.0:
