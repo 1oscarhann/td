@@ -760,7 +760,10 @@ func _physics_process(delta: float) -> void:
 		_entering = null
 		var out = level.back_door(into.target) if level != null else null
 		if out != null:
-			_go_behind(out, randf_range(0.6, 1.0), state if state != State.NOTICED else State.CHASE)
+			var behind := randf_range(0.6, 1.0)
+			if out.get("tight") == true:
+				behind = maxf(behind, TIGHT_DOOR - DUCK_TIME)   # the squeeze under the beam: 2.6 s door to door
+			_go_behind(out, behind, state if state != State.NOTICED else State.CHASE)
 			return
 	if _duck_mode != 0:
 		target_x = global_position.x               # it doesn't walk while it ducks through
