@@ -8,7 +8,7 @@ extends Node2D
 ##   hivis:        a hi-vis vest snagged on a pipe, dripping
 ##   sunk_torch:   a torch lying on the bottom. You only see its glow through
 ##                 the black, faint, dimming slowly over minutes
-## The water body draws over anything below its surface (z 4); floating things
+## The water body draws over anything below its surface (z 6); floating things
 ## sit at z 3 so only what's above the waterline shows.
 ## Root: on the floor under it (or `above_floor` up), x = its middle.
 
@@ -25,7 +25,7 @@ var _light: PointLight2D = null
 
 func _ready() -> void:
 	z_as_relative = false
-	z_index = 3 if kind != "sunk_torch" else 5
+	z_index = 3 if kind != "sunk_torch" else 7
 	_home = position
 	_t = randf() * 10.0
 	add_to_group("flood_props")

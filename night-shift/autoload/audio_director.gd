@@ -268,6 +268,13 @@ func _build_library() -> void:
 	_streams["click"] = _to_wav(_synth_click())
 	_streams["key_back"] = _to_wav(_synth_key_back())
 	_streams["drain"] = _to_wav(_synth_drain())
+	_streams["slosh"] = _to_wav(_synth_slosh(0.32, 0.5))
+	_streams["splash"] = _to_wav(_synth_slosh(0.45, 1.0))
+	_streams["gulp"] = _to_wav(_synth_gulp())
+	_streams["ping"] = _to_wav(_synth_ping())
+	_streams["tick"] = _to_wav(_synth_tick())
+	_streams["pull_under"] = _to_wav(_synth_pull_under())
+	_streams["brush"] = _to_wav(_synth_brush())
 	_streams["step"] = _to_wav(_synth_step())
 	_streams["creak"] = _to_wav(_synth_creak())
 	_streams["creak_long"] = _to_wav(_synth_creak_long())
@@ -393,6 +400,91 @@ func _synth_drain() -> PackedFloat32Array:
 		var glug := sin(TAU * phase) * maxf(0.0, sin(TAU * 1.7 * t + sin(TAU * 0.6 * t) * 2.0))
 		var env := smoothstep(0.0, 0.4, t) * (1.0 - smoothstep(dur - 1.0, dur, t))
 		s[i] = (lp2 * 2.4 + glug * 0.35) * env * 0.6
+	return s
+
+
+## Wading: a soft slosh (bright = 0.5) or a hard splash (1.0).
+func _synth_slosh(dur: float, bright: float) -> PackedFloat32Array:
+	var s := _buffer(dur)
+	var lp := 0.0
+	var lp2 := 0.0
+	for i in s.size():
+		var t := float(i) / RATE
+		var n := _noise()
+		lp += (n - lp) * (0.08 + 0.25 * bright)
+		lp2 += (lp - lp2) * 0.3
+		var env := smoothstep(0.0, 0.04, t) * exp(-t * (9.0 - 3.0 * bright))
+		var swell := 0.7 + 0.3 * sin(TAU * 7.0 * t)
+		s[i] = (lp2 * 1.6 + (n - lp) * 0.25 * bright) * env * swell
+	return s
+
+
+## Something big swallowing air under the water: a low bubble that drops.
+func _synth_gulp() -> PackedFloat32Array:
+	var dur := 0.7
+	var s := _buffer(dur)
+	var phase := 0.0
+	var lp := 0.0
+	for i in s.size():
+		var t := float(i) / RATE
+		var f := 95.0 * exp(-t * 2.2) + 38.0
+		phase = fposmod(phase + f / RATE, 1.0)
+		lp += (_noise() - lp) * 0.05
+		var env := smoothstep(0.0, 0.03, t) * exp(-t * 4.5)
+		s[i] = (sin(TAU * phase) * 0.8 + lp * 1.2) * env * 0.8
+	return s
+
+
+## The creature's call: a low, wet click (positional, muffled under water).
+func _synth_ping() -> PackedFloat32Array:
+	var dur := 0.35
+	var s := _buffer(dur)
+	var lp := 0.0
+	for i in s.size():
+		var t := float(i) / RATE
+		var n := _noise()
+		lp += (n - lp) * 0.3
+		var click := lp * exp(-t * 120.0)
+		var body := sin(TAU * (190.0 - 60.0 * t) * t) * exp(-t * 14.0)
+		var wet := sin(TAU * 620.0 * t) * exp(-t * 40.0) * 0.3
+		s[i] = (click * 1.4 + body * 0.8 + wet) * 0.7
+	return s
+
+
+## The tell, 0.3 s before a ping: a tiny tick.
+func _synth_tick() -> PackedFloat32Array:
+	var s := _buffer(0.03)
+	for i in s.size():
+		var t := float(i) / RATE
+		s[i] = (sin(TAU * 1900.0 * t) * 0.3 + _noise() * 0.2) * exp(-t * 260.0) * 0.5
+	return s
+
+
+## Pulled under: a heavy splash, then everything muffled.
+func _synth_pull_under() -> PackedFloat32Array:
+	var dur := 1.2
+	var s := _buffer(dur)
+	var lp := 0.0
+	for i in s.size():
+		var t := float(i) / RATE
+		var n := _noise()
+		var cut := 0.35 if t < 0.25 else 0.03          # under: the highs go
+		lp += (n - lp) * cut
+		var env := smoothstep(0.0, 0.01, t) * exp(-t * 2.4)
+		s[i] = lp * env * 1.3
+	return s
+
+
+## Something brushing past your legs under the water: a soft bump.
+func _synth_brush() -> PackedFloat32Array:
+	var dur := 0.4
+	var s := _buffer(dur)
+	var lp := 0.0
+	for i in s.size():
+		var t := float(i) / RATE
+		lp += (_noise() - lp) * 0.04
+		var thump := sin(TAU * 60.0 * t) * exp(-t * 18.0)
+		s[i] = (lp * 1.5 + thump * 0.6) * smoothstep(0.0, 0.05, t) * exp(-t * 7.0) * 0.7
 	return s
 
 

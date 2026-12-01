@@ -340,7 +340,7 @@ TEST = section('TEST', 3, 130, 11, ceil=[(0, 59, 16)])
 # door on a shelf. Depths (flood.gd): the Pool's surface is at y 330: its
 # floor (row 21, y 352) is waist deep (22 px), its shelves (row 20, y 336)
 # ankle deep (6 px); the Edge (row 19, y 320) is dry. The Channel is full to
-# its roof until the Pump Room lever drains it to y 320: chest deep (32 px).
+# its roof until the Pump Room lever drains it to y 324: chest deep (28 px).
 def section_next(sid, zone, w, top, prev, **kw):
     assert prev['x1'] == width()
     extend(w)
@@ -359,7 +359,7 @@ F2 = section_next('F2', 3, 48, 13, F1, floor=21,
 F4 = section_next('F4', 3, 20, 18, F2, floor=21)
 F5 = section_next('F5', 3, 14, 13, F4, floor=19, floors=[(0, 1, 21), (2, 3, 20)])
 d('water_body', X(F1, 10), 20, id='pool', to_x=F2['x1'], surface=330)
-d('water_body', F4['x0'], 21, id='channel', to_x=X(F5, 4), surface=320, full=288)
+d('water_body', F4['x0'], 21, id='channel', to_x=X(F5, 4), surface=324, full=288)
 # The Pool: shelves to rest on, landmarks poking out of the black.
 d('pipe', X(F2, 2), 20, to_x=X(F2, 7), above_floor=10)
 d('sprite', X(F2, 9), 20, name='valve_wheel', above_floor=24)

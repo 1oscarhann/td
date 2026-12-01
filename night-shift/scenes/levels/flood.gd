@@ -28,6 +28,12 @@ const WATER_BODY := preload("res://scenes/props/water_body.gd")
 var level = null
 ## id -> {"x0", "x1", "surface", "low" (drained surface), "full" (or -1), "node", "blocker"}
 var bodies := {}
+## The creature's rings on the surface (phase 3): {body, x, radius, alpha, ...}
+var rings: Array = []
+## Bulges and wakes on the surface (phase 3): {body, x, size, height, alpha}
+var surface_marks: Array = []
+var _drip_t := 2.0
+var _gulp_t := 15.0
 
 
 func _ready() -> void:
@@ -118,6 +124,42 @@ func drain(id: String) -> void:
 		b.blocker.queue_free()
 		b.erase("blocker")
 	drained.emit(id)
+
+
+## Are you in the flooded section (its rooms, wet or dry)?
+func in_flood(pos: Vector2) -> bool:
+	if level == null:
+		return false
+	return str(level.section_at(pos).get("id", "")).begins_with("F")
+
+
+func _process(delta: float) -> void:
+	var p = GameState.player
+	if p == null or not in_flood(p.global_position):
+		return
+	# Echoing drips somewhere in the dark, and now and then something deep
+	# under the water swallows air.
+	_drip_t -= delta
+	if _drip_t <= 0.0:
+		_drip_t = randf_range(1.0, 3.5)
+		var at: Vector2 = p.global_position + Vector2(randf_range(-420.0, 420.0), randf_range(-60.0, -20.0))
+		AudioDirector.play_at("drip", at, randf_range(-20.0, -12.0), 0.25, 700.0, randf_range(0.55, 0.85))
+	_gulp_t -= delta
+	if _gulp_t <= 0.0:
+		_gulp_t = randf_range(12.0, 35.0)
+		var b := _random_wet_point(p.global_position, 500.0)
+		if b != Vector2.INF:
+			AudioDirector.play_at("gulp", b, -10.0, 0.15, 900.0, randf_range(0.8, 1.0))
+
+
+## Somewhere on the water within `reach` of `near` (INF if there's none).
+func _random_wet_point(near: Vector2, reach: float) -> Vector2:
+	for i in 8:
+		var x := near.x + randf_range(-reach, reach)
+		var b := body_at(x)
+		if not b.is_empty() and not is_full(str(b.id)):
+			return Vector2(x, float(b.surface) + 12.0)
+	return Vector2.INF
 
 
 ## For savestates / tests: set a body drained at once.

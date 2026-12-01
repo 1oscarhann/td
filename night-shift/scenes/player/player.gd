@@ -489,6 +489,8 @@ func _locked_move(delta: float) -> void:
 	move_and_slide()
 
 
+const WATER_SPLASH_NOISE := 260.0
+
 ## The flooded section: how deep you're standing (Flood).
 func _update_water() -> void:
 	var fl = GameState.flood
@@ -563,6 +565,16 @@ func _footstep() -> void:
 	elif jogging:
 		noise = jog_noise
 		vol = -14.0
+	if depth_class >= 1:
+		# In the water: walking is a quiet slosh, anything faster a loud splash
+		# (and loud means heard). Standing still is silent.
+		var fast := running or jogging
+		var radius: float = [0.0, 90.0, 70.0, 55.0][depth_class]
+		if fast:
+			radius = WATER_SPLASH_NOISE
+		AudioDirector.play_at("splash" if fast else "slosh", global_position, -8.0 if fast else -19.0, 0.15)
+		GameState.make_noise(global_position, radius, "running" if fast else "footsteps")
+		return
 	AudioDirector.play_at("step", global_position, vol, 0.12)
 	GameState.make_noise(global_position, noise, "running" if (running or jogging) and not crouching else "footsteps")
 

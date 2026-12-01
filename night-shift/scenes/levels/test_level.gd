@@ -327,7 +327,7 @@ const DECOR := [
 	{"type": "landmark", "cell": Vector2i(1100, 19), "kind": "bucket"},
 	{"type": "tube", "cell": Vector2i(1098, 13)},
 	{"type": "water_body", "cell": Vector2i(1104, 20), "id": "pool", "to_x": 1156, "surface": 330},
-	{"type": "water_body", "cell": Vector2i(1156, 21), "id": "channel", "to_x": 1180, "surface": 320, "full": 288},
+	{"type": "water_body", "cell": Vector2i(1156, 21), "id": "channel", "to_x": 1180, "surface": 324, "full": 288},
 	{"type": "pipe", "cell": Vector2i(1110, 20), "to_x": 1115, "above_floor": 10},
 	{"type": "sprite", "cell": Vector2i(1117, 20), "name": "valve_wheel", "above_floor": 24},
 	{"type": "flood_prop", "cell": Vector2i(1123, 21), "kind": "fallen_shelf"},
@@ -501,7 +501,13 @@ func _process(delta: float) -> void:
 		AudioDirector.play_at("drip", p + Vector2(randf_range(-220, 220), randf_range(-40, 0)), -12.0, 0.15)
 
 
+var _bed_wet := false
+var _bed_bus: StringName = &"Master"
+
+
 func _update_silence(delta: float) -> void:
+	if _bed_bus == &"Master" and ambience.bus != AudioDirector.MUFFLED_BUS:
+		_bed_bus = ambience.bus
 	var close := thing != null and thing.state != WedgedThing.State.DORMANT \
 			and thing.global_position.distance_to(GameState.player.global_position) < SILENCE_RADIUS
 	_silenced = close
@@ -509,6 +515,14 @@ func _update_silence(delta: float) -> void:
 	if pacing.in_safe:
 		normal -= 6.0                # safe room: the bed softens
 	var target := -80.0 if close or pacing.is_silent() else normal
+	# The flooded section: the bed drops lower and darker.
+	var wet: bool = flood != null and flood.in_flood(GameState.player.global_position)
+	if wet != _bed_wet:
+		_bed_wet = wet
+		ambience.bus = AudioDirector.MUFFLED_BUS if wet else _bed_bus
+		ambience.pitch_scale = 0.72 if wet else (0.55 if GameState.zone >= 4 else 1.0)
+	if wet:
+		target += 3.0                # (the muffling eats some of it)
 	# Drop out fast, creep back slowly.
 	var rate := 40.0 if close else 6.0
 	ambience.volume_db = move_toward(ambience.volume_db, target, rate * delta)
