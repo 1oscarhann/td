@@ -420,6 +420,14 @@ func _strike(delta: float, p) -> void:
 	for r in fl.rings:
 		if r.get("converge", false):
 			r.radius = maxf(0.0, float(r.radius) - 140.0 * delta)
+	if not _caught and not p.input_locked and p.depth_class < 2:
+		# You got up onto a shelf before it had you: it can't reach you there.
+		for r in fl.rings:
+			if r.get("converge", false): r.alpha = 0.0
+		_edge = true
+		_lost_at = x
+		_enter(State.LOSING)
+		return
 	var front := px + float(p.facing) * 10.0
 	fl.surface_marks.append({"body": body, "x": front, "size": 10.0 + _strike_t * 10.0, "height": 2.0 + _strike_t * 6.0, "alpha": 0.9, "life": 0.08})
 	if _strike_t > STRIKE_TIME * 0.6 and not p.input_locked:

@@ -21,14 +21,12 @@ var _steam: CPUParticles2D
 func _ready() -> void:
 	z_as_relative = false
 	z_index = 6                        # over the player (5) and the creatures
+	# Rings and wakes go on their own canvas layer, above the zone's darkness
+	# (CanvasModulate dims everything on the world layer, lit or not) but under
+	# the post effects and the UI, following the camera.
 	_glow = Node2D.new()
-	_glow.z_as_relative = false
-	_glow.z_index = 7
-	var mat := CanvasItemMaterial.new()
-	mat.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
-	_glow.material = mat
 	_glow.draw.connect(_draw_glow)
-	add_child(_glow)
+	flood.glow_layer().add_child(_glow)
 	_steam = CPUParticles2D.new()
 	_steam.z_as_relative = false
 	_steam.z_index = 7
@@ -48,6 +46,11 @@ func _ready() -> void:
 	ramp.set_color(ramp.get_point_count() - 1, Color(0.85, 0.88, 0.9, 0.0))
 	_steam.color_ramp = ramp
 	add_child(_steam)
+
+
+func _exit_tree() -> void:
+	if is_instance_valid(_glow):
+		_glow.queue_free()
 
 
 func _process(delta: float) -> void:
@@ -116,15 +119,18 @@ func _draw_glow() -> void:
 		var a := float(r.alpha)
 		if a <= 0.0:
 			continue
-		var col := Color(1.6, 1.7, 1.8, a)
+		var col := Color(0.82, 0.88, 0.92, a)
 		for side in [-1.0, 1.0]:
 			var cx: float = float(r.x) + side * rad
 			if cx < x0 or cx > x1:
 				continue
-			draw_line(Vector2(cx - 4.0, s - 1.0), Vector2(cx + 4.0, s - 1.0), col, 1.0)
-			draw_line(Vector2(cx - 2.0, s - 2.0), Vector2(cx + 2.0, s - 2.0), Color(col.r, col.g, col.b, a * 0.5), 1.0)
+			# A ring seen edge-on: a little crest travelling outwards.
+			_glow.draw_line(Vector2(cx - 7.0, s), Vector2(cx - 3.0, s - 2.0), col, 1.0)
+			_glow.draw_line(Vector2(cx - 3.0, s - 2.0), Vector2(cx + 3.0, s - 2.0), col, 2.0)
+			_glow.draw_line(Vector2(cx + 3.0, s - 2.0), Vector2(cx + 7.0, s), col, 1.0)
+			_glow.draw_line(Vector2(cx - 12.0, s), Vector2(cx + 12.0, s), Color(col.r, col.g, col.b, a * 0.35), 1.0)
 		if rad < 14.0:
-			draw_line(Vector2(float(r.x) - rad, s - 1.0), Vector2(float(r.x) + rad, s - 1.0), Color(1.4, 1.5, 1.6, a * 0.6), 1.0)
+			_glow.draw_line(Vector2(float(r.x) - rad, s - 1.0), Vector2(float(r.x) + rad, s - 1.0), Color(0.8, 0.86, 0.9, a * 0.6), 1.0)
 	# Bulges and wakes the creature makes moving fast (phase 3).
 	for wv in flood.surface_marks:
 		if wv.body != body_id:
@@ -132,8 +138,8 @@ func _draw_glow() -> void:
 		var wx := float(wv.x)
 		var wa := float(wv.alpha)
 		var wl := float(wv.size)
-		draw_line(Vector2(wx - wl, s), Vector2(wx, s - float(wv.height)), Color(1.2, 1.3, 1.4, wa), 1.0)
-		draw_line(Vector2(wx, s - float(wv.height)), Vector2(wx + wl, s), Color(1.2, 1.3, 1.4, wa), 1.0)
+		_glow.draw_line(Vector2(wx - wl, s), Vector2(wx, s - float(wv.height)), Color(0.7, 0.76, 0.8, wa * 0.8), 1.0)
+		_glow.draw_line(Vector2(wx, s - float(wv.height)), Vector2(wx + wl, s), Color(0.7, 0.76, 0.8, wa * 0.8), 1.0)
 	# Your wake: a ripple either side of your legs, bigger the faster you go.
 	var p = GameState.player
 	if p != null and p.depth_class >= 1:
@@ -143,9 +149,9 @@ func _draw_glow() -> void:
 			if sp > 2.0:
 				var reach := 6.0 + sp * 0.18
 				var a2 := clampf(sp / 60.0, 0.15, 0.7)
-				var wc := Color(1.1, 1.2, 1.3, a2)
+				var wc := Color(0.62, 0.68, 0.72, a2 * 0.7)
 				var back := -signf(p.velocity.x)
 				var ph := fmod(_t * 3.0, 1.0)
-				draw_line(Vector2(px - 5.0, s - 1.0), Vector2(px + 5.0, s - 1.0), wc, 1.0)
-				draw_line(Vector2(px + back * (6.0 + reach * ph), s - 1.0), Vector2(px + back * (10.0 + reach * ph), s - 1.0), Color(wc.r, wc.g, wc.b, a2 * (1.0 - ph)), 1.0)
-				draw_line(Vector2(px - back * 7.0, s - 2.0), Vector2(px - back * (7.0 + reach * 0.3), s - 1.0), wc, 1.0)
+				_glow.draw_line(Vector2(px - 5.0, s - 1.0), Vector2(px + 5.0, s - 1.0), wc, 1.0)
+				_glow.draw_line(Vector2(px + back * (6.0 + reach * ph), s - 1.0), Vector2(px + back * (10.0 + reach * ph), s - 1.0), Color(wc.r, wc.g, wc.b, a2 * (1.0 - ph)), 1.0)
+				_glow.draw_line(Vector2(px - back * 7.0, s - 2.0), Vector2(px - back * (7.0 + reach * 0.3), s - 1.0), wc, 1.0)

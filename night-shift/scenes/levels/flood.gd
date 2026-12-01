@@ -40,6 +40,20 @@ func _ready() -> void:
 	GameState.flood = self
 
 
+var _glow_layer: CanvasLayer = null
+
+## The layer the rings and wakes draw on: over the darkness, under the post
+## effects (5) and the UI, following the camera.
+func glow_layer() -> CanvasLayer:
+	if _glow_layer == null:
+		_glow_layer = CanvasLayer.new()
+		_glow_layer.name = "WaterGlow"
+		_glow_layer.layer = 4
+		_glow_layer.follow_viewport_enabled = true
+		add_child(_glow_layer)
+	return _glow_layer
+
+
 func _exit_tree() -> void:
 	if GameState.flood == self:
 		GameState.flood = null

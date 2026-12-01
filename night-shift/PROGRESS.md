@@ -9,8 +9,90 @@ It lives in project.godot (`application/config/version`).
 |---|---|
 | 0.1 | Round 1: zone 2 fairness (spots behind beams, tight doors, door adrenaline, the one-time slow creak) |
 | 0.2 | The bottom text revamp: two voices (W and T), the new script |
+| 0.3 | Round 2: the flooded section (zone 3b, between C1 and C2) |
 
-## Test this first: Build 0.2, the bottom text revamp
+## Test this first: Build 0.3, the flooded section
+
+Savestate tip: F5 on the Edge (F1) before you go in.
+
+Zone 3b (the second trip down) now goes C1 -> the flooded section -> C2.
+Light doesn't go through the water, and something lives under it. It's
+never seen.
+
+1. **The Edge (F1):**
+   - a dry landing and a checkpoint;
+   - a FUSE BOX sign pointing into the water;
+   - a stairwell stepping down into black water.
+   As you reach the stairwell, the first ping comes from far across the
+   Pool: a ring crosses all of it, a floating box bumps as it's hit, and
+   something swirls towards the box. W "don't move when it calls". A few
+   seconds later the door behind you creaks: the Thing is coming through.
+2. **The water:**
+   - **Depths:**
+     - ankle: normal;
+     - waist: 60% speed, no sprint, no crouch;
+     - chest: 40% speed, the torch held up (it can't point into the water).
+     - Stamina is frozen in waist and chest water.
+   - **Look:**
+     - black, nothing visible below the surface, your legs gone at the
+       waterline;
+     - a shimmer where the torch hits it, faint steam in the beam (it's
+       warm);
+     - wakes at your legs.
+   - **Sound:**
+     - walking: quiet sloshing; faster: loud splashes, and creatures hear
+       them; standing still: silence;
+     - the ambience bed drops lower and darker, with echoing drips and the
+       odd deep gulp from under the water.
+3. **The rule:** a tick, then a ping (a low wet click from under the water)
+   and a pale ring spreading across the surface. **If you're moving when the
+   ring reaches you, it knows exactly where you are. Stand still and it goes
+   through you.**
+   - The ankle-deep shelves are the only safe pauses: there it can't find or
+     reach you.
+4. **What it does:**
+   - drifts; comes to look if it hears splashing (pinging faster);
+   - **hunts** if a ring catches you moving: rapid wet clicks, a fast wake
+     towards you;
+   - strikes only if its last ring caught you moving: rings converge, the
+     surface bulges, you're pulled under (the view dips into the black), cut
+     to black, 2 s of silence, the checkpoint;
+   - stay still through 3 rings and it loses you;
+   - get up on a shelf and it circles at the edge, then drifts off.
+   - The longer you're in the water and the closer it is, the faster the
+     rings come.
+   - Now and then something brushes past your legs (harmless).
+5. **The Pool:**
+   - the first stretch is calm, with wide gaps between pings;
+   - mid-pool the torch flickers and the pings speed up.
+6. **The Pump Room (the door on the last shelf):** the lever is just above
+   the waterline. **Hold E for 3 s.**
+   - Pulling is loud: it comes hunting, into the Pump Room.
+   - Pulling counts as moving: let go and freeze when a ring is coming. The
+     pull is kept.
+   - It drains the Channel.
+7. **The Channel (F4):** chest deep, slow, narrow. The pings come from behind
+   you, closer and closer. T "you're nearly there" gets struck through, and
+   W "don't stop" appears underneath.
+8. **The Far Side (F5):** dry steps up, a checkpoint. Silence. One last ping
+   behind you... then the Thing's taps, somewhere ahead.
+9. **The Thing won't go into water deeper than your ankles.** It stops at the
+   edge, paces and watches. Come back out on its side and it's waiting.
+10. **Deaths here aren't a clean reset:** a floating box has moved, or the
+    vest, or the crisp packet. Second death in the water: W "you moved".
+11. **Never explained:** a drifting crisp packet, a hi-vis vest snagged on a
+    pipe, and a torch on the bottom whose glow dims over ten minutes.
+12. **F3:**
+    - `WATER:` its state, where it is, the time to the next ping, how far
+      the nearest ring is from you, what the last ring found, and your depth
+      and speed against the threshold (MOVING / still);
+    - a marker for it under the water (F3 only).
+    **F4:** `THE WATER:` time in it, rings survived, caught moving, deaths
+    here, the pressure, and what moved after the last death.
+
+{{FLOODBOT}}
+
+## Earlier: Build 0.2, the bottom text revamp
 
 **Don't read the script first.** Play it cold and see if you work out the two
 voices on your own: that's the whole idea. Then come back to this list.
@@ -2368,6 +2450,21 @@ is only how it moves.
 
 ## Decisions to check
 Only open questions. Everything you've answered or that's been fixed is gone.
+
+- **Flooded section: the Thing comes in behind you on the Edge (my call).**
+  In zone 3b it starts ahead of you (C3), and the water cuts the map in two,
+  so it could never chase you to the Edge. A few seconds after the teaching
+  ping it comes through the door behind you (once), so the water really is
+  an escape into something worse. When you climb out on the Far Side it has
+  gone round, and you hear its taps ahead (your beat 6).
+- **The creature only strikes on fresh information:** its last ring must
+  have caught you moving. Freeze for a ring and it circles where you are,
+  unsure. Without this the lever was impossible: it swam to where it last
+  heard you and took you, still or not.
+- **Pulling the lever counts as moving** for the rings. That's how "let go
+  and freeze when a ring is coming" can matter.
+- **The Pump Room is joined to the Pool under the water.** The creature
+  follows you in through a way you can't see (it swims under the door).
 
 - **Bottom text: full stops.** Your script has lines like "crisps on the
   left. always the left", but the rule says no full stops. I show no dot: W

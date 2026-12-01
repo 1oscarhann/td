@@ -164,6 +164,9 @@ func _debug_text() -> String:
 		lines.append("NEXT: %s" % d.next)
 	# One line each for the other creatures (the nearest of each kind).
 	lines.append("[color=#9fb4c8]%s[/color]" % _creature_lines())
+	var wl := _water_line()
+	if wl != "":
+		lines.append(wl)
 	lines.append("fps %d  zone %d  stamina %.1f%s   door adrenaline (+15%%): %s" % [Engine.get_frames_per_second(), GameState.zone,
 			player.stamina, " EXHAUSTED" if player.exhausted else "",
 			"ready" if player.adrenaline_cd <= 0.0 else "in %.0f s" % player.adrenaline_cd])
@@ -199,6 +202,28 @@ func _debug_text() -> String:
 
 
 ## The nearest Ceiling Arm, Cable and Lure, one short line each.
+## F3, in the flooded section: the thing under the water and you in it.
+func _water_line() -> String:
+	var wc = level.get("water_creature")
+	var fl = GameState.flood
+	if wc == null or fl == null or not fl.in_flood(player.global_position):
+		return ""
+	var nearest := -1.0
+	for r in fl.rings:
+		if r.owner == wc:
+			var d := absf(player.global_position.x - float(r.x)) - float(r.radius)
+			if nearest < 0.0 or (d >= 0.0 and d < nearest): nearest = d
+	var sp := absf(player.velocity.x)
+	var moving: bool = sp > WaterCreature.MOVE_THRESHOLD or (player.interacting and wc.lever_pulling)
+	return "[color=#7fd8ff]WATER: %s\n  next ping in %.1f s   ring: %s   last ring found you: %s\n  you: %s, speed %.0f vs %.0f (%s)%s[/color]" % [
+			wc.debug_text(), maxf(0.0, wc._next_ping),
+			("%.0f px from you" % nearest) if nearest >= 0.0 else "none coming",
+			wc.last_ring_result if wc.last_ring_result != "" else "-",
+			fl.depth_name(player.depth_class), sp, WaterCreature.MOVE_THRESHOLD,
+			"[color=#ff4a3a]MOVING[/color]" if moving else "[color=#5dff7a]still[/color]",
+			("   the Thing: watching from the edge" if level.thing.watching_water else "")]
+
+
 func _creature_lines() -> String:
 	var best := {}
 	for c in level.get_node("Creatures").get_children():
@@ -272,4 +297,9 @@ func _pacing_text() -> String:
 		lines.append("ENCOUNTER GATE: [color=#ffd84a]shut, %.0f s left[/color] (gap %.0f s; gates %s)" % [pc.gap_left(), gap, which])
 	lines.append("ZONE: %d" % GameState.zone)
 	lines.append("DOOR ADRENALINE: %d rush(es) this run (+15%% stamina, once per 10 s)" % player.adrenaline_rushes)
+	var wc = level.get("water_creature")
+	if wc != null and GameState.flood != null and GameState.flood.in_flood(player.global_position):
+		lines.append("[color=#7fd8ff]THE WATER: %.0f s in it, rings survived %d, caught moving %d, deaths here %d, pressure %.2f%s[/color]" % [
+				GameState.flood_water_time, GameState.flood_rings_survived, GameState.flood_caught_moving, GameState.flood_deaths,
+				wc.pressure(), ("\n  after the last death: " + level.flood_director.last_shifted) if level.flood_director.last_shifted != "" else ""])
 	return "\n".join(lines)
