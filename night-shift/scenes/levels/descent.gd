@@ -20,6 +20,11 @@ const ENDING_SCENE := "res://scenes/ending/ending.tscn"
 var level            # TestLevel (duck typed to avoid a cyclic class reference)
 var main_stairs: Stairs
 var resume_points: Dictionary = {}   # trip -> {pos, zone, thing_pos, thing_active}
+## Hotfix 2: the basement door that slams behind you on the way back down, and
+## where each trip back up comes out (trip -> ReturnRoute).
+var basement_door = null
+var return_routes: Dictionary = {}
+const SLAM_DEPTH := 40.0
 var _pending := -1                    # trip whose resume point the main stairs lead to
 var _busy := false
 var _max_x := 0.0
@@ -43,6 +48,15 @@ func _process(_delta: float) -> void:
 	var thing: WedgedThing = level.thing
 	if GameState.zone == 4:
 		_max_x = maxf(_max_x, p.global_position.x)
+	# Going back down: a few steps down, the door slams shut behind you.
+	if basement_door != null:
+		main_stairs.top_blocked = basement_door.locked
+		if basement_door.armed and not basement_door.locked and p.climbing and p._stairs == main_stairs \
+				and p.global_position.y > main_stairs.top_y + SLAM_DEPTH:
+			basement_door.slam(GameState.trips >= 3)
+			# (A death from here on starts at the bottom of the stairs, never in
+			# the shop with the door locked.)
+			GameState.checkpoint = Vector2(main_stairs.center_x, main_stairs.bottom_y)
 
 
 # ------------------------------------------------------------------ return trips
@@ -59,10 +73,19 @@ func _on_exited_up(s: Stairs) -> void:
 	GameState.trips = s.trip
 	var p = GameState.player
 	p.stop_climbing()
-	p.global_position = Vector2(main_stairs.center_x, main_stairs.top_y)
+	# You don't come back up the stairs you went down: somewhere else in the
+	# shop (a hatch, a ladder behind the counter, the freezer).
+	var rr = return_routes.get(s.trip)
+	var arrive := Vector2(main_stairs.center_x, main_stairs.top_y)
+	if rr != null:
+		arrive = rr.global_position + Vector2(14, 0)
+		rr.come_out()
+	p.global_position = arrive
 	p.velocity = Vector2.ZERO
 	p.snap_camera()
-	GameState.set_zone(1)
+	GameState.set_zone(0 if arrive.x < 25 * 16 else 1)
+	if basement_door != null:
+		basement_door.reopen()                      # open again: the only way on
 	GameState.checkpoint = p.global_position
 	main_stairs.extra_loops = s.trip * 4
 	_pending = s.trip

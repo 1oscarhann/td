@@ -624,6 +624,7 @@ func _build() -> void:
 					_place_marker(ch, cell)
 	_fill_margin(width)
 	descent.setup(self, _main_stairs)
+	_build_return_routes()
 	for d: Dictionary in DECOR:
 		_place_decor(d)
 	_build_foreground()
@@ -1003,6 +1004,9 @@ func use_door(door: BackDoor) -> void:
 ## After a death: zone 4's climax runs again (the Thing isn't loose down there
 ## until it brings it in from behind you; see Descent).
 func on_respawn() -> void:
+	if basement_door != null and basement_door.locked and not basement_door.for_good \
+			and _main_stairs != null and GameState.player != null and GameState.player.global_position.y < _main_stairs.top_y + 8.0:
+		basement_door.reopen()
 	if GameState.zone != 4 or GameState.changed or thing == null:
 		return
 	for t in triggers.get_children():
@@ -1319,6 +1323,32 @@ func _on_trigger(t: LevelTrigger) -> void:
 
 
 var _flood_lever: Node2D = null
+
+## The basement door at the top of the stairs, and where the trips back up
+## come out (hotfix 2: see BasementDoor, ReturnRoute, Descent).
+const BASEMENT_DOOR_SCRIPT := preload("res://scenes/props/basement_door.gd")
+const RETURN_ROUTE_SCRIPT := preload("res://scenes/props/return_route.gd")
+var basement_door: Node2D
+## trip -> [kind, column]: a service hatch in the storeroom floor, a ladder
+## ending behind the counter, the chest freezer.
+const RETURN_ROUTES := {1: ["hatch", 40], 2: ["ladder", 12], 3: ["freezer", 8]}
+
+func _build_return_routes() -> void:
+	if _main_stairs == null:
+		return
+	basement_door = BASEMENT_DOOR_SCRIPT.new()
+	basement_door.name = "BasementDoor"
+	basement_door.position = Vector2(_main_stairs.center_x - 26.0, _main_stairs.top_y)
+	props.add_child(basement_door)
+	for trip in RETURN_ROUTES:
+		var rr: Node2D = RETURN_ROUTE_SCRIPT.new()
+		rr.kind = RETURN_ROUTES[trip][0]
+		rr.trip = trip
+		rr.position = Vector2(int(RETURN_ROUTES[trip][1]) * TILE + TILE * 0.5, _main_stairs.top_y)
+		props.add_child(rr)
+		descent.return_routes[trip] = rr
+	descent.basement_door = basement_door
+	_main_stairs.top_tried.connect(func(_s): basement_door.try_open())
 
 ## No softlocks with timed doors (hotfix): when one shuts its levers reset
 ## (rule a), and the side without a lever gets a release handle (rule c).

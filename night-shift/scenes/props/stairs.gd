@@ -19,6 +19,9 @@ signal reached_bottom(stairs: Stairs)
 @export var exit_up := false
 ## Return-trip index this up-stair belongs to (1, 2, 3).
 @export var trip := 0
+## The basement stairs with the door locked at the top: you can't climb out.
+var top_blocked := false
+signal top_tried(stairs: Stairs)
 ## "The stairs back up get longer every time." While > 0, going down past the
 ## middle quietly puts you back a flight. Never mentioned.
 var extra_loops := 0

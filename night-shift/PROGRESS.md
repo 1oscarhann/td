@@ -68,6 +68,38 @@ of it.
 5. Through the door, up the stairs at the end of C4 (trip 3) and down again
    for zone 4.
 
+### 2. The basement door locks behind you
+
+- **Every time you go back down** (trips 2, 3 and 4 down; not the very
+  first time):
+  - a few steps down the stairs, the door at the top SLAMS shut behind you
+    (a loud slam, the camera jolts);
+  - the lock clicks;
+  - the handle rattles hard from the other side for ~2.5 s;
+  - then silence. Never explained.
+- **Try it:** climb back up and you stop just short of the top. The handle
+  won't turn: a short rattle, nothing said.
+- **The trips back up come out somewhere else:**
+  - trip 1 (end of zone 2): a service hatch in the storeroom floor;
+  - trip 2 (end of zone 3a): a ladder ending behind the counter;
+  - trip 3 (end of zone 3b): the chest freezer, the lid up.
+  The basement door is open again, and the stairs down are the only way on.
+  (W "you left the door open" on the first one lands differently now.)
+- **The last time down (for zone 4) it locks for good:** two lock clicks.
+- **No new softlock:** once it slams, your checkpoint moves to the bottom of
+  the stairs, so a death or a restart never puts you in the shop with the
+  door locked.
+- **You said "the last time (going down for zone 3)"**, but the last trip
+  down is the one for zone 4 (trip 3, after zone 3b). Locking it for good any
+  earlier would trap you in the shop, so I lock it for good on the zone 4
+  trip.
+- **Test (shop_trips_test):**
+  - every trip back up comes out of its route, the door is open, and it
+    slams and locks a few steps down;
+  - climbing back up stops and rattles with no voice line;
+  - the stairs still lead down to the landing and the deeper door;
+  - locked for good the last time; no slam the very first time.
+
 ## Earlier: Build 0.3, the flooded section
 
 Savestate tip: F5 on the Edge (F1) before you go in.

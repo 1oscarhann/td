@@ -269,6 +269,8 @@ func _build_library() -> void:
 	_streams["key_back"] = _to_wav(_synth_key_back())
 	_streams["drain"] = _to_wav(_synth_drain())
 	_streams["slosh"] = _to_wav(_synth_slosh(0.32, 0.5))
+	_streams["slam"] = _to_wav(_synth_slam())
+	_streams["lock_click"] = _to_wav(_synth_lock_click())
 	_streams["splash"] = _to_wav(_synth_slosh(0.45, 1.0))
 	_streams["gulp"] = _to_wav(_synth_gulp())
 	_streams["ping"] = _to_wav(_synth_ping())
@@ -400,6 +402,34 @@ func _synth_drain() -> PackedFloat32Array:
 		var glug := sin(TAU * phase) * maxf(0.0, sin(TAU * 1.7 * t + sin(TAU * 0.6 * t) * 2.0))
 		var env := smoothstep(0.0, 0.4, t) * (1.0 - smoothstep(dur - 1.0, dur, t))
 		s[i] = (lp2 * 2.4 + glug * 0.35) * env * 0.6
+	return s
+
+
+## A heavy door slammed: a big wooden boom, the frame rattling after it.
+func _synth_slam() -> PackedFloat32Array:
+	var dur := 0.9
+	var s := _buffer(dur)
+	var lp := 0.0
+	for i in s.size():
+		var t := float(i) / RATE
+		var n := _noise()
+		lp += (n - lp) * 0.12
+		var boom := sin(TAU * (70.0 - 30.0 * t) * t) * exp(-t * 7.0)
+		var crack := n * exp(-t * 60.0)
+		var buzz := (n - lp) * 0.2 * exp(-t * 5.0) * (0.5 + 0.5 * sin(TAU * 31.0 * t))
+		s[i] = (boom * 1.1 + lp * 1.4 * exp(-t * 9.0) + crack * 0.6 + buzz) * 0.8
+	return s
+
+
+## A lock turning: two small metal clicks.
+func _synth_lock_click() -> PackedFloat32Array:
+	var dur := 0.22
+	var s := _buffer(dur)
+	for i in s.size():
+		var t := float(i) / RATE
+		var a := exp(-t * 300.0)
+		var b := exp(-maxf(0.0, t - 0.11) * 300.0) if t >= 0.11 else 0.0
+		s[i] = (sin(TAU * 2600.0 * t) * 0.4 + _noise() * 0.5) * (a + b * 0.8) * 0.6
 	return s
 
 

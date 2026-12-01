@@ -674,6 +674,10 @@ func _set_climbing(on: bool, stairs: Stairs) -> void:
 
 func _climb_move(delta: float) -> void:
 	var v := Input.get_axis("move_up", "move_down")
+	# The basement door's locked at the top: the handle won't turn.
+	if v < -0.1 and _stairs.top_blocked and global_position.y <= _stairs.top_y + 40.0:
+		v = 0.0
+		_stairs.top_tried.emit(_stairs)
 	# The stairs that get longer: past the middle, quietly back up a flight.
 	if v > 0.1 and _stairs.extra_loops > 0 and global_position.y > _stairs.top_y + _stairs.height * 0.55:
 		_stairs.extra_loops -= 1
