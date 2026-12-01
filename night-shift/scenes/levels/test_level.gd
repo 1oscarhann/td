@@ -1329,9 +1329,10 @@ var _flood_lever: Node2D = null
 const BASEMENT_DOOR_SCRIPT := preload("res://scenes/props/basement_door.gd")
 const RETURN_ROUTE_SCRIPT := preload("res://scenes/props/return_route.gd")
 var basement_door: Node2D
+var checklist: Node2D
 ## trip -> [kind, column]: a service hatch in the storeroom floor, a ladder
 ## ending behind the counter, the chest freezer.
-const RETURN_ROUTES := {1: ["hatch", 40], 2: ["ladder", 12], 3: ["freezer", 8]}
+const RETURN_ROUTES := {1: ["hatch", 40], 2: ["ladder", 24], 3: ["freezer", 8]}
 
 func _build_return_routes() -> void:
 	if _main_stairs == null:
@@ -1348,6 +1349,12 @@ func _build_return_routes() -> void:
 		props.add_child(rr)
 		descent.return_routes[trip] = rr
 	descent.basement_door = basement_door
+	# The NIGHT SHIFT CHECKLIST, pinned by the till (hotfix 3: the controls).
+	var cl: Node2D = load("res://scenes/props/checklist.gd").new()
+	cl.name = "Checklist"
+	cl.position = _counter_pos + Vector2(-24, 0)
+	props.add_child(cl)
+	checklist = cl
 	_main_stairs.top_tried.connect(func(_s): basement_door.try_open())
 
 ## No softlocks with timed doors (hotfix): when one shuts its levers reset

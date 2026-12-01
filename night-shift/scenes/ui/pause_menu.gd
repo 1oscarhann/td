@@ -3,6 +3,7 @@ extends Control
 ##   Resume                   (or Esc again)
 ##   Restart from checkpoint  back to your last checkpoint, like after a death
 ##                            but without dying: the way out if you're ever stuck.
+##   Controls                 the keys (from the real InputMap: Controls)
 ## Up/Down (or W/S) and Enter/E/Space, or the mouse.
 
 signal restart_requested
@@ -31,7 +32,7 @@ func _ready() -> void:
 	title.add_theme_font_size_override("font_size", 12)
 	title.add_theme_color_override("font_color", Color(0.8, 0.82, 0.78))
 	box.add_child(title)
-	for t in ["Resume", "Restart from checkpoint"]:
+	for t in ["Resume", "Restart from checkpoint", "Controls"]:
 		var b := Button.new()
 		b.text = t
 		b.add_theme_font_size_override("font_size", 10)
@@ -42,6 +43,35 @@ func _ready() -> void:
 	_buttons[1].pressed.connect(func():
 		close()
 		restart_requested.emit())
+	_buttons[2].pressed.connect(_show_controls)
+	_controls = Label.new()
+	_controls.position = Vector2(180, 60)
+	_controls.custom_minimum_size = Vector2(280, 0)
+	_controls.add_theme_font_size_override("font_size", 10)
+	_controls.add_theme_color_override("font_color", Color(0.86, 0.86, 0.8))
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.02, 0.02, 0.03, 0.92)
+	sb.set_content_margin_all(10.0)
+	sb.border_color = Color(0.3, 0.3, 0.32)
+	sb.set_border_width_all(1)
+	_controls.add_theme_stylebox_override("normal", sb)
+	_controls.visible = false
+	add_child(_controls)
+	_box = box
+
+
+var _controls: Label
+var _box: Control
+
+
+func _show_controls() -> void:
+	_controls.text = "controls\n\n" + "\n".join(Controls.lines()) + "\n\n[esc] back"
+	_controls.visible = true
+	_box.visible = false
+
+
+func controls_open() -> bool:
+	return _controls != null and _controls.visible
 
 
 func is_open() -> bool:
@@ -55,6 +85,11 @@ func open() -> void:
 
 
 func close() -> void:
+	if controls_open():
+		_controls.visible = false          # back to the menu first
+		_box.visible = true
+		_buttons[2].grab_focus()
+		return
 	visible = false
 	get_tree().paused = false
 
@@ -62,11 +97,15 @@ func close() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if not visible:
 		return
+	if event.is_action_pressed("pause"):
+		close()
+		get_viewport().set_input_as_handled()
+		return
 	var key := event as InputEventKey
 	if key != null and key.pressed and not key.echo:
+		if controls_open():
+			return
 		match key.keycode:
-			KEY_ESCAPE:
-				close()
 			KEY_W, KEY_UP:
 				_move_focus(-1)
 			KEY_S, KEY_DOWN:

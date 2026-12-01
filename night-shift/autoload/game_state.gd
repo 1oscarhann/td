@@ -94,6 +94,7 @@ const DEFAULT_KEYS := {
 	"run": [KEY_SHIFT],
 	"crouch": [KEY_CTRL],
 	"interact": [KEY_E],
+	"pause": [KEY_ESCAPE],
 }
 
 

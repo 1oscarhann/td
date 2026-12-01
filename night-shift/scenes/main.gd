@@ -75,7 +75,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif key.keycode == KEY_F4:
 			_pacing_debug = not _pacing_debug
 			ui.set_pacing_debug(_pacing_debug)
-		elif key.keycode == KEY_ESCAPE:
+		elif event.is_action_pressed("pause"):
 			# (The CCTV screen uses Esc to close itself.)
 			var cctv: CCTVView = ui.get_node("CCTV")
 			if not cctv.is_open and not _ending and _pause != null and not _pause.is_open():

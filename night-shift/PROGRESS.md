@@ -100,6 +100,24 @@ of it.
   - the stairs still lead down to the landing and the deeper door;
   - locked for good the last time; no slam the very first time.
 
+### 3. Keybinds
+
+- **Generated from the real InputMap** (scenes/ui/controls.gd): change a
+  binding and every list follows. Esc was hardcoded; it's an action now
+  ("pause"), so it's on the list too.
+- **The NIGHT SHIFT CHECKLIST**: a laminated sheet pinned on the wall just
+  left of the till. Walk up to it and press E to read it full-screen (the
+  game pauses): a red header, a tick box per control ("torch: left click",
+  "hide: e", "hold your breath: shift"...), in the game's font. E or Esc puts
+  it back.
+- **The pause menu (Esc) has Controls** (with notes: "run: shift (loud)"...).
+  Esc goes back to the menu, Esc again resumes.
+- **CONTROLS.md** (for the itch.io page) is written by the same code: run
+  `godot --headless --path . -s res://tools/write_controls.gd` after changing
+  a key and it rewrites itself. The test fails if it's out of date.
+- The ladder behind the counter (part 2) moved one tile, to be really behind
+  the counter (it was by the shelves).
+
 ## Earlier: Build 0.3, the flooded section
 
 Savestate tip: F5 on the Edge (F1) before you go in.
