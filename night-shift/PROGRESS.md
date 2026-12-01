@@ -1,6 +1,62 @@
 # Night Shift: progress log
 
-## Test this first: Stalker rework, Phase D (scarier) + the bot report
+## Builds
+The build number is in the bottom-right corner of the screen (testing only).
+A round bumps the number; a bug-fix build of it adds a letter (0.1a, 0.1b...).
+It lives in project.godot (`application/config/version`).
+
+| build | what's in it |
+|---|---|
+| 0.1 | Round 1: zone 2 fairness (spots behind beams, tight doors, door adrenaline, the one-time slow creak) |
+
+## Test this first: Build 0.1, Round 1 (zone 2 fairness)
+
+Start a new run, or F9 a savestate from before the hiding lesson. F3 shows
+the new bits (see the end of this list).
+
+1. **The three doors out of the lesson room (Z2-4) each have a hiding spot on
+   the far side, round a low beam:**
+   - through to Z2-3 (the radio room): a pallet, ~2.6 s walk to the left
+   - through to Z2-5 (the Cable room): a tarp, ~2.8 s walk to the right
+   - through to Z2-6 (the room with the passage door): a cupboard, ~2.3 s
+     walk to the right. The passage door moved 4 tiles right to make room,
+     and Z2-6 is a taller room now.
+   - The beam is just inside each door, 48 px off the floor. You walk under
+     it standing.
+2. **"Door, break line of sight, hide" works:** get chased in the lesson
+   room, go through one of those doors, sprint round the beam, get in the
+   spot.
+   - These three doors are **tight**: it has to fold right down to get
+     under the beam, so it comes out of them **2.6 s** after you (other
+     doors: 1-1.5 s). That's just enough to sprint to the spot and be in
+     before it's through.
+   - It comes out, can't see you, searches round the door and walks off.
+     If it wanders past your spot, hold your breath when it's close.
+3. **It can't see:**
+   - while it's folded in a doorway (the 0.9 s it takes to unfold);
+   - while it's bent double under one of those beams (face to the floor).
+   It still hears.
+4. **Hiding rule change (my call, check it):** a hide only counts as "it saw
+   you go in" if it SAW you, was staring at you (the scream moment), or was
+   right on your heels (within 64 px). Before, hearing you from anywhere
+   while it chased you counted, so it "saw" you dive into a spot through a
+   wall. It still comes to where it heard you, and still hears you breathe.
+5. **Door adrenaline:** a door costs no stamina (it never did), and coming
+   out of one gives you +15% stamina, at most once every 10 s. Run, door,
+   run.
+6. **The first door it follows you through after the lesson creaks open
+   slowly:** a 2 s groaning creak (instead of 0.5 s) before it comes out.
+   Once. After that, normal.
+7. **F3:**
+   - `door adrenaline (+15%): ready / in N s` on the stamina line;
+   - `first door after the lesson, 2 s creak: lesson not done yet / armed / used`;
+   - tight doors are marked in the SECTION doors list
+     (`(tight: it's 2.6 s behind you)`).
+   - F4: `DOOR ADRENALINE: N rush(es) this run`.
+
+{{BOT}}
+
+## Earlier: Stalker rework, Phase D (scarier) + the bot report
 
 Headphones for this one.
 
