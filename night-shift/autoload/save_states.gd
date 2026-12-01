@@ -235,6 +235,7 @@ func _capture() -> Dictionary:
 				"alarm_timer": pc._alarm_timer},
 		"narrator": narr,
 		"thing": _thing_state(lv.thing),
+		"drained": _drained_bodies(lv),
 		"gone": gone,
 		"nodes": nodes,
 	}
@@ -249,7 +250,7 @@ func _node_state(key: String, n: Node) -> Dictionary:
 		"lever_switch":
 			return {"on": n.is_on}
 		"heavy_door":
-			return {"open": n.is_open}
+			return {"open": n.is_open, "stay_open": n.stay_open}
 		"boarded_panel":
 			return {"boards_left": n.boards_left}
 		"lure":
@@ -299,6 +300,17 @@ func load_slot(n: int) -> bool:
 
 
 ## The fresh scene is up: put the run back.
+func _drained_bodies(lv) -> Array:
+	var out := []
+	if lv.get("flood") == null:
+		return out
+	for id in lv.flood.bodies:
+		var b: Dictionary = lv.flood.bodies[id]
+		if float(b.full) >= 0.0 and not lv.flood.is_full(str(id)):
+			out.append(id)
+	return out
+
+
 func _apply(data: Dictionary) -> void:
 	# Two physics frames: tile collision and the creatures' first measurements.
 	await get_tree().physics_frame
@@ -323,6 +335,10 @@ func _apply(data: Dictionary) -> void:
 			lv.act0._panel.enabled = true
 	lv.act0._tasks_done = int(a0.tasks_done)
 	lv.act0._shift_time = float(a0.shift_time)
+	# The flooded section: what's been drained stays drained.
+	if lv.get("flood") != null:
+		for id in data.get("drained", []):
+			lv.flood.set_drained(str(id))
 	# Return trips: the shop and the landing as they were.
 	GameState.trips = int(run.trips)
 	if GameState.trips >= 1:
@@ -401,7 +417,9 @@ func _apply_node(key: String, n: Node, st: Dictionary) -> void:
 				if n.kills_light != "" and _level._worklights.has(n.kills_light):
 					_level._worklights[n.kills_light].set_power(false)
 		"heavy_door":
-			if bool(st.open) and n.open_seconds <= 0.0:
+			if bool(st.get("stay_open", false)):
+				n.lock_open()
+			elif bool(st.open) and n.open_seconds <= 0.0:
 				n.is_open = true
 				n._lift = n.height - 8.0
 				n._shape.set_deferred("disabled", true)

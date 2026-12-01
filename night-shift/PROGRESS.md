@@ -10,8 +10,65 @@ It lives in project.godot (`application/config/version`).
 | 0.1 | Round 1: zone 2 fairness (spots behind beams, tight doors, door adrenaline, the one-time slow creak) |
 | 0.2 | The bottom text revamp: two voices (W and T), the new script |
 | 0.3 | Round 2: the flooded section (zone 3b, between C1 and C2) |
+| 0.3a | Hotfix: the timed-door softlock (+ the rest of the hotfix round as it lands) |
 
-## Test this first: Build 0.3, the flooded section
+## Test this first: Build 0.3a hotfix
+
+### 1. The softlock (blocker): timed doors, levers, the drain
+
+**Your bug:** C4's timed door (zone 3b) opened for 7 s, then shut, but its
+lever stayed pulled, and a pulled lever can't be pulled again. After that the
+door could never open: trapped on the lever side, or after a death in front
+of it.
+
+**The rules now, for every timed door, lever and drain:**
+- a) **When a timed door shuts, its levers reset** (they clunk back) and can
+  be pulled again.
+- b) **A timed door never shuts while you're in the doorway or within 24 px**
+  of it. The Channel never refills (there's no refill at all).
+- c) **The far side of a timed door has its own red release handle** (hold E,
+  0.6 s). No side of a door is a dead end.
+- d) **Once you've gone through** (40 px past it, on the far side) **it stays
+  open for good.** The drained Channel stays drained for good: through
+  deaths and through savestates (a savestate made after draining used to
+  bring the Channel back full with its lever already pulled: another trap,
+  fixed).
+- **The inventory:**
+  - C4's timed door: the only one. Its lever is at C4 on the left and the new
+    handle is on its right.
+  - Z2-5's lever opens Z2-6's passage door: it stays open, no timer.
+  - The Pump Room lever drains the Channel: permanent.
+- **Esc -> Restart from checkpoint** was already on the pause menu, and still
+  is.
+- **New test (reach_test):**
+  - it walks C4's door through every case: shut and re-pull, standing in the
+    doorway, shut with you on the far side (the handle), and through then
+    back;
+  - it walks the drained Channel both ways, plus a death and a savestate;
+  - it audits the whole level: from every room of every trip, the way on (the
+    next stairs up, or the ending) is reachable, with timed doors shut and
+    one-time things (the boards, the passage door, the drain) counted as used
+    only if you had to use them to be there. **No traps found.**
+
+**How to get to the timed door (zone 3b, C4):**
+1. Play the shift, take the stairs down, zone 1, the boards, zone 2 (the
+   passage door lever is in the Cable room, Z2-5). Up the stairs at the end
+   of Z2-6 (trip 1).
+2. In the shop, go back down. On the basement landing (B1) take the "deeper"
+   door: zone 3a (A1-A5). Up the stairs at the end of A5 (trip 2).
+3. Back down again, the deeper door again: **zone 3b**:
+   - C1, then the flooded section (the Pump Room lever drains the Channel);
+   - the Far Side, C2, C3, then **C4**. The lever is on the left; the timed
+     door is past it (the light dies when you pull it).
+4. **F5 a savestate in C4 before you pull it**, then try to break it:
+   - pull it and wait on the lever side till it shuts, then pull it again;
+   - stand in the doorway;
+   - get shut out on the far side and use the red handle;
+   - go through and come back.
+5. Through the door, up the stairs at the end of C4 (trip 3) and down again
+   for zone 4.
+
+## Earlier: Build 0.3, the flooded section
 
 Savestate tip: F5 on the Edge (F1) before you go in.
 

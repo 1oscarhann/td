@@ -12,8 +12,22 @@ const TEX := preload("res://art/props/heavy_door.tres")
 ## Timed doors (design doc): once powered, stay open this long, then grind shut.
 ## 0 = stays open.
 @export var open_seconds := 0.0
+## Hotfix rules for timed doors (no softlocks):
+##  a) when it shuts, its levers reset and can be pulled again (TestLevel);
+##  b) it never shuts with you in the doorway or within CLEAR_PX of it;
+##  c) the side without the lever has a release handle (TestLevel);
+##  d) once you've gone through (PASS_PX past it, on the far side), it stays
+##     open for good.
+const CLEAR_PX := 24.0
+const PASS_PX := 40.0
+
+signal closed(door_id: String)
 
 var is_open := false
+## Which side its lever is on (-1 left, 1 right, 0 none): the far side is the other.
+var lever_side := 0
+## Gone through: it won't shut again.
+var stay_open := false
 var _lift := 0.0
 var _body: StaticBody2D
 var _shape: CollisionShape2D
@@ -54,9 +68,12 @@ func open() -> void:
 	_occluder.occluder = null
 	if open_seconds > 0.0:
 		await get_tree().create_timer(open_seconds).timeout
-		# Don't shut on someone standing in the doorway: wait until it's clear.
-		while GameState.player != null and absf(GameState.player.global_position.x - global_position.x) < 12.0:
+		# Don't shut on someone in the doorway or near it: wait until it's clear.
+		while not stay_open and GameState.player != null and absf(GameState.player.global_position.x - global_position.x) < CLEAR_PX \
+				and absf(GameState.player.global_position.y - global_position.y) < height + 20.0:
 			await get_tree().create_timer(0.2).timeout
+		if stay_open:
+			return
 		AudioDirector.play_at("creak", global_position + Vector2(0, -height * 0.5), 0.0, 0.0, 700.0, 0.3)
 		var shut := create_tween()
 		shut.tween_property(self, "_lift", 0.0, 0.5).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
@@ -67,6 +84,23 @@ func open() -> void:
 		_occluder.occluder = occ_poly
 		_occluder.visible = true
 		is_open = false
+		closed.emit(door_id)
+
+
+## Rule d: you've gone through it; it stays open for good.
+func lock_open() -> void:
+	stay_open = true
+	if not is_open:
+		open()
+
+
+func _physics_process(_delta: float) -> void:
+	if stay_open or open_seconds <= 0.0 or lever_side == 0 or not is_open:
+		return
+	var p = GameState.player
+	if p != null and absf(p.global_position.y - global_position.y) < height + 20.0 \
+			and (p.global_position.x - global_position.x) * float(-lever_side) > PASS_PX:
+		stay_open = true                     # through it, on the far side: it stays open
 
 
 func _draw() -> void:

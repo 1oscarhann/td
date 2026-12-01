@@ -488,6 +488,7 @@ func _ready() -> void:
 	flood_director.creature = water_creature
 	add_child(flood_director)
 	flood_director.setup()
+	_wire_timed_doors()
 	act0.setup(_tasks, panel, _after_power)
 	act0.door_x = _door_pos.x
 	ambience.stream = AudioDirector.get_stream("hum")
@@ -1318,6 +1319,38 @@ func _on_trigger(t: LevelTrigger) -> void:
 
 
 var _flood_lever: Node2D = null
+
+## No softlocks with timed doors (hotfix): when one shuts its levers reset
+## (rule a), and the side without a lever gets a release handle (rule c).
+## (Rules b and d live in HeavyDoor.)
+var _handles := {}
+
+func _wire_timed_doors() -> void:
+	for id in _doors:
+		var door: HeavyDoor = _doors[id]
+		if door.open_seconds <= 0.0:
+			continue
+		var levers := []
+		for n in props.get_children():
+			if n is LeverSwitch and n.switch_id == id:
+				levers.append(n)
+		door.closed.connect(func(_did):
+			for lv in levers:
+				if is_instance_valid(lv):
+					lv.reset_lever())
+		if levers.is_empty():
+			continue
+		door.lever_side = 1 if levers[0].global_position.x > door.global_position.x else -1
+		var h: LeverSwitch = SWITCH_SCENE.instantiate()
+		h.look = "handle"
+		h.switch_id = id
+		h.pull_time = 0.6
+		h.noise_radius = 180.0
+		h.position = door.position + Vector2(float(-door.lever_side) * 24.0, 0)
+		h.flipped.connect(_on_switch_flipped)
+		props.add_child(h)
+		levers.append(h)
+		_handles[id] = h
 
 
 func _on_switch_flipped(switch_id: String) -> void:

@@ -20,6 +20,9 @@ const ON_TEX := preload("res://art/props/lever_on.tres")
 @export var kills_light := ""
 ## Let go and the pull so far is kept (the Pump Room lever: freeze for a ring).
 @export var keep_progress := false
+## "lever" (a junction box) or "handle" (a door's release handle on its far
+## side: rule c, no side of a door is a dead end).
+@export var look := "lever"
 
 ## Pulling it is loud (the flooded section's creature hears it).
 signal pulling(on: bool)
@@ -86,6 +89,17 @@ func interact_release() -> void:
 		progress = 0.0
 
 
+## Rule a: its door shut again: the lever springs back and can be pulled again.
+func reset_lever() -> void:
+	if not is_on:
+		return
+	is_on = false
+	progress = 0.0
+	_pulling = false
+	AudioDirector.play_at("clunk", global_position, -8.0, 0.1, 500.0, 1.4)
+	queue_redraw()
+
+
 func _flip() -> void:
 	is_on = true
 	progress = 0.0
@@ -97,4 +111,13 @@ func _flip() -> void:
 
 
 func _draw() -> void:
+	if look == "handle":
+		# A release handle on the door frame: a red-painted lever arm.
+		var steel := Color(0.4, 0.41, 0.44)
+		draw_rect(Rect2(-3, -40, 6, 14), steel)
+		var a := -0.9 if is_on else 0.4
+		var tip := Vector2(0, -33) + Vector2(cos(a), sin(a)) * 11.0
+		draw_line(Vector2(0, -33), tip, Color(0.7, 0.16, 0.12), 3.0)
+		draw_circle(Vector2(0, -33), 2.0, steel)
+		return
 	draw_texture(ON_TEX if is_on else OFF_TEX, Vector2(-8, -38))
