@@ -173,7 +173,7 @@ d('hush', X(Z23, 6), 19)
 d('line', X(Z23, 11), 19, id='stay_low')
 d('glimpse', X(Z23, 25), 19, mode='eye')
 d('landmark', X(Z23, 8), 19, kind='radio')
-d('backdoor', X(Z23, 26), 19, id='z23_z24', to='z24_z23')
+d('backdoor', X(Z23, 26), 19, id='z23_z24', to='z24_z23', tight=True)   # the beam's just inside: it squeezes
 d('tube', X(Z23, 20), 13)
 d('hide', X(Z23, 17), 19, kind='pallet')      # behind the beam, ~2.6 s walk from the door
 
@@ -192,7 +192,7 @@ d('glimpse', X(Z24, 14), 19, mode='cross', trigger=X(Z24, 6), to=X(Z24, 20))
 d('backdoor', X(Z24, 20), 19, id='z24_z26', to='z26_z24')
 
 Z25 = section('Z2-5', 2, 20, 13, ceil=[(3, 4, 17)])   # a low beam just inside the door
-d('backdoor', X(Z25, 1), 19, id='z25_z24', to='z24_z25', look='metal')
+d('backdoor', X(Z25, 1), 19, id='z25_z24', to='z24_z25', look='metal', tight=True)
 d('cable', X(Z25, 3), 19, to_x=X(Z25, 8), above_floor=30, sag=5, creature=True)
 d('cable', X(Z25, 11), 19, to_x=X(Z25, 16), above_floor=30, sag=5)
 d('switch', X(Z25, 9), 19, id='passage_door')
@@ -204,7 +204,7 @@ d('pipe', X(Z25, 0), 19, to_x=X(Z25, 19), below_ceiling=10)
 d('vent', X(Z25, 6), 13)
 
 Z26 = section('Z2-6', 2, 20, 13, ceil=[(3, 4, 17)])   # a low beam just inside the door (tall room: it stands full height in the doorway)
-d('backdoor', X(Z26, 1), 19, id='z26_z24', to='z24_z26')
+d('backdoor', X(Z26, 1), 19, id='z26_z24', to='z24_z26', tight=True)
 d('hide', X(Z26, 9), 19, kind='cupboard')    # behind the beam, ~2.3 s walk, before the passage door
 d('door', X(Z26, 11), 19, id='passage_door')
 d('checkpoint', X(Z26, 12), 19)

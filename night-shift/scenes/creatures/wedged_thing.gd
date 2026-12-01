@@ -186,6 +186,8 @@ var _follow_creaked := false
 var _follow_creak_lead := 0.5
 var _next_creak_lead := 0.5
 const LONG_CREAK := 2.0
+## A tight door (BackDoor.tight): it comes out no sooner than this after you.
+const TIGHT_DOOR := 2.6
 ## Squeezed lower than this (px) it's bent double, face to the floor, and can't
 ## see. Only the low beams by the zone 2 doors are that low (48 px); crouch gaps
 ## (32 px) it can't get through at all.
@@ -463,14 +465,16 @@ func follow_through(door: Node2D, dist := 0.0) -> void:
 	if dist > FOLLOW_CLOSE:
 		_unseen = 0.0                 # too far to be right behind you: it walks to the door
 		return
-	_go_behind(door, _follow_delay(dist), State.CHASE)
+	_go_behind(door, _follow_delay(dist, door), State.CHASE)
 
 
 ## How long it stays behind a door before it comes out after you (and how long
 ## the creak is). The first time after the hiding lesson the door creaks open
 ## slowly, for LONG_CREAK s, and it comes out that much later.
-func _follow_delay(dist: float) -> float:
+func _follow_delay(dist: float, door: Node2D = null) -> float:
 	var t := 1.0 + clampf(dist / 300.0, 0.0, 0.5)
+	if door != null and door.get("tight") == true:
+		t = maxf(t, TIGHT_DOOR)                 # folding right down to get under the beam
 	if stalking and GameState.long_creak == 1:
 		t += LONG_CREAK - 0.5
 		_next_creak_lead = LONG_CREAK
@@ -484,7 +488,7 @@ func follow_heard(door: Node2D, dist: float) -> void:
 	_travel_goal = Vector2.INF
 	_start_search(door.global_position, "heard you go through a door")
 	if dist <= FOLLOW_CLOSE:
-		_go_behind(door, _follow_delay(dist), State.SEARCH)
+		_go_behind(door, _follow_delay(dist, door), State.SEARCH)
 
 
 ## Hunting you right now (noticed, chasing, frozen, or behind a door after you).

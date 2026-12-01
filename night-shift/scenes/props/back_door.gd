@@ -18,6 +18,11 @@ signal used(door: BackDoor)
 @export var door_id := ""
 @export var target := ""
 @export var look := "metal"
+## A tight door: a low beam just inside it on this side, so the Thing has to
+## fold right down to squeeze through after you. It comes out of it no sooner
+## than WedgedThing.TIGHT_DOOR s after you (the zone 2 doors away from the
+## lesson room: time to get round the beam and into the spot behind it).
+@export var tight := false
 ## The zone of the section it's in (set by the level).
 var zone := 1
 var level = null

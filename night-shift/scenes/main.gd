@@ -177,7 +177,7 @@ func _debug_text() -> String:
 				var where: String = level.section_at(to.global_position).get("id", "?") if to != null else ("sealed" if d.is_locked() else "?")
 				if d.door_id == "deeper":
 					where = "next zone" if level.descent.can_go_deeper() else "sealed"
-				doors.append("%s -> %s" % [d.door_id, where])
+				doors.append("%s -> %s%s" % [d.door_id, where, " (tight: it's %.1f s behind you)" % WedgedThing.TIGHT_DOOR if d.tight else ""])
 		lines.append("SECTION %s (zone %d)  doors: %s" % [sec.id, int(sec.zone), ", ".join(doors) if doors.size() > 0 else "none"])
 	lines.append("torch %s  narrator cd %.0fs" % ["on" if player.torch.is_on else "off",
 			Narrator.cooldown_left()])

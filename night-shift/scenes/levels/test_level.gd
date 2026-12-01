@@ -205,7 +205,7 @@ const DECOR := [
 	{"type": "line", "cell": Vector2i(213, 19), "id": "stay_low"},
 	{"type": "glimpse", "cell": Vector2i(227, 19), "mode": "eye"},
 	{"type": "landmark", "cell": Vector2i(210, 19), "kind": "radio"},
-	{"type": "backdoor", "cell": Vector2i(228, 19), "id": "z23_z24", "to": "z24_z23"},
+	{"type": "backdoor", "cell": Vector2i(228, 19), "id": "z23_z24", "to": "z24_z23", "tight": true},
 	{"type": "tube", "cell": Vector2i(222, 13)},
 	{"type": "hide", "cell": Vector2i(219, 19), "kind": "pallet"},
 	{"type": "backdoor", "cell": Vector2i(253, 19), "id": "z24_z23", "to": "z23_z24"},
@@ -218,7 +218,7 @@ const DECOR := [
 	{"type": "worklight", "cell": Vector2i(269, 14), "id": "sil_light", "size": 288, "energy": 1.3, "pool": 60, "reveals": true},
 	{"type": "glimpse", "cell": Vector2i(266, 19), "mode": "cross", "trigger": 258, "to": 272},
 	{"type": "backdoor", "cell": Vector2i(272, 19), "id": "z24_z26", "to": "z26_z24"},
-	{"type": "backdoor", "cell": Vector2i(297, 19), "id": "z25_z24", "to": "z24_z25", "look": "metal"},
+	{"type": "backdoor", "cell": Vector2i(297, 19), "id": "z25_z24", "to": "z24_z25", "look": "metal", "tight": true},
 	{"type": "cable", "cell": Vector2i(299, 19), "to_x": 304, "above_floor": 30, "sag": 5, "creature": true},
 	{"type": "cable", "cell": Vector2i(307, 19), "to_x": 312, "above_floor": 30, "sag": 5},
 	{"type": "switch", "cell": Vector2i(305, 19), "id": "passage_door"},
@@ -228,7 +228,7 @@ const DECOR := [
 	{"type": "sprite", "cell": Vector2i(313, 19), "name": "valve_wheel", "above_floor": 34},
 	{"type": "pipe", "cell": Vector2i(296, 19), "to_x": 315, "below_ceiling": 10},
 	{"type": "vent", "cell": Vector2i(302, 13)},
-	{"type": "backdoor", "cell": Vector2i(339, 19), "id": "z26_z24", "to": "z24_z26"},
+	{"type": "backdoor", "cell": Vector2i(339, 19), "id": "z26_z24", "to": "z24_z26", "tight": true},
 	{"type": "hide", "cell": Vector2i(347, 19), "kind": "cupboard"},
 	{"type": "door", "cell": Vector2i(349, 19), "id": "passage_door"},
 	{"type": "checkpoint", "cell": Vector2i(350, 19)},
@@ -770,7 +770,8 @@ func _place_decor(d: Dictionary) -> void:
 		"zonemark":
 			_place_trigger({"zone": int(d.zone), "repeat": true}, Vector2(x + TILE * 0.5, floor_y))
 		"backdoor":
-			_make_back_door(Vector2(x + TILE * 0.5, floor_y), d.id, d.get("to", ""), d.get("look", "metal"), cell)
+			var bd := _make_back_door(Vector2(x + TILE * 0.5, floor_y), d.id, d.get("to", ""), d.get("look", "metal"), cell)
+			bd.tight = bool(d.get("tight", false))
 		"ladder":
 			# A shaft from this floor down to the section below.
 			var lad: Stairs = STAIRS_SCENE.instantiate()
