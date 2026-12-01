@@ -10,7 +10,7 @@ It lives in project.godot (`application/config/version`).
 | 0.1 | Round 1: zone 2 fairness (spots behind beams, tight doors, door adrenaline, the one-time slow creak) |
 | 0.2 | The bottom text revamp: two voices (W and T), the new script |
 | 0.3 | Round 2: the flooded section (zone 3b, between C1 and C2) |
-| 0.3a | Hotfix: the timed-door softlock (+ the rest of the hotfix round as it lands) |
+| 0.3a | Hotfix: the timed-door softlock, the basement door locks behind you, keybinds, screams |
 
 ## Test this first: Build 0.3a hotfix
 
@@ -117,6 +117,44 @@ of it.
   a key and it rewrites itself. The test fails if it's out of date.
 - The ladder behind the counter (part 2) moved one tile, to be really behind
   the counter (it was by the shelves).
+
+### 4. Screams, a new line, decals
+
+**The files aren't in the repo.** audio/creature/ has no scream_*.ogg, and
+there's no art/decals/ folder (not on this branch or main). I couldn't reach
+your machine. **Push them (or drop them in the repo)** and they just work:
+the code looks for exactly these paths.
+
+- **Screams** (scenes/levels/scream_director.gd), used RARELY:
+  - **at most 3 in a whole playthrough**, never the same one twice;
+  - **never while you're in the water** (anywhere in the flooded section);
+  - at least 2 minutes apart, and never with the Thing near (it isn't it).
+  - **scream_distant_1-3:** a one-off in a long empty stretch of zones 2-3
+    (45+ s since anything happened), positional, 700-1000 px away on the
+    Distant bus.
+  - **scream_wall_1-2** (once each): you're hidden in a spot in zones 2-3
+    for 3+ s, and it comes from just the other side of the room's wall
+    (muffled).
+  - **scream_warped_1:** once, in zone 4. One of the 3 is kept back for it
+    (zones 2-3 stop at 2).
+  - **scream_close_1** is not used.
+  - A missing file is skipped. F4 shows `SCREAMS: n/3 used (...)`, when the
+    next is allowed, and which files are missing.
+- **New line, T: "that's just the pipes"**: 3-5 s after the first distant
+  scream, through the global cooldown like any line (if the voice is busy it
+  waits up to 12 s, then drops it).
+- **Decals available (not placed, your call):** once you push them, Godot
+  imports anything in art/decals/ when the project opens. Nothing places
+  them.
+  - "HELP RUN SOS" written in blood: art/decals/ (not in the repo yet)
+  - a blood splatter sheet: art/decals/ (not in the repo yet)
+- **Test (scream_test)** with silent stand-ins for the files:
+  - the distant one in an empty stretch, then T "that's just the pipes";
+  - nothing for 2 minutes after;
+  - never in the water;
+  - the wall one from outside the room;
+  - zones 2-3 stop at 2; the warped one in zone 4; 3 in all;
+  - no repeats; scream_close_1 never.
 
 ## Earlier: Build 0.3, the flooded section
 

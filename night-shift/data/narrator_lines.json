@@ -34,6 +34,7 @@
 	"wait_longer": {"voice": "W", "text": "it can wait longer than you", "priority": 2, "max_wait": 10},
 	"nearly_there": {"voice": "T", "text": "you're nearly there", "priority": 3, "min_gap": 4, "max_wait": 6, "strike_by": "dont_stop"},
 	"dont_stop": {"voice": "W", "text": "don't stop", "priority": 3},
+	"just_the_pipes": {"voice": "T", "text": "that's just the pipes", "priority": 2, "max_wait": 12},
 	"remembers_where_you_hide": {"voice": "W", "text": "it remembers where you hide", "priority": 2, "max_wait": 15},
 
 	"its_warm": {"voice": "W", "text": "it's warm down here", "priority": 3, "min_gap": 0, "max_wait": 20, "pre_silence": 2.0, "hold": 6.0},

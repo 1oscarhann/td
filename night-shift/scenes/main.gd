@@ -297,6 +297,8 @@ func _pacing_text() -> String:
 		lines.append("ENCOUNTER GATE: [color=#ffd84a]shut, %.0f s left[/color] (gap %.0f s; gates %s)" % [pc.gap_left(), gap, which])
 	lines.append("ZONE: %d" % GameState.zone)
 	lines.append("DOOR ADRENALINE: %d rush(es) this run (+15%% stamina, once per 10 s)" % player.adrenaline_rushes)
+	if level.get("screams") != null:
+		lines.append(level.screams.debug_line())
 	var wc = level.get("water_creature")
 	if wc != null and GameState.flood != null and GameState.flood.in_flood(player.global_position):
 		lines.append("[color=#7fd8ff]THE WATER: %.0f s in it, rings survived %d, caught moving %d, deaths here %d, pressure %.2f%s[/color]" % [

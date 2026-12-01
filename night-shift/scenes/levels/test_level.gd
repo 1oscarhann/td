@@ -420,6 +420,8 @@ var voice: Node
 ## The flooded section's water (flood.gd), and what lives in it.
 var flood: Node2D
 var water_creature: Node2D
+## Rare screams (hotfix 4: scream_director.gd).
+var screams: Node
 var flood_director: Node
 ## "Silence is a tool. Drop the ambience completely before key moments."
 ## When the Thing is this close, the hum and drips go: all that's left is it.
@@ -470,6 +472,10 @@ func _ready() -> void:
 	voice.name = "Voice"
 	voice.level = self
 	add_child(voice)
+	screams = load("res://scenes/levels/scream_director.gd").new()
+	screams.name = "Screams"
+	screams.level = self
+	add_child(screams)
 	flood = FLOOD_SCRIPT.new()
 	flood.name = "Flood"
 	flood.level = self
