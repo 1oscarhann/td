@@ -1,4 +1,4 @@
-# Night Shift: controls
+# it's warm down here: controls
 
 Generated from the game's input map (tools/write_controls.gd), so it matches the game.
 

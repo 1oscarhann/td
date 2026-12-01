@@ -1,16 +1,18 @@
 ; Engine configuration file.
-; Night Shift: milestone 1 vertical slice.
+; it's warm down here (formerly "Night Shift").
 
 config_version=5
 
 [application]
 
-config/name="Night Shift"
-config/version="0.3a"
-config/description="Dark 2D semi-horror side-scroller. Vertical slice: torch, hidden creatures, the voice."
+config/name="it's warm down here"
+config/version="0.4"
+config/description="a dark 2d horror side-scroller. a night shift, a torch, and something under the shop."
 run/main_scene="res://scenes/main.tscn"
 config/features=PackedStringArray("4.4", "Forward Plus")
-config/icon="res://icon.svg"
+config/icon="res://art/icon/icon.png"
+config/use_custom_user_dir=true
+config/custom_user_dir_name="its_warm_down_here"
 
 [autoload]
 

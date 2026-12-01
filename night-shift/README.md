@@ -1,6 +1,6 @@
-# Night Shift: vertical slice (milestone 1)
+# it's warm down here
 
-Working title. A dark 2D semi-horror side-scroller in **Godot 4.4 (GDScript)**.
+(Formerly "Night Shift", the working title.) A dark 2D horror side-scroller in **Godot 4.4 (GDScript)**.
 This is the milestone-1 slice from the design doc: the smallest scary thing.
 It has one storeroom, one boarded panel, one stairwell, one tunnel and one creature.
 
@@ -14,27 +14,10 @@ startup (the UI click, the fridge hum, the sub-bass drone, and so on).
 
 ## Controls
 
-| Input | Action |
-| --- | --- |
-| A / D (or arrows) | Walk |
-| Shift (hold) | Run: loud, drains stamina (~5 s, no bar) |
-| Ctrl (hold) | Crouch: quiet, slow, fits under the 1-tile gap |
-| W / S | Climb the stairwell |
-| Mouse | Aim the torch (360°, independent of facing) |
-| Left click | Torch on / off |
-| E (hold) | Pull boards off the panel (torch is forced at the floor) |
-| E (hold, next to a hiding spot) | Hide (E again to get out). The torch goes off |
-| Shift (hold, while hidden) | Hold your breath: 4 s, refills as you breathe |
-| W (at a back-wall door) | Go through it |
-| F3 | Debug overlay (Thing state, lit time, stamina, narrator cooldown) |
-| Esc | Pause menu: Resume / Restart from checkpoint |
-| E (mash, while a Cable has you) | Struggle free (or hold the torch on it) |
-| F4 | Pacing overlay |
-| F5 / F9 / F6 | Beta only: save state / load state / next slot (1-5) |
-
-> Current status, what's untested, known bugs and decisions to check: see
-> [PROGRESS.md](PROGRESS.md). Since this README was written, the slice gained
-> an Act 0 shop + power cut, CCTV, spiders, Ceiling Arms and generated pixel art.
+See **CONTROLS.md**. It's generated from the game's input map
+(`tools/write_controls.gd`), so it never goes out of date. In game, the same
+list is on the NIGHT SHIFT CHECKLIST by the till and on the pause menu.
+F3 / F4 are the debug overlays; F5 / F9 / F6 are the beta savestates.
 
 ## What's in the slice
 

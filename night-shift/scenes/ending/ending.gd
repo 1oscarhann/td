@@ -182,7 +182,7 @@ func _show_cctv() -> void:
 	await get_tree().create_timer(9.0).timeout
 	ui.cut_to_black()
 	layer.visible = false
-	ui.show_card("night shift")
+	ui.show_card("it's warm down here")
 	await get_tree().create_timer(6.0).timeout
 	Narrator.reset()
 	get_tree().change_scene_to_file("res://scenes/main.tscn")

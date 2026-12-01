@@ -58,6 +58,13 @@ func _ready() -> void:
 	_controls.visible = false
 	add_child(_controls)
 	_box = box
+	# The version in a corner, so bug reports say which build.
+	var ver := Label.new()
+	ver.text = "v" + str(ProjectSettings.get_setting("application/config/version", "0"))
+	ver.position = Vector2(8, 360 - 18)
+	ver.add_theme_font_size_override("font_size", 9)
+	ver.add_theme_color_override("font_color", Color(0.6, 0.6, 0.56, 0.7))
+	add_child(ver)
 
 
 var _controls: Label

@@ -142,7 +142,7 @@ func _on_ending_reached() -> void:
 	await get_tree().create_timer(6.0).timeout
 	player.input_locked = true
 	await ui.fade_to(1.0, 3.0).finished
-	ui.show_card("night shift\n\nvertical slice")
+	ui.show_card("it's warm down here")
 	await get_tree().create_timer(6.0).timeout
 	get_tree().reload_current_scene()
 

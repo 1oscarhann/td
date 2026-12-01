@@ -1,4 +1,4 @@
-# Night Shift: progress log
+# it's warm down here: progress log
 
 ## Builds
 The build number is in the bottom-right corner of the screen (testing only).
@@ -11,8 +11,37 @@ It lives in project.godot (`application/config/version`).
 | 0.2 | The bottom text revamp: two voices (W and T), the new script |
 | 0.3 | Round 2: the flooded section (zone 3b, between C1 and C2) |
 | 0.3a | Hotfix: the timed-door softlock, the basement door locks behind you, keybinds, screams |
+| 0.4 | Identity + front end: "it's warm down here", boot, title, save/continue, settings, temperature, credits |
 
-## Test this first: Build 0.3a hotfix
+## Test this first: Build 0.4, identity + front end
+
+### 0. Precheck
+The zone 2 fairness fix (Round 1, Build 0.1) is in:
+- the three spots behind low beams, each 2.3-2.8 s from its door and out of
+  sight of it;
+- the tight doors (2.6 s), the Thing blind while folded or bent double, door
+  adrenaline, and the one-time slow creak.
+Its test (zone2_fair_test) passes, so no rerun of the bot was needed. The
+Round 1 bot numbers are under "Earlier: Build 0.1".
+
+### 1. Rename: "it's warm down here"
+- **The game is "it's warm down here"** (always lowercase): the project name
+  (so the window title), the README, CONTROLS.md, and the end cards.
+- **Saves and settings** live in `user://` = `its_warm_down_here`
+  (%APPDATA%/its_warm_down_here on Windows). Old beta savestates were in the
+  old folder: they're gone.
+- **The NIGHT SHIFT CHECKLIST by the till keeps its name** (it's the job).
+- **Icons:** art/icon/icon.png is the project icon; art/icon/icon.ico goes in
+  the Windows export preset. **Yours weren't in the repo**, so there are
+  placeholders at those exact paths (black rock, a glowing crack, the worker
+  at the lip). Drop yours in with the same names to replace them.
+- **export_presets.cfg** (new): Windows Desktop, `build/its_warm_down_here.exe`
+  with the icon, the .pck embedded, and the licences shipped (licenses/*,
+  CREDITS.md).
+- **Version:** `v0.4` in the bottom-left of the pause menu and the title
+  screen. The in-game build tag still says "Build 0.4".
+
+## Earlier: Build 0.3a hotfix
 
 ### 1. The softlock (blocker): timed doors, levers, the drain
 

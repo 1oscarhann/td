@@ -79,7 +79,7 @@ static func lines(with_notes := true) -> PackedStringArray:
 
 ## The same list as Markdown (CONTROLS.md, the itch.io page).
 static func markdown() -> String:
-	var md := "# Night Shift: controls\n\n"
+	var md := "# it's warm down here: controls\n\n"
 	md += "Generated from the game's input map (tools/write_controls.gd), so it matches the game.\n\n"
 	md += "| | keys | |\n|---|---|---|\n"
 	for r in rows():
