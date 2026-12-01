@@ -176,6 +176,7 @@ d('landmark', X(Z23, 8), 19, kind='radio')
 d('backdoor', X(Z23, 26), 19, id='z23_z24', to='z24_z23', tight=True)   # the beam's just inside: it squeezes
 d('tube', X(Z23, 20), 13)
 d('hide', X(Z23, 17), 19, kind='pallet')      # behind the beam, ~2.6 s walk from the door
+d('beam', X(Z23, 23), 17, w=2, h=4)
 
 Z24 = section('Z2-4', 2, 22, 14)
 d('backdoor', X(Z24, 1), 19, id='z24_z23', to='z23_z24')
@@ -199,6 +200,7 @@ d('switch', X(Z25, 9), 19, id='passage_door')
 d('story', X(Z25, 13), 19, kind='stock_cage')
 d('hide', X(Z25, 16), 19, kind='cage')       # by the Cables
 d('hide', X(Z25, 11), 19, kind='tarp')       # behind the beam, ~2.9 s walk from the door
+d('beam', X(Z25, 3), 17, w=2, h=4)
 d('sprite', X(Z25, 17), 19, name='valve_wheel', above_floor=34)
 d('pipe', X(Z25, 0), 19, to_x=X(Z25, 19), below_ceiling=10)
 d('vent', X(Z25, 6), 13)
@@ -206,6 +208,7 @@ d('vent', X(Z25, 6), 13)
 Z26 = section('Z2-6', 2, 20, 13, ceil=[(3, 4, 17)])   # a low beam just inside the door (tall room: it stands full height in the doorway)
 d('backdoor', X(Z26, 1), 19, id='z26_z24', to='z24_z26', tight=True)
 d('hide', X(Z26, 9), 19, kind='cupboard')    # behind the beam, ~2.3 s walk, before the passage door
+d('beam', X(Z26, 3), 17, w=2, h=4)
 d('door', X(Z26, 11), 19, id='passage_door')
 d('checkpoint', X(Z26, 12), 19)
 d('line', X(Z26, 13), 19, id='doing_so_well')

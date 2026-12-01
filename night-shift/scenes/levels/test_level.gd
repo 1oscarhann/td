@@ -208,6 +208,7 @@ const DECOR := [
 	{"type": "backdoor", "cell": Vector2i(228, 19), "id": "z23_z24", "to": "z24_z23", "tight": true},
 	{"type": "tube", "cell": Vector2i(222, 13)},
 	{"type": "hide", "cell": Vector2i(219, 19), "kind": "pallet"},
+	{"type": "beam", "cell": Vector2i(225, 17), "w": 2, "h": 4},
 	{"type": "backdoor", "cell": Vector2i(253, 19), "id": "z24_z23", "to": "z23_z24"},
 	{"type": "landmark", "cell": Vector2i(256, 19), "kind": "clock", "above_floor": 46},
 	{"type": "hush", "cell": Vector2i(257, 19)},
@@ -225,11 +226,13 @@ const DECOR := [
 	{"type": "story", "cell": Vector2i(309, 19), "kind": "stock_cage"},
 	{"type": "hide", "cell": Vector2i(312, 19), "kind": "cage"},
 	{"type": "hide", "cell": Vector2i(307, 19), "kind": "tarp"},
+	{"type": "beam", "cell": Vector2i(299, 17), "w": 2, "h": 4},
 	{"type": "sprite", "cell": Vector2i(313, 19), "name": "valve_wheel", "above_floor": 34},
 	{"type": "pipe", "cell": Vector2i(296, 19), "to_x": 315, "below_ceiling": 10},
 	{"type": "vent", "cell": Vector2i(302, 13)},
 	{"type": "backdoor", "cell": Vector2i(339, 19), "id": "z26_z24", "to": "z24_z26", "tight": true},
 	{"type": "hide", "cell": Vector2i(347, 19), "kind": "cupboard"},
+	{"type": "beam", "cell": Vector2i(341, 17), "w": 2, "h": 4},
 	{"type": "door", "cell": Vector2i(349, 19), "id": "passage_door"},
 	{"type": "checkpoint", "cell": Vector2i(350, 19)},
 	{"type": "line", "cell": Vector2i(351, 19), "id": "doing_so_well"},
@@ -400,6 +403,7 @@ var _landmarks: Array = []
 var _door_busy := false
 var foreground: Node2D
 const BACK_DOOR_SCRIPT := preload("res://scenes/props/back_door.gd")
+const LOW_BEAM_SCRIPT := preload("res://scenes/props/low_beam.gd")
 const HIDING_SCRIPT := preload("res://scenes/props/hiding_spot.gd")
 const LANDMARK_SCRIPT := preload("res://scenes/props/landmark.gd")
 const STORY_SCRIPT := preload("res://scenes/props/story_prop.gd")
@@ -600,6 +604,13 @@ func _place_decor(d: Dictionary) -> void:
 			_place_trigger({"event": "hush"}, Vector2(x + TILE * 0.5, floor_y))
 		"safe":
 			pacing.add_safe_room(x, float(d.to_x) * TILE)
+		"beam":
+			# A low beam (the tiles block; this draws it). cell = the open cell
+			# under its left end (decor can't sit in rock).
+			var lb: Node2D = LOW_BEAM_SCRIPT.new()
+			lb.position = Vector2(cell.x * TILE, cell.y * TILE)
+			lb.size = Vector2(int(d.get("w", 2)) * TILE, int(d.get("h", 4)) * TILE)
+			props.add_child(lb)
 		"pipe":
 			var pipe: Sprite2D = PIPE_SCENE.instantiate()
 			pipe.position = Vector2(x, y)

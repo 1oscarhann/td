@@ -54,7 +54,52 @@ the new bits (see the end of this list).
      (`(tight: it's 2.6 s behind you)`).
    - F4: `DOOR ADRENALINE: N rush(es) this run`.
 
-{{BOT}}
+**Bot report: 12 runs of zone 2 only** (seeds 11, 29, 47, 83, 101-108;
+starting at the top of zone 2, stopping when it climbs out of Z2-6). After a
+door with the Thing behind it, the bot sprints for a spot out of sight of
+that door, like a player who's learned the trick.
+
+| seed | zone 2 catches | escape-door chases | hid in the new spot | safe 20 s later | new-spot hides: it came close and went past / never came close / caught in them |
+|---|---|---|---|---|---|
+| 11 | 3 | 6 | 6 | 6 | 11: 3 / 8 / 0 |
+| 29 | 4 | 11 | 11 | 9 | 13: 3 / 7 / 3 |
+| 47 | 4 | 3 | 3 | 3 | 3: 0 / 2 / 1 |
+| 83 | 0 | 0 | - | - | 0 |
+| 101 | 4 | 4 | 4 | 4 | 6: 4 / 2 / 0 |
+| 102 | 4 | 10 | 10 | 10 | 11: 3 / 8 / 0 |
+| 103 | 0 | 1 | 1 | 1 | 1: 0 / 1 / 0 |
+| 104 | 4 | 3 | 3 | 3 | 5: 1 / 4 / 0 |
+| 105 | 0 | 0 | - | - | 0 |
+| 106 | 0 | 0 | - | - | 0 |
+| 107 | 4 | 9 | 9 | 7 | 17: 7 / 6 / 4 |
+| 108 | 2 | 8 | 8 | 8 | 17: 7 / 10 / 0 |
+
+- **The door fix works.** 55 chases through the three escape doors with the
+  Thing behind. The bot made it into the new spot all 55 times, unseen, and
+  was safe 20 s later 51 times (93%).
+  - The 4 that went wrong: it searched round the spot long enough that the
+    bot's 4 s of breath ran out.
+  - Two of those were an edge case: the Thing was already squeezing into
+    that door when the bot ran through it, so it came out ~1 s behind.
+- **The new spots: 84 hides.** 28 it came close and walked past, 48 it never
+  came close, 8 caught in them (4 the cases above, 4 long hides in a room it
+  kept patrolling).
+- **Zone 2 catches: 29 in 12 runs (2.4 a run). Your target was at most 1 in
+  12: NOT met.** Where they happen:
+  - **18 in the lesson room itself (Z2-4):** 12 hidden in its tarp, 6 in the
+    open. It's the hub (the route crosses it four times) and its only spot is
+    the lesson tarp, 32 px from a door and in sight of all three.
+  - 4 after an escape-door chase (above).
+  - 4 hidden for a long time in a room it kept patrolling (it hears you
+    breathe on some pass).
+  - 3 in the open in Z2-6, no door involved.
+- **A catch with no hiding spot reachable before it came through:** 11, all
+  in Z2-4, when it followed the bot back INTO the lesson room. None through
+  the three escape doors.
+
+The next fix is in the lesson room, not the doors (my suggestion is under
+Decisions to check).
+
 
 ## Earlier: Stalker rework, Phase D (scarier) + the bot report
 
@@ -2271,6 +2316,22 @@ is only how it moves.
 
 ## Decisions to check
 Only open questions. Everything you've answered or that's been fixed is gone.
+
+- **Round 1: hearing no longer counts as "saw you go in"** (unless it's within
+  64 px). Without this, no spot could work: it heard your sprint through the
+  wall and pulled you out. It still comes to where it heard you. Check it
+  doesn't make zone 3 too easy.
+- **Round 1: tight doors (2.6 s) instead of normal door timing on the three
+  escape doors.** Your spec said fix the space and the timing. At normal
+  timing (it's out 0.5-1 s after you get control) a spot 2-3 s away can't
+  work: it hears you sprint, then searches right on top of you for 8-12 s on
+  4 s of breath. Every other door is still 1-1.5 s.
+- **Round 1: the lesson room (Z2-4) is now where zone 2 kills you** (18 of 29
+  bot catches). Its tarp is the spot the lesson teaches you, and it's a trap
+  afterwards: 32 px from a door it uses all the time. My suggestion for 0.1a:
+  - a second spot in Z2-4, round a beam, out of sight of all three doors;
+  - or make Z2-4's own doors tight as well.
+  Your call; I didn't touch the lesson room.
 
 - **The Thing's "bent forward"** is my take on your "spine pressed against the
   ceiling". The game sees it from the front (like your concept art), so
