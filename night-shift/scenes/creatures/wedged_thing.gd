@@ -186,6 +186,10 @@ var _follow_creaked := false
 var _follow_creak_lead := 0.5
 var _next_creak_lead := 0.5
 const LONG_CREAK := 2.0
+## Squeezed lower than this (px) it's bent double, face to the floor, and can't
+## see. Only the low beams by the zone 2 doors are that low (48 px); crouch gaps
+## (32 px) it can't get through at all.
+const BENT_DOUBLE_H := 46.0
 ## Set by a scripted moment: it gives up at the door instead of following.
 var no_follow := false
 
@@ -1400,12 +1404,17 @@ func debug_info() -> Dictionary:
 
 
 ## You got into a hiding spot. Did it see you go in? (You weren't hidden yet:
-## sight works as normal. Hunting you and still tracking you counts.)
+## sight works as normal.) Staring at you (noticed) counts, and so does being
+## right on your heels while it tracks you. Only HEARING you from further off
+## doesn't: break its line of sight, then hide, and it has to come and look
+## (it still comes to where it heard you, and still hears you breathe).
+const HEELS := 64.0
 func _on_player_hiding(spot) -> void:
 	if puppet or state == State.DORMANT or GameState.player == null or _follow_left > 0.0:
 		return                                   # (behind a door it can't see you hide)
 	var p = GameState.player
-	var saw: bool = _sees(p) or state == State.NOTICED or (state == State.CHASE and _perceived)
+	var on_heels: bool = state == State.CHASE and _perceived and absf(p.global_position.x - global_position.x) < HEELS
+	var saw: bool = _sees(p) or state == State.NOTICED or on_heels
 	if saw:
 		spot.seen_going_in = true
 		_set_last_known(spot.global_position)
@@ -1491,6 +1500,8 @@ func _sees(player: Player) -> bool:
 		return player.hiding_spot != null and player.hiding_spot.seen_going_in
 	if _duck_mode != 0:
 		return false            # folded in a doorway, head down: it can't see past its own body
+	if _height() <= BENT_DOUBLE_H:
+		return false            # bent double under a low beam, face to the floor: it only hears
 	var torch_on: bool = GameState.torch != null and GameState.torch.is_on
 	# Hunting you, it keeps you in sight while it has a line to you, light or
 	# not: breaking that line is how you lose it. Unaware in the dark, it only

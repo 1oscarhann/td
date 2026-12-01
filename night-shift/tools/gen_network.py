@@ -203,12 +203,12 @@ d('sprite', X(Z25, 17), 19, name='valve_wheel', above_floor=34)
 d('pipe', X(Z25, 0), 19, to_x=X(Z25, 19), below_ceiling=10)
 d('vent', X(Z25, 6), 13)
 
-Z26 = section('Z2-6', 2, 20, 15, ceil=[(3, 4, 17)])   # a low beam just inside the door
+Z26 = section('Z2-6', 2, 20, 13, ceil=[(3, 4, 17)])   # a low beam just inside the door (tall room: it stands full height in the doorway)
 d('backdoor', X(Z26, 1), 19, id='z26_z24', to='z24_z26')
-d('hide', X(Z26, 8), 19, kind='cupboard')    # behind the beam, ~2 s walk, before the passage door
-d('door', X(Z26, 10), 19, id='passage_door')
-d('checkpoint', X(Z26, 11), 19)
-d('line', X(Z26, 12), 19, id='doing_so_well')
+d('hide', X(Z26, 9), 19, kind='cupboard')    # behind the beam, ~2.3 s walk, before the passage door
+d('door', X(Z26, 11), 19, id='passage_door')
+d('checkpoint', X(Z26, 12), 19)
+d('line', X(Z26, 13), 19, id='doing_so_well')
 d('sprite', X(Z26, 13), 19, name='red_door')
 d('upstairs', X(Z26, 16), 19, trip=1)
 
