@@ -18,6 +18,11 @@ const ON_TEX := preload("res://art/props/lever_on.tres")
 @export var noise_radius := 320.0
 ## Lights out (design doc): flipping it kills the working light with this id.
 @export var kills_light := ""
+## Let go and the pull so far is kept (the Pump Room lever: freeze for a ring).
+@export var keep_progress := false
+
+## Pulling it is loud (the flooded section's creature hears it).
+signal pulling(on: bool)
 
 var requires_two_hands := true
 var is_on := false
@@ -67,14 +72,18 @@ func interact_hold(_by: Node, delta: float) -> void:
 	if not _pulling:
 		_pulling = true
 		AudioDirector.play_at("creak", global_position, -8.0, 0.1, 500.0, 0.6)
+		pulling.emit(true)
 	progress += delta / pull_time
 	if progress >= 1.0:
 		_flip()
 
 
 func interact_release() -> void:
+	if _pulling:
+		pulling.emit(false)
 	_pulling = false
-	progress = 0.0
+	if not keep_progress:
+		progress = 0.0
 
 
 func _flip() -> void:

@@ -580,6 +580,7 @@ func stop_chasing() -> void:
 
 ## Back to the spawn point after the player is caught.
 func reset() -> void:
+	watching_water = false
 	_follow_left = 0.0
 	_follow_door = null
 	visible = true
@@ -793,6 +794,9 @@ func _wake() -> void:
 
 ## Unaware. Wanders, pauses, listens.
 func _patrol(delta: float, lit: bool, player: Player) -> void:
+	if watching_water:
+		_watch_water(delta, player)
+		return
 	if _stop_outside > 0.0:
 		_stop_outside -= delta
 		target_x = global_position.x
@@ -875,6 +879,11 @@ func _chase(delta: float, lit: bool) -> void:
 		_unseen += delta
 	target_x = _go_toward(_last_known)
 	var p = GameState.player
+	if p != null and p.depth_class >= 2 and _route.is_empty() and not _can_get_to(p.global_position):
+		# You went into the water. It won't follow you in: it stops at the
+		# edge and watches.
+		_start_watching()
+		return
 	if _route.is_empty() and not _goal_reachable(_last_known) and _shut_door_toward(_last_known) == null:
 		_cant_reach_t += delta
 		if _cant_reach_t >= CANT_REACH_GIVE_UP:
@@ -893,6 +902,45 @@ func _chase(delta: float, lit: bool) -> void:
 		return
 	if _unseen >= lose_time:
 		_start_search(_last_known, "lost you")
+
+
+## The flooded section: you're in water deeper than your ankles, where it
+## won't go. It stops at the edge of its dry ground nearest you, paces there
+## and watches. It doesn't hunt you while you're out of reach (no chase), but
+## the moment you're back on its side, it's on you.
+var watching_water := false
+var _watch_t := 0.0
+
+
+func _start_watching() -> void:
+	watching_water = true
+	_watch_t = 0.0
+	_cant_reach_t = 0.0
+	_travel_goal = Vector2.INF
+	_route.clear()
+	_enter(State.PATROL)
+	search_reason = "watching you from the edge"
+
+
+func _watch_water(delta: float, player) -> void:
+	_watch_t += delta
+	if player == null:
+		watching_water = false
+		return
+	var in_water: bool = player.depth_class >= 2
+	var near := absf(player.global_position.x - global_position.x) < 900.0
+	if not in_water or not near:
+		watching_water = false
+		search_reason = ""
+		if _can_get_to(player.global_position) and near and not player.is_hidden:
+			_notice(player.global_position, "saw", "waited for you at the edge")
+		return
+	# Pace along the edge nearest you, facing you.
+	var toward := signf(player.global_position.x - global_position.x)
+	var edge := (_patrol_max - 10.0) if player.global_position.x > global_position.x else (_patrol_min + 10.0)
+	target_x = edge - toward * (10.0 + sin(_watch_t * 0.7) * 10.0)
+	if absf(target_x - global_position.x) < 3.0 and toward != 0.0:
+		dir = int(toward)
 
 
 ## Within reach: it winds up (rears back, blades up), then throws itself at
@@ -1310,6 +1358,8 @@ func debug_info() -> Dictionary:
 	var words := {State.DORMANT: "Asleep", State.PATROL: "Patrolling", State.NOTICED: "Noticed you",
 			State.CHASE: "Chasing", State.FROZEN: "Frozen (lit)", State.SEARCH: "Searching"}
 	var st: String = words[state]
+	if watching_water:
+		st = "Watching you (at the water's edge, won't go in)"
 	if state == State.CHASE and _anger >= 2:
 		st = "Enraged"
 	var can_see := false
@@ -1461,6 +1511,8 @@ func _over_hidden_player(player) -> bool:
 func _on_noise(origin: Vector2, radius: float) -> void:
 	if puppet or state == State.DORMANT or state == State.FROZEN or state == State.NOTICED or _follow_left > 0.0:
 		return
+	if watching_water:
+		return                  # it knows where you are: out there, where it won't go
 	if _ear().distance_to(origin) > radius:
 		return
 	var kind := GameState.last_noise_kind

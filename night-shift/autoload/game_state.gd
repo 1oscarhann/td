@@ -66,6 +66,8 @@ var false_alarms := 0
 var last_noise_kind := ""
 ## The level's pacing director (set by Pacing itself).
 var pacing = null
+## The flooded section's water (scenes/levels/flood.gd), if there is any.
+var flood = null
 
 
 ## The encounter gate: may a scripted encounter fire now? (See Pacing.)

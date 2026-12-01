@@ -49,6 +49,8 @@ var is_on := false
 var available := true
 
 var _forced_dir := Vector2.ZERO
+## Chest deep: you hold it up out of the water, and it can't point down into it.
+var hold_high := false
 ## target (Node) -> {"lit": bool, "time": float, "total": float}
 var _lit: Dictionary = {}
 var _flicker_left := 0.0
@@ -163,6 +165,8 @@ func _aim(delta: float) -> void:
 	if dir.length_squared() < 0.01:
 		return
 	var want := dir.angle()
+	if hold_high and sin(want) > 0.05:
+		want = atan2(0.05, cos(want))          # no lower than (just under) level
 	# Your hand isn't steady down here, and it gets worse the more scared you are.
 	var shake := 0.006 + 0.03 * GameState.tension
 	want += (sin(_t * 7.3) * 0.6 + sin(_t * 13.1 + 1.3) * 0.4) * shake

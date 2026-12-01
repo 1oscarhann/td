@@ -267,6 +267,7 @@ func _load_files() -> void:
 func _build_library() -> void:
 	_streams["click"] = _to_wav(_synth_click())
 	_streams["key_back"] = _to_wav(_synth_key_back())
+	_streams["drain"] = _to_wav(_synth_drain())
 	_streams["step"] = _to_wav(_synth_step())
 	_streams["creak"] = _to_wav(_synth_creak())
 	_streams["creak_long"] = _to_wav(_synth_creak_long())
@@ -372,6 +373,26 @@ func _synth_click() -> PackedFloat32Array:
 	for i in s.size():
 		var t := float(i) / RATE
 		s[i] = (sin(TAU * 2300.0 * t) * 0.5 + _noise() * 0.5) * exp(-t * 170.0) * 0.6
+	return s
+
+
+## A channel draining: a deep, rising gurgle and the rush of water, 4 s.
+func _synth_drain() -> PackedFloat32Array:
+	var dur := 4.2
+	var s := _buffer(dur)
+	var lp := 0.0
+	var lp2 := 0.0
+	var phase := 0.0
+	for i in s.size():
+		var t := float(i) / RATE
+		var n := _noise()
+		lp += (n - lp) * 0.04
+		lp2 += (lp - lp2) * 0.2
+		var f := 45.0 + 25.0 * t / dur + 12.0 * sin(TAU * 3.1 * t)
+		phase = fposmod(phase + f / RATE, 1.0)
+		var glug := sin(TAU * phase) * maxf(0.0, sin(TAU * 1.7 * t + sin(TAU * 0.6 * t) * 2.0))
+		var env := smoothstep(0.0, 0.4, t) * (1.0 - smoothstep(dur - 1.0, dur, t))
+		s[i] = (lp2 * 2.4 + glug * 0.35) * env * 0.6
 	return s
 
 

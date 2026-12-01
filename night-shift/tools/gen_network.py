@@ -266,10 +266,10 @@ d('vent', X(C1, 12), 16)
 d('spiders', X(C1, 12), 16, count=2)
 d('leg', X(C1, 12), 16)
 d('hang', X(C1, 16), 16, name='pump_nozzle')
-d('backdoor', X(C1, 19), 19, id='c1_c2', to='c2_c1')
+d('backdoor', X(C1, 19), 19, id='c1_f1', to='f1_c1')        # on into the flooded section
 
 C2 = section('C2', 3, 22, 13)
-d('backdoor', X(C2, 1), 19, id='c2_c1', to='c1_c2')
+d('backdoor', X(C2, 1), 19, id='c2_f5', to='f5_c2')         # back from the flooded section's far side
 d('monitor', X(C2, 6), 19)
 d('sprite', X(C2, 9), 19, name='red_door')
 d('sprite', X(C2, 10), 19, name='valve_wheel', above_floor=30)
@@ -330,6 +330,62 @@ d('trigger', X(D4, 28), 19, event='ending')
 # A hidden test arena (no doors, never visited): a long 64 px corridor running
 # into a big room, for the AI tests' distances. Not part of the game.
 TEST = section('TEST', 3, 130, 11, ceil=[(0, 59, 16)])
+
+
+# ---------------------------------------------------------------- zone 3b: the flooded section
+# Between C1 and C2 (the doors are retargeted). The one place the torch rule
+# breaks: light doesn't go through water, and something lives under it.
+# F1 the Edge, F2 the Pool, F4 the Channel and F5 the Far Side are one long
+# space (no rock between them); F3 the Pump Room is off the Pool, through a
+# door on a shelf. Depths (flood.gd): the Pool's surface is at y 330: its
+# floor (row 21, y 352) is waist deep (22 px), its shelves (row 20, y 336)
+# ankle deep (6 px); the Edge (row 19, y 320) is dry. The Channel is full to
+# its roof until the Pump Room lever drains it to y 320: chest deep (32 px).
+def section_next(sid, zone, w, top, prev, **kw):
+    assert prev['x1'] == width()
+    extend(w)
+    return section(sid, zone, w, top, x0=prev['x1'], **kw)
+
+
+F1 = section('F1', 3, 14, 13, floors=[(10, 11, 20), (12, 13, 21)])
+d('backdoor', X(F1, 1), 19, id='f1_c1', to='c1_f1')
+d('checkpoint', X(F1, 3), 19)
+d('hush', X(F1, 5), 19)
+d('sign', X(F1, 8), 17, text='fuse box >')        # pointing into the water
+d('landmark', X(F1, 6), 19, kind='bucket')
+d('tube', X(F1, 4), 13)
+F2 = section_next('F2', 3, 48, 13, F1, floor=21,
+                  floors=[(8, 10, 20), (20, 22, 20), (33, 35, 20), (43, 47, 20)])
+F4 = section_next('F4', 3, 20, 18, F2, floor=21)
+F5 = section_next('F5', 3, 14, 13, F4, floor=19, floors=[(0, 1, 21), (2, 3, 20)])
+d('water_body', X(F1, 10), 20, id='pool', to_x=F2['x1'], surface=330)
+d('water_body', F4['x0'], 21, id='channel', to_x=X(F5, 4), surface=320, full=288)
+# The Pool: shelves to rest on, landmarks poking out of the black.
+d('pipe', X(F2, 2), 20, to_x=X(F2, 7), above_floor=10)
+d('sprite', X(F2, 9), 20, name='valve_wheel', above_floor=24)
+d('flood_prop', X(F2, 15), 21, kind='fallen_shelf')
+d('flood_prop', X(F2, 21), 20, kind='box_stack')
+d('flood_prop', X(F2, 27), 21, kind='float_box', id='box_a')
+d('flood_prop', X(F2, 30), 21, kind='crisp_packet')
+d('pipe', X(F2, 32), 20, to_x=X(F2, 37), above_floor=26)
+d('flood_prop', X(F2, 35), 20, kind='hivis', above_floor=30)   # snagged on the pipe
+d('flood_prop', X(F2, 39), 21, kind='float_box', id='box_b')
+d('flood_prop', X(F2, 24), 21, kind='sunk_torch')
+d('backdoor', X(F2, 45), 20, id='f2_f3', to='f3_f2')
+d('tube', X(F2, 12), 13)
+d('tube', X(F2, 40), 13)
+# The Channel: narrow, low, full until it's drained.
+d('flood_prop', X(F4, 10), 21, kind='float_box', id='box_c')
+# The Far Side: dry steps up, the door on to C2.
+d('checkpoint', X(F5, 6), 19)
+d('backdoor', X(F5, 11), 19, id='f5_c2', to='c2_f5')
+# The Pump Room: waist deep, the lever just above the waterline.
+F3 = section('F3', 3, 16, 13, floor=21, floors=[(0, 2, 20)])
+d('backdoor', X(F3, 1), 20, id='f3_f2', to='f2_f3', look='metal')
+d('water_body', F3['x0'], 20, id='pump', to_x=F3['x1'], surface=330)
+d('flood_lever', X(F3, 10), 21, id='drain_channel')
+d('sprite', X(F3, 13), 21, name='valve_wheel', above_floor=40)
+d('pipe', X(F3, 3), 21, to_x=X(F3, 15), below_ceiling=12)
 
 extend(SEP)
 

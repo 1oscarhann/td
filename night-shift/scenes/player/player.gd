@@ -72,6 +72,10 @@ var _yank_dir := 1.0             # away from what's dragging you
 var pull_speed := 0.0
 var stamina := 0.0
 var exhausted := false
+## The flooded section: how deep the water is at your feet (px) and its class
+## (Flood.Depth: 0 dry, 1 ankle, 2 waist, 3 chest).
+var water_depth := 0.0
+var depth_class := 0
 ## Going through a door is free, and the rush gives you back ADRENALINE of
 ## your stamina (at most once every ADRENALINE_CD s).
 const ADRENALINE := 0.15
@@ -132,6 +136,7 @@ func _ready() -> void:
 
 func _physics_process(delta: float) -> void:
 	_measure_room()
+	_update_water()
 	adrenaline_cd = maxf(0.0, adrenaline_cd - delta)
 	if input_locked:
 		_locked_move(delta)
@@ -379,7 +384,7 @@ func snap_camera() -> void:
 
 func _ground_move(delta: float) -> void:
 	var dir := Input.get_axis("move_left", "move_right")
-	var wants_run := Input.is_action_pressed("run") and absf(dir) > 0.1 and not crouching
+	var wants_run := Input.is_action_pressed("run") and absf(dir) > 0.1 and not crouching and depth_class < 2
 	running = wants_run and not exhausted
 	jogging = wants_run and exhausted
 	_update_stamina(delta)
@@ -394,6 +399,8 @@ func _ground_move(delta: float) -> void:
 		speed = jog_speed
 	if GameState.changed:
 		speed *= 0.72   # near the end: slower, stiffer. Never explained.
+	if depth_class >= 2:
+		speed *= [1.0, 1.0, 0.6, 0.4][depth_class]   # wading: waist 60%, chest 40%
 	velocity.x = move_toward(velocity.x, dir * speed, acceleration * delta)
 	velocity.y += gravity * delta
 	if absf(dir) > 0.1:
@@ -482,6 +489,19 @@ func _locked_move(delta: float) -> void:
 	move_and_slide()
 
 
+## The flooded section: how deep you're standing (Flood).
+func _update_water() -> void:
+	var fl = GameState.flood
+	if fl == null:
+		water_depth = 0.0
+		depth_class = 0
+	else:
+		water_depth = fl.depth_at(global_position)
+		depth_class = fl.depth_class(global_position)
+	if torch != null:
+		torch.hold_high = depth_class >= 3     # chest deep: held up out of the water
+
+
 ## Through a door (TestLevel.use_door, after the fade): +15% stamina, once per 10 s.
 func door_adrenaline() -> bool:
 	if adrenaline_cd > 0.0:
@@ -495,6 +515,8 @@ func door_adrenaline() -> bool:
 
 
 func _update_stamina(delta: float) -> void:
+	if depth_class >= 2:
+		return              # waist or chest deep: it neither drains nor comes back
 	if running:
 		stamina = maxf(stamina - delta, 0.0)
 		if stamina <= 0.0:
@@ -560,7 +582,7 @@ func _update_idle(delta: float) -> void:
 # ------------------------------------------------------------------------ crouch
 
 func _update_crouch() -> void:
-	var wants := Input.is_action_pressed("crouch") and not climbing
+	var wants := Input.is_action_pressed("crouch") and not climbing and depth_class < 2
 	if wants and not crouching:
 		_set_crouch(true)
 	elif not wants and crouching and _has_headroom():
