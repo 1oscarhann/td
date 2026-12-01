@@ -3,12 +3,20 @@ extends Node
 ##
 ## The only entry point is `say(line_id)`. Lines live in data/narrator_lines.json:
 ##   "line_id": {
-##     "text": "lowercase, no punctuation, short",
+##     "text": "lowercase, short (a full stop is a beat, never shown)",
+##     "voice": "W" or "T",  # W the worker, T the Thing imitating the worker
+##                           # (see BottomText; never named in the game)
 ##     "priority": 0-3,   # >= QUEUE_MIN_PRIORITY waits in a queue when the voice is busy
-##     "once": true,      # rule 16: never repeat in one playthrough (default true)
+##     "once": true,      # never repeat in one playthrough (default true)
 ##     "min_gap": 20,     # optional: override the global cooldown for this line
-##     "max_wait": 12     # optional: seconds it may sit in the queue before going stale
+##     "max_wait": 12,    # optional: seconds it may sit in the queue before going stale
+##     "interrupt_by": id,      # optional: cut off mid-line (after "interrupt_after"
+##     "interrupt_after": 1.0,  #   s, default 1), erased fast, replaced by that line
+##     "strike_by": id,         # optional: struck through once typed, that line underneath
+##     "pre_silence": 2.0,      # optional: the world goes quiet this long before it types
+##     "hold": 6.0              # optional: hold on screen this long (else by length)
 ##   }
+## The lines a sequence brings in (interrupt_by / strike_by) ignore the cooldown.
 ##
 ## Rules enforced here (see design doc, "Bottom text"):
 ##  - rare: one global cooldown, never two lines within `global_cooldown` seconds
@@ -33,7 +41,20 @@ var _queue: Array = []          # [{id, priority, expires}], highest priority fi
 var _last_start := -1000.0
 var _busy := false
 var _current := ""
-var _display = null             # BottomText (duck typed: show_line(), line_done)
+var _display = null             # BottomText (type_line, erase_row, strike_row, hold_and_fade)
+
+## For F3: the last line said, and in which voice.
+var last_id := ""
+var last_text := ""
+var last_voice := ""
+## Zone 4: how far the two voices have run into each other (0..1).
+var blend := 0.0:
+	set(v):
+		blend = clampf(v, 0.0, 1.0)
+		if _display != null and is_instance_valid(_display):
+			_display.blend = blend
+## Optional: returns the ids of lines whose triggers are armed right now (F3).
+var armed_provider: Callable
 
 
 func _ready() -> void:
@@ -79,13 +100,42 @@ func cooldown_left() -> float:
 	return maxf(0.0, global_cooldown - (_now() - _last_start))
 
 
+## Its voice ("W" or "T"), for tests and F3.
+func voice_of(id: String) -> String:
+	return str(_lines.get(id, {}).get("voice", "W"))
+
+
+func text_of(id: String) -> String:
+	return str(_lines.get(id, {}).get("text", ""))
+
+
+func line_ids() -> Array:
+	return _lines.keys()
+
+
+## F3: the last line and its voice, the cooldown, what's queued and armed.
+func debug_line() -> String:
+	var q := PackedStringArray()
+	for e in _queue:
+		q.append(str(e.id))
+	var armed: Array = armed_provider.call() if armed_provider.is_valid() else []
+	return "VOICE: last %s%s   cooldown %.0f s%s   blend %.1f\n  armed: %s%s" % [
+		("[%s] \"%s\"" % [last_voice, last_text]) if last_id != "" else "none",
+		" (speaking)" if _busy else "",
+		cooldown_left(), ("   queued: " + ", ".join(q)) if q.size() > 0 else "",
+		blend, ", ".join(armed) if armed.size() > 0 else "none",
+		("   (%d said)" % _played.size())]
+
+
 ## Called by BottomText when it enters the tree.
 func register_display(display) -> void:
 	# A new screen (scene change) mid-line: the old display is gone, so the
 	# line it was showing will never report done. Don't stay busy forever.
 	_busy = false
 	_current = ""
+	_seq += 1
 	_display = display
+	display.blend = blend
 	if not display.line_done.is_connected(_on_line_done):
 		display.line_done.connect(_on_line_done)
 
@@ -97,6 +147,11 @@ func reset() -> void:
 	_busy = false
 	_current = ""
 	_last_start = -1000.0
+	_seq += 1
+	last_id = ""
+	last_text = ""
+	last_voice = ""
+	blend = 0.0
 
 
 # ---------------------------------------------------------------------- internals
@@ -123,19 +178,78 @@ func _can_speak(line: Dictionary) -> bool:
 	return _now() - _last_start >= gap
 
 
+var _seq := 0
+
 func _speak(id: String) -> void:
-	_played[id] = true
+	_seq += 1
+	var seq := _seq
 	_busy = true
 	_current = id
 	_last_start = _now()
-	var text: String = _lines[id].text
-	line_started.emit(id, text)
-	if _display != null and is_instance_valid(_display):
-		_display.show_line(text, _glitch_amount())
-	else:
+	var line: Dictionary = _lines[id]
+	if line.has("pre_silence"):
+		# The world goes quiet first (the title drop).
+		var hush := float(line.pre_silence) + float(line.get("hold", 4.0))
+		AudioDirector.hush_drone(hush)
+		if GameState.get("pacing") != null and GameState.pacing != null:
+			GameState.pacing.hush(hush, false)
+		await get_tree().create_timer(float(line.pre_silence)).timeout
+		if seq != _seq:
+			return
+	_mark(id)
+	var hold := float(line.get("hold", -1.0))
+	if _display == null or not is_instance_valid(_display):
 		# No BottomText in the scene (e.g. running a test scene): log it instead.
-		print("[narrator] ", text)
-		get_tree().create_timer(3.0).timeout.connect(_on_line_done)
+		print("[narrator %s] %s" % [voice_of(id), line.text])
+		for key in ["interrupt_by", "strike_by"]:
+			if line.has(key) and _lines.has(line[key]):
+				_mark(str(line[key]))
+				print("[narrator %s] %s" % [voice_of(line[key]), _lines[line[key]].text])
+		get_tree().create_timer(3.0).timeout.connect(func(): if seq == _seq: _on_line_done())
+		return
+	var d = _display
+	var run: int = d.begin()
+	if line.has("interrupt_by") and _lines.has(line.interrupt_by):
+		# Cut off mid-word, wiped, and the other voice takes over.
+		var other: String = line.interrupt_by
+		if not await d.type_line(0, line.text, voice_of(id), float(line.get("interrupt_after", 1.0))):
+			return
+		if not await d.erase_row(0, true):
+			return
+		_mark(other)
+		if not await d.type_line(0, _lines[other].text, voice_of(other)):
+			return
+		hold = float(_lines[other].get("hold", hold))
+	elif line.has("strike_by") and _lines.has(line.strike_by):
+		# Typed, a beat, struck through; the other voice underneath.
+		var other: String = line.strike_by
+		if not await d.type_line(0, line.text, voice_of(id)):
+			return
+		await get_tree().create_timer(0.7).timeout
+		if not is_instance_valid(d) or not d.is_current(run):
+			return
+		if not await d.strike_row(0, 0.3):
+			return
+		_mark(other)
+		if not await d.type_line(1, _lines[other].text, voice_of(other)):
+			return
+		hold = maxf(hold, 3.5)
+	else:
+		if not await d.type_line(0, line.text, voice_of(id)):
+			return
+	if not is_instance_valid(d) or not d.is_current(run):
+		return
+	if await d.hold_and_fade(hold) and seq == _seq:
+		_on_line_done()
+
+
+## Said: never again this playthrough, and it's the last line (F3).
+func _mark(id: String) -> void:
+	_played[id] = true
+	last_id = id
+	last_text = str(_lines[id].text)
+	last_voice = voice_of(id)
+	line_started.emit(id, last_text)
 
 
 func _on_line_done() -> void:
@@ -150,15 +264,6 @@ func _is_queued(id: String) -> bool:
 		if q.id == id:
 			return true
 	return false
-
-
-## Later zones: the text starts to glitch (a letter swaps, then swaps back).
-func _glitch_amount() -> float:
-	if GameState.zone >= 4:
-		return 0.6
-	if GameState.zone == 3:
-		return 0.25
-	return 0.0
 
 
 func _now() -> float:

@@ -179,8 +179,8 @@ func _debug_text() -> String:
 					where = "next zone" if level.descent.can_go_deeper() else "sealed"
 				doors.append("%s -> %s%s" % [d.door_id, where, " (tight: it's %.1f s behind you)" % WedgedThing.TIGHT_DOOR if d.tight else ""])
 		lines.append("SECTION %s (zone %d)  doors: %s" % [sec.id, int(sec.zone), ", ".join(doors) if doors.size() > 0 else "none"])
-	lines.append("torch %s  narrator cd %.0fs" % ["on" if player.torch.is_on else "off",
-			Narrator.cooldown_left()])
+	lines.append("torch %s" % ["on" if player.torch.is_on else "off"])
+	lines.append("[color=#d8c8a0]%s[/color]" % Narrator.debug_line())
 	if SaveStates.ENABLED:
 		lines.append("[color=#9fd89f]%s[/color]" % SaveStates.debug_line())
 	if player.is_hidden and player.hiding_spot != null:

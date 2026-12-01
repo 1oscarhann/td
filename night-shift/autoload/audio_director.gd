@@ -266,6 +266,7 @@ func _load_files() -> void:
 ## ones that are synth on purpose (UI click, fridge hum, drone...).
 func _build_library() -> void:
 	_streams["click"] = _to_wav(_synth_click())
+	_streams["key_back"] = _to_wav(_synth_key_back())
 	_streams["step"] = _to_wav(_synth_step())
 	_streams["creak"] = _to_wav(_synth_creak())
 	_streams["creak_long"] = _to_wav(_synth_creak_long())
@@ -371,6 +372,17 @@ func _synth_click() -> PackedFloat32Array:
 	for i in s.size():
 		var t := float(i) / RATE
 		s[i] = (sin(TAU * 2300.0 * t) * 0.5 + _noise() * 0.5) * exp(-t * 170.0) * 0.6
+	return s
+
+
+## The bottom text's backspace: a soft, dull key tap (no tone: never a beep).
+func _synth_key_back() -> PackedFloat32Array:
+	var s := _buffer(0.03)
+	var lp := 0.0
+	for i in s.size():
+		var t := float(i) / RATE
+		lp += (_noise() - lp) * 0.35
+		s[i] = lp * exp(-t * 220.0) * 0.7
 	return s
 
 
