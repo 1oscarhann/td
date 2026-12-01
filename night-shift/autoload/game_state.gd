@@ -68,6 +68,11 @@ var last_noise_kind := ""
 var pacing = null
 ## The flooded section's water (scenes/levels/flood.gd), if there is any.
 var flood = null
+## The flooded section's stats this run.
+var flood_water_time := 0.0
+var flood_rings_survived := 0
+var flood_caught_moving := 0
+var flood_deaths := 0
 
 
 ## The encounter gate: may a scripted encounter fire now? (See Pacing.)
@@ -109,6 +114,10 @@ func reset_run() -> void:
 	cable_grabs = 0
 	thing_stalking = false
 	long_creak = 0
+	flood_water_time = 0.0
+	flood_rings_survived = 0
+	flood_caught_moving = 0
+	flood_deaths = 0
 	checkpoint = Vector2.ZERO
 	player = null
 	torch = null

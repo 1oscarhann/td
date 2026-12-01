@@ -32,6 +32,7 @@ extends Node2D
 ## LOSE_TIME, the edge circling after EDGE_TIME.
 
 signal pinged(x: float)
+signal ring_reached_player(moving: bool)
 
 enum State { DRIFTING, SUSPICIOUS, HUNTING, STRIKE, LOSING }
 
@@ -76,6 +77,13 @@ var _heard_at := 0.0
 var _water_t := 0.0                    # how long you've been in the water this crossing
 ## What the last ring that reached you found (F3): "", "moving", "still".
 var last_ring_result := ""
+## Hunting on fresh information: its last ring found you moving. After a ring
+## goes through you still, it isn't sure: it circles where you were and won't
+## strike until a ring finds you moving again.
+var _fresh := false
+## Beats (FloodDirector): the first crossing is calm (pings further apart),
+## from mid-pool on they come faster.
+var gap_scale := 1.0
 ## Stats (GameState / F4).
 var rings_survived := 0
 var times_caught_moving := 0
@@ -91,6 +99,8 @@ func _ready() -> void:
 
 
 func reset() -> void:
+	_fresh = false
+	lever_pulling = false
 	state = State.DRIFTING
 	body = _home_body
 	x = _home
@@ -186,8 +196,10 @@ func _process(delta: float) -> void:
 				_edge = true
 				_edge_t = 0.0
 				_enter(State.LOSING)
-			elif dist < STRIKE_RANGE + 6.0 and absf(target - px) < 40.0:
+			elif _fresh and dist < STRIKE_RANGE + 6.0 and absf(target - px) < 40.0:
 				_start_strike()
+			elif not _fresh and absf(target - x) < 6.0:
+				target = _lost_at + sin(_state_t * 2.0) * 24.0     # not sure: circling
 			elif _state_t > HUNT_MAX:
 				_enter(State.LOSING)
 		State.STRIKE:
@@ -228,7 +240,7 @@ func _ping() -> void:
 		gap = PING_GAP_HUNTING
 	# Pressure: longer in the water and closer: faster.
 	var pr := pressure()
-	_next_ping = randf_range(gap.x, gap.y) * lerpf(1.0, 0.55, pr)
+	_next_ping = randf_range(gap.x, gap.y) * lerpf(1.0, 0.55, pr) * gap_scale
 	if fl.is_full(body):
 		return
 	var pl = AudioDirector.play_at("ping", Vector2(x, _surface() + 12.0), -6.0, 0.08, 900.0, 0.9)
@@ -262,8 +274,9 @@ func _update_rings(delta: float, fl, p) -> void:
 		var r: Dictionary = fl.rings[i]
 		var before := float(r.radius)
 		r.radius = before + RING_SPEED * delta
-		r.alpha = clampf(0.9 * (1.0 - float(r.radius) / RING_MAX), 0.0, 0.9)
-		if float(r.radius) >= RING_MAX:
+		var rmax := float(r.get("max", RING_MAX))
+		r.alpha = clampf(0.9 * (1.0 - float(r.radius) / rmax), 0.0, 0.9)
+		if float(r.radius) >= rmax:
 			fl.rings.remove_at(i)
 			continue
 		# Things floating in its path bump as it passes.
@@ -283,8 +296,11 @@ func _update_rings(delta: float, fl, p) -> void:
 
 
 func _ring_reached(p) -> void:
-	var moving: bool = absf(p.velocity.x) > MOVE_THRESHOLD
+	# Hauling on the Pump Room lever counts as moving.
+	var moving: bool = absf(p.velocity.x) > MOVE_THRESHOLD or (p.interacting and lever_pulling)
 	last_ring_result = "moving" if moving else "still"
+	_fresh = moving
+	ring_reached_player.emit(moving)
 	if moving:
 		times_caught_moving += 1
 		_set_target(p.global_position.x)
@@ -418,6 +434,32 @@ func _strike(delta: float, p) -> void:
 		p.input_locked = false
 		notice_why = "pulled you under"
 		GameState.player_caught.emit(self)
+
+
+## The Pump Room lever: pulling it is loud. It hunts you, fast, wherever it is.
+var lever_pulling := false
+
+func on_lever(pulling: bool) -> void:
+	lever_pulling = pulling
+	if not pulling or state == State.STRIKE:
+		return
+	var p = GameState.player
+	if p == null:
+		return
+	# It heard the lever: it comes, hunting, pinging fast. It only knows
+	# exactly where you are once a ring catches you hauling on it.
+	_set_target(p.global_position.x)
+	if state != State.HUNTING:
+		_fresh = false
+		_enter(State.HUNTING)
+		_wet_click_t = 0.0
+		_next_ping = minf(_next_ping, randf_range(PING_GAP_HUNTING.x, PING_GAP_HUNTING.y))
+
+
+## A ring that carries further than usual (the teaching ping: right across the Pool).
+func add_big_ring(max_r: float) -> void:
+	add_ring()
+	GameState.flood.rings[-1]["max"] = max_r
 
 
 ## For the death log and F3 (the Thing has one too).

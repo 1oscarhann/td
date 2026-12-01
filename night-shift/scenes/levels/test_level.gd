@@ -372,6 +372,7 @@ const VOICE_SCRIPT := preload("res://scenes/levels/voice_director.gd")
 const FLOOD_SCRIPT := preload("res://scenes/levels/flood.gd")
 const FLOOD_PROP_SCRIPT := preload("res://scenes/props/flood_prop.gd")
 const WATER_CREATURE_SCRIPT := preload("res://scenes/creatures/water_creature.gd")
+const FLOOD_DIRECTOR_SCRIPT := preload("res://scenes/levels/flood_director.gd")
 const ZONE_REVERB := {0: [0.25, 0.08], 1: [0.45, 0.15], 2: [0.75, 0.28], 3: [0.95, 0.4], 4: [0.6, 0.32]}
 
 const PANEL_SCENE := preload("res://scenes/props/boarded_panel.tscn")
@@ -419,6 +420,7 @@ var voice: Node
 ## The flooded section's water (flood.gd), and what lives in it.
 var flood: Node2D
 var water_creature: Node2D
+var flood_director: Node
 ## "Silence is a tool. Drop the ambience completely before key moments."
 ## When the Thing is this close, the hum and drips go: all that's left is it.
 const SILENCE_RADIUS := 240.0
@@ -479,6 +481,13 @@ func _ready() -> void:
 	flesh_back.tile_set = tile_set
 	flesh_walls.tile_set = tile_set
 	_build()
+	flood_director = FLOOD_DIRECTOR_SCRIPT.new()
+	flood_director.name = "FloodDirector"
+	flood_director.level = self
+	flood_director.flood = flood
+	flood_director.creature = water_creature
+	add_child(flood_director)
+	flood_director.setup()
 	act0.setup(_tasks, panel, _after_power)
 	act0.door_x = _door_pos.x
 	ambience.stream = AudioDirector.get_stream("hum")
