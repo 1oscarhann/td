@@ -8,8 +8,60 @@ It lives in project.godot (`application/config/version`).
 | build | what's in it |
 |---|---|
 | 0.1 | Round 1: zone 2 fairness (spots behind beams, tight doors, door adrenaline, the one-time slow creak) |
+| 0.2 | The bottom text revamp: two voices (W and T), the new script |
 
-## Test this first: Build 0.1, Round 1 (zone 2 fairness)
+## Test this first: Build 0.2, the bottom text revamp
+
+**Don't read the script first.** Play it cold and see if you work out the two
+voices on your own: that's the whole idea. Then come back to this list.
+
+1. **Two voices, never named:**
+   - **W (the worker):** types like a person. Uneven speed, the odd pause
+     mid-line, and about 1 line in 4 has a typo that gets backspaced and
+     fixed.
+   - **T (the Thing, imitating the worker):** types perfectly. An even 55 ms
+     a letter, a hair wider (+1 px a letter) and a touch brighter, and now
+     and then a single letter flickers wrong for one frame.
+   - T's lines are always lies. It should be subtle: you notice it on the
+     second or third lie, not the first.
+2. **Presentation:**
+   - lowercase, the pixel font, near the bottom;
+   - a faint hiss while it types, no beeps, a soft key tap on backspaces;
+   - a full stop in the script is a beat in W's typing, never shown.
+3. **The interruption** (zone 3, hidden with it still in the room): T starts
+   "you can come out now". About a second in, mid-word, it's wiped in a
+   rattle of backspaces and W types "don't".
+4. **The strikethrough** (Round 2's Channel, coming in 0.3): T "you're nearly
+   there" gets a line drawn through it, left to right, and W "don't stop"
+   appears underneath. The render strip shows it now.
+5. **Zone 4:**
+   - "it's warm down here" is the title drop: 2 s of silence first, a 6 s
+     hold.
+   - "we're nearly there" (the first "we") starts the blend: W's typing
+     evens out and stops making typos, T's letters start to drift.
+   - The last sign gets T "follow the signs", then W "there isn't a fuse
+     box", "there never was", and the last line before the ending is T
+     "you're alone tonight".
+6. **The script:** every trigger is as you described it. The old lines are
+   gone, including "stay low", "don't stand under it", "the switch is loud",
+   "you're doing so well" and every duplicate "it can see you".
+   - "there's a fuse box downstairs" now plays at the boarded panel (it used
+     to play in the shop).
+   - The voice no longer teaches the Cable ("light" is gone).
+7. **Reactive lines,** at most 4 a playthrough:
+   - "you've been here a while": still 40 s
+   - "why are you running": running half the time
+   - "stop checking": the CCTV 4+ times
+   - "you like it under there": under shelves twice
+   - "not that one": died to a Lure, said at the next real light
+   - T "again": died twice in the same spot
+8. **F3:**
+   - `VOICE: last [W/T] "..."`, the cooldown, the queue and the blend;
+   - `armed:` lists the lines whose triggers are live right now.
+
+Render strip: `voice_strip.png` and `voice_clip.mp4` (sent with this build).
+
+## Earlier: Build 0.1, Round 1 (zone 2 fairness)
 
 Start a new run, or F9 a savestate from before the hiding lesson. F3 shows
 the new bits (see the end of this list).
@@ -2316,6 +2368,21 @@ is only how it moves.
 
 ## Decisions to check
 Only open questions. Everything you've answered or that's been fixed is gone.
+
+- **Bottom text: full stops.** Your script has lines like "crisps on the
+  left. always the left", but the rule says no full stops. I show no dot: W
+  pauses 0.3-0.6 s there instead, like someone finishing a thought. (T has no
+  full stops in its lines.)
+- **"it's started now"** plays about 20 s after "see. it walks past" (the
+  global cooldown holds it), not right as it's let loose. It lands better
+  once it's had time to start following you.
+- **"it's gone" (T)** fires when:
+  - the Thing is within ~260 px and hunting or searching;
+  - you had it on screen in the last 5 s and now it's off screen or behind a
+    door coming after you.
+- **The reactive cap is 4** (you said 3-5).
+- **The old zone 3-4 glitch is gone** (random letter swaps on every line). It
+  would have muddied the W/T tell. Zone 4's blend replaces it.
 
 - **Round 1: hearing no longer counts as "saw you go in"** (unless it's within
   64 px). Without this, no spot could work: it heard your sprint through the
