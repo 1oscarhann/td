@@ -22,6 +22,31 @@ func _ready() -> void:
 	move_child(_hide_view, 0)          # under the fade: death still goes black over it
 	_debug_rich = _make_overlay(Vector2(4, 4), 372.0)
 	_pacing_rich = _make_overlay(Vector2(640 - 4 - 188, 4), 188.0)
+	_make_build_tag()
+
+
+## Testing only: the build number in the bottom-right corner, over everything
+## (even the black of a death), so a screenshot always says which build it is.
+## "Build 0.N" for a round; a bug-fix build of it adds a letter: 0.Na, 0.Nb...
+## Set in project.godot (application/config/version).
+func _make_build_tag() -> void:
+	var l := Label.new()
+	l.name = "BuildTag"
+	l.text = build_name()
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	l.position = Vector2(640 - 4 - 120, 360 - 14)
+	l.size = Vector2(120, 12)
+	l.add_theme_font_size_override("font_size", 9)
+	l.add_theme_color_override("font_color", Color(0.86, 0.86, 0.8, 0.5))
+	l.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.8))
+	l.add_theme_constant_override("shadow_offset_x", 1)
+	l.add_theme_constant_override("shadow_offset_y", 1)
+	add_child(l)                       # last child: drawn over the fade too
+
+
+static func build_name() -> String:
+	return "Build %s" % str(ProjectSettings.get_setting("application/config/version", "0"))
 
 
 func _make_overlay(pos: Vector2, width: float) -> RichTextLabel:
