@@ -90,7 +90,30 @@ never seen.
     **F4:** `THE WATER:` time in it, rings survived, caught moving, deaths
     here, the pressure, and what moved after the last death.
 
-{{FLOODBOT}}
+**Bot report: the flooded section only** (START=z3b FLOOD_ONLY=1, from C1
+to C2):
+
+- **The careful bot, 12 seeds:** it reads every ring and the tick, freezes
+  0.45 s before each ring, and moves between them.
+  - Deaths in the water: **0 in 12 runs.**
+  - Crossing (Edge to Far Side): **68-74 s, average 72 s**, about 60 s of it
+    in the water.
+  - The lever: 6-10 pulls (bursts between rings). It set off a hunt 2-4
+    times a run, and the bot froze and lost it every time.
+  - Rings: ~36 survived a run; caught moving 0-1 times a run (it froze
+    through those and lost it).
+  - Stuck: never.
+- **The sloppy bot, 8 seeds:** a stand-in for a person. It reacts only
+  0.2 s before a ring, misses the tick 40% of the time and doesn't notice
+  1 ring in 5.
+  - Deaths: **1, 1, 5, 7, 7, 10, 15, 22** (about 8.5 a run).
+  - Crossings: **83-747 s**.
+  - Where they happened (68 in all): 37 in the Pool, 18 in the Channel, 13
+    at the lever.
+- **What that says:** the rule is fair and learnable (the careful bot never
+  dies). It's harsh on sloppy play, because every death sends you back to
+  the Edge, even after you've pulled the lever. See Decisions.
+
 
 ## Earlier: Build 0.2, the bottom text revamp
 
@@ -2463,6 +2486,13 @@ Only open questions. Everything you've answered or that's been fixed is gone.
   heard you and took you, still or not.
 - **Pulling the lever counts as moving** for the rings. That's how "let go
   and freeze when a ring is coming" can matter.
+- **Flooded section, death loop (my suggestion for 0.3a):** with only the
+  two checkpoints you asked for (Edge, Far Side), a death in the Channel
+  sends you back through the whole Pool. The sloppy bot died ~8 times a run,
+  27% of them in the Channel. Pick one:
+  - (a) a checkpoint in the Pump Room once the lever's pulled;
+  - (b) a slower creature in the Channel;
+  - (c) leave it, it's meant to be brutal.
 - **The Pump Room is joined to the Pool under the water.** The creature
   follows you in through a way you can't see (it swims under the door).
 
