@@ -56,11 +56,12 @@ func set_look(new_look: String) -> void:
 
 ## Something's coming through from the other side: it creaks open, a crack of
 ## black, then it settles shut again.
-func swing_open(bus := &"World", reach := 520.0) -> void:
-	_swing = 2.2
+func swing_open(bus := &"World", reach := 520.0, slow := false) -> void:
+	_swing = 3.7 if slow else 2.2
 	_swing_bus = bus
 	_swing_reach = reach
-	var pl = AudioDirector.play_at("creak", global_position + Vector2(0, -16), -6.0, 0.1, reach, 0.8)
+	var pl = AudioDirector.play_at("creak_long" if slow else "creak", global_position + Vector2(0, -16),
+			-5.0 if slow else -6.0, 0.03 if slow else 0.1, reach, 0.8)
 	if pl != null:
 		pl.bus = bus
 	queue_redraw()

@@ -72,6 +72,12 @@ var _yank_dir := 1.0             # away from what's dragging you
 var pull_speed := 0.0
 var stamina := 0.0
 var exhausted := false
+## Going through a door is free, and the rush gives you back ADRENALINE of
+## your stamina (at most once every ADRENALINE_CD s).
+const ADRENALINE := 0.15
+const ADRENALINE_CD := 10.0
+var adrenaline_cd := 0.0
+var adrenaline_rushes := 0
 var jogging := false
 ## Heavy breathing: while you're out of breath and a little after.
 var _pant_left := 0.0
@@ -126,6 +132,7 @@ func _ready() -> void:
 
 func _physics_process(delta: float) -> void:
 	_measure_room()
+	adrenaline_cd = maxf(0.0, adrenaline_cd - delta)
 	if input_locked:
 		_locked_move(delta)
 		return
@@ -473,6 +480,18 @@ func _locked_move(delta: float) -> void:
 	else:
 		velocity.y += gravity * delta
 	move_and_slide()
+
+
+## Through a door (TestLevel.use_door, after the fade): +15% stamina, once per 10 s.
+func door_adrenaline() -> bool:
+	if adrenaline_cd > 0.0:
+		return false
+	adrenaline_cd = ADRENALINE_CD
+	adrenaline_rushes += 1
+	stamina = minf(stamina + stamina_max * ADRENALINE, stamina_max)
+	if exhausted and stamina >= stamina_max * exhausted_until:
+		exhausted = false
+	return true
 
 
 func _update_stamina(delta: float) -> void:

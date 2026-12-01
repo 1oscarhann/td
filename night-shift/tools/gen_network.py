@@ -164,14 +164,18 @@ d('worklight', X(Z22, 5), 4, id='safe_staff', pool=24, size=224, energy=1.1)
 d('safe', X(Z22, 0), 10, to_x=X(Z22, 13))
 
 # ---------------------------------------------------------------- zone 2
-Z23 = section('Z2-3', 2, 28, 16, crouch=[(13, 15)])
+# Its right end is a tall room again (you come in from the lesson room by the
+# c26 door), with a low beam just inside the door: round it is a pallet to hide
+# behind, out of sight of anything coming through that door after you.
+Z23 = section('Z2-3', 2, 28, 16, crouch=[(13, 15)], ceil=[(16, 27, 13), (23, 24, 17)])
 d('backdoor', X(Z23, 1), 19, id='z23_z21', to='z21_z23')
 d('hush', X(Z23, 6), 19)
 d('line', X(Z23, 11), 19, id='stay_low')
 d('glimpse', X(Z23, 25), 19, mode='eye')
 d('landmark', X(Z23, 8), 19, kind='radio')
 d('backdoor', X(Z23, 26), 19, id='z23_z24', to='z24_z23')
-d('tube', X(Z23, 20), 16)
+d('tube', X(Z23, 20), 13)
+d('hide', X(Z23, 17), 19, kind='pallet')      # behind the beam, ~2.6 s walk from the door
 
 Z24 = section('Z2-4', 2, 22, 14)
 d('backdoor', X(Z24, 1), 19, id='z24_z23', to='z23_z24')
@@ -187,22 +191,24 @@ d('worklight', X(Z24, 17), 14, id='sil_light', size=288, energy=1.3, pool=60, re
 d('glimpse', X(Z24, 14), 19, mode='cross', trigger=X(Z24, 6), to=X(Z24, 20))
 d('backdoor', X(Z24, 20), 19, id='z24_z26', to='z26_z24')
 
-Z25 = section('Z2-5', 2, 20, 13)
+Z25 = section('Z2-5', 2, 20, 13, ceil=[(3, 4, 17)])   # a low beam just inside the door
 d('backdoor', X(Z25, 1), 19, id='z25_z24', to='z24_z25', look='metal')
 d('cable', X(Z25, 3), 19, to_x=X(Z25, 8), above_floor=30, sag=5, creature=True)
 d('cable', X(Z25, 11), 19, to_x=X(Z25, 16), above_floor=30, sag=5)
 d('switch', X(Z25, 9), 19, id='passage_door')
 d('story', X(Z25, 13), 19, kind='stock_cage')
 d('hide', X(Z25, 16), 19, kind='cage')       # by the Cables
+d('hide', X(Z25, 11), 19, kind='tarp')       # behind the beam, ~2.9 s walk from the door
 d('sprite', X(Z25, 17), 19, name='valve_wheel', above_floor=34)
 d('pipe', X(Z25, 0), 19, to_x=X(Z25, 19), below_ceiling=10)
 d('vent', X(Z25, 6), 13)
 
-Z26 = section('Z2-6', 2, 20, 15)
+Z26 = section('Z2-6', 2, 20, 15, ceil=[(3, 4, 17)])   # a low beam just inside the door
 d('backdoor', X(Z26, 1), 19, id='z26_z24', to='z24_z26')
-d('door', X(Z26, 7), 19, id='passage_door')
-d('checkpoint', X(Z26, 9), 19)
-d('line', X(Z26, 10), 19, id='doing_so_well')
+d('hide', X(Z26, 8), 19, kind='cupboard')    # behind the beam, ~2 s walk, before the passage door
+d('door', X(Z26, 10), 19, id='passage_door')
+d('checkpoint', X(Z26, 11), 19)
+d('line', X(Z26, 12), 19, id='doing_so_well')
 d('sprite', X(Z26, 13), 19, name='red_door')
 d('upstairs', X(Z26, 16), 19, trip=1)
 

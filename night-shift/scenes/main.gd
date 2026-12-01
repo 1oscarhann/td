@@ -164,8 +164,10 @@ func _debug_text() -> String:
 		lines.append("NEXT: %s" % d.next)
 	# One line each for the other creatures (the nearest of each kind).
 	lines.append("[color=#9fb4c8]%s[/color]" % _creature_lines())
-	lines.append("fps %d  zone %d  stamina %.1f%s" % [Engine.get_frames_per_second(), GameState.zone,
-			player.stamina, " EXHAUSTED" if player.exhausted else ""])
+	lines.append("fps %d  zone %d  stamina %.1f%s   door adrenaline (+15%%): %s" % [Engine.get_frames_per_second(), GameState.zone,
+			player.stamina, " EXHAUSTED" if player.exhausted else "",
+			"ready" if player.adrenaline_cd <= 0.0 else "in %.0f s" % player.adrenaline_cd])
+	lines.append("first door after the lesson, 2 s creak: %s" % ["lesson not done yet", "[color=#ffd84a]armed[/color]", "used"][GameState.long_creak])
 	var sec: Dictionary = level.section_at(player.global_position)
 	if not sec.is_empty():
 		var doors := PackedStringArray()
@@ -269,4 +271,5 @@ func _pacing_text() -> String:
 	else:
 		lines.append("ENCOUNTER GATE: [color=#ffd84a]shut, %.0f s left[/color] (gap %.0f s; gates %s)" % [pc.gap_left(), gap, which])
 	lines.append("ZONE: %d" % GameState.zone)
+	lines.append("DOOR ADRENALINE: %d rush(es) this run (+15%% stamina, once per 10 s)" % player.adrenaline_rushes)
 	return "\n".join(lines)

@@ -327,6 +327,8 @@ func _really_finish() -> void:
 		var beyond = level.back_door(gone_by.target) if gone_by != null and gone_by.get("target") != null else null
 		var at: Vector2 = beyond.global_position if beyond != null else global_position
 		level.thing.start_stalking(at)
+		if GameState.long_creak == 0:
+			GameState.long_creak = 1              # its first door after you: a long, slow creak
 	_finish_quiet()
 
 

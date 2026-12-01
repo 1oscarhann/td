@@ -268,6 +268,7 @@ func _build_library() -> void:
 	_streams["click"] = _to_wav(_synth_click())
 	_streams["step"] = _to_wav(_synth_step())
 	_streams["creak"] = _to_wav(_synth_creak())
+	_streams["creak_long"] = _to_wav(_synth_creak_long())
 	_streams["crack"] = _to_wav(_synth_crack())
 	_streams["scrape"] = _to_wav(_synth_scrape(), true)
 	_streams["tap"] = _to_wav(_synth_tap())
@@ -398,6 +399,29 @@ func _synth_creak() -> PackedFloat32Array:
 		var saw := phase * 2.0 - 1.0
 		lp += (saw - lp) * 0.25
 		s[i] = lp * sin(PI * t / dur) * 0.45
+	return s
+
+
+## The same hinge opened very slowly (2 s): a low groan that catches and
+## stutters, then lets go at the end.
+func _synth_creak_long() -> PackedFloat32Array:
+	var dur := 2.0
+	var s := _buffer(dur)
+	var phase := 0.0
+	var lp := 0.0
+	var stick := 0.0
+	for i in s.size():
+		var t := float(i) / RATE
+		var f := 95.0 + 30.0 * t / dur + 18.0 * sin(TAU * 1.3 * t) + _rng.randf_range(-6.0, 6.0)
+		phase = fposmod(phase + f / RATE, 1.0)
+		var saw := phase * 2.0 - 1.0
+		lp += (saw - lp) * 0.2
+		# The hinge catches: short dips where it sticks and jumps.
+		if _rng.randf() < 0.0004:
+			stick = 1.0
+		stick = maxf(0.0, stick - 1.0 / (0.06 * RATE))
+		var env := smoothstep(0.0, 0.25, t) * (1.0 - smoothstep(dur - 0.2, dur, t))
+		s[i] = lp * env * (1.0 - 0.8 * stick) * 0.5
 	return s
 
 

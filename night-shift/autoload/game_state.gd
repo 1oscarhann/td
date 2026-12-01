@@ -53,6 +53,9 @@ var debug := false
 var cable_grabs := 0
 ## The Wedged Thing is loose (after the hiding lesson): it never sleeps again.
 var thing_stalking := false
+## The first door it follows you through after the hiding lesson creaks open
+## slowly (2 s instead of 0.5): 0 = lesson not done yet, 1 = armed, 2 = used.
+var long_creak := 0
 
 ## Pacing log for this run: [{t, kind}] of real encounters, and a count of false
 ## alarms (sounds and flickers that lead to nothing).
@@ -103,6 +106,7 @@ func reset_run() -> void:
 	changed = false
 	cable_grabs = 0
 	thing_stalking = false
+	long_creak = 0
 	checkpoint = Vector2.ZERO
 	player = null
 	torch = null

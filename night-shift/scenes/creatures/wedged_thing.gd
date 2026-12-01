@@ -180,6 +180,12 @@ var _duck_t := 0.0
 var _follow_left := 0.0
 var _follow_door: Node2D = null
 var _follow_creaked := false
+## How long before it comes out of a door the door starts to creak (s). The
+## first door it follows you through after the hiding lesson creaks for
+## LONG_CREAK instead (once).
+var _follow_creak_lead := 0.5
+var _next_creak_lead := 0.5
+const LONG_CREAK := 2.0
 ## Set by a scripted moment: it gives up at the door instead of following.
 var no_follow := false
 
@@ -453,7 +459,18 @@ func follow_through(door: Node2D, dist := 0.0) -> void:
 	if dist > FOLLOW_CLOSE:
 		_unseen = 0.0                 # too far to be right behind you: it walks to the door
 		return
-	_go_behind(door, 1.0 + clampf(dist / 300.0, 0.0, 0.5), State.CHASE)
+	_go_behind(door, _follow_delay(dist), State.CHASE)
+
+
+## How long it stays behind a door before it comes out after you (and how long
+## the creak is). The first time after the hiding lesson the door creaks open
+## slowly, for LONG_CREAK s, and it comes out that much later.
+func _follow_delay(dist: float) -> float:
+	var t := 1.0 + clampf(dist / 300.0, 0.0, 0.5)
+	if stalking and GameState.long_creak == 1:
+		t += LONG_CREAK - 0.5
+		_next_creak_lead = LONG_CREAK
+	return t
 
 
 ## It HEARD you go through a door (not hunting you): it comes after you and
@@ -463,7 +480,7 @@ func follow_heard(door: Node2D, dist: float) -> void:
 	_travel_goal = Vector2.INF
 	_start_search(door.global_position, "heard you go through a door")
 	if dist <= FOLLOW_CLOSE:
-		_go_behind(door, 1.0 + clampf(dist / 300.0, 0.0, 0.5), State.SEARCH)
+		_go_behind(door, _follow_delay(dist), State.SEARCH)
 
 
 ## Hunting you right now (noticed, chasing, frozen, or behind a door after you).
@@ -488,6 +505,8 @@ func _go_behind(door: Node2D, t: float, st: State) -> void:
 	_follow_door = door
 	_follow_left = t
 	_follow_creaked = false
+	_follow_creak_lead = _next_creak_lead
+	_next_creak_lead = 0.5
 	_transit_state = st
 	_lunge = 0
 	_climbing = false
@@ -654,9 +673,12 @@ func _physics_process(delta: float) -> void:
 		# Behind the door. Half a second before it comes out, the door creaks
 		# open on your side.
 		_follow_left -= delta
-		if not _follow_creaked and _follow_left <= 0.5 and is_instance_valid(_follow_door):
+		if not _follow_creaked and _follow_left <= _follow_creak_lead and is_instance_valid(_follow_door):
 			_follow_creaked = true
-			_door_swing(_follow_door)
+			if _follow_creak_lead > 1.0:
+				GameState.long_creak = 2          # used (a death before this leaves it armed)
+			_door_swing(_follow_door, _follow_creak_lead > 1.0)
+			_follow_creak_lead = 0.5
 		if _follow_left <= 0.0:
 			if is_instance_valid(_follow_door):
 				_come_through()
@@ -995,13 +1017,13 @@ func _enter_door(door: Node2D) -> void:
 
 ## A door it uses swings and creaks, and you hear it from the next room too
 ## (muffled).
-func _door_swing(door: Node2D) -> void:
+func _door_swing(door: Node2D, slow := false) -> void:
 	if not door.has_method("swing_open"):
 		return
 	var p = GameState.player
 	var yours: bool = p == null or level == null \
 			or str(level.section_at(p.global_position).get("id", "")) == str(level.section_at(door.global_position).get("id", ""))
-	door.swing_open(AudioDirector.WORLD_BUS if yours else AudioDirector.MUFFLED_BUS, 600.0 if yours else 1100.0)
+	door.swing_open(AudioDirector.WORLD_BUS if yours else AudioDirector.MUFFLED_BUS, 600.0 if yours else 1100.0, slow)
 
 
 func _door_ok(d) -> bool:
@@ -1467,6 +1489,8 @@ func _hears(player: Player) -> bool:
 func _sees(player: Player) -> bool:
 	if player.is_hidden:
 		return player.hiding_spot != null and player.hiding_spot.seen_going_in
+	if _duck_mode != 0:
+		return false            # folded in a doorway, head down: it can't see past its own body
 	var torch_on: bool = GameState.torch != null and GameState.torch.is_on
 	# Hunting you, it keeps you in sight while it has a line to you, light or
 	# not: breaking that line is how you lose it. Unaware in the dark, it only

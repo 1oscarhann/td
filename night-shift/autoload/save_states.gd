@@ -272,6 +272,7 @@ func _thing_state(t) -> Dictionary:
 		pos = fd.global_position                     # behind a door: out of it, hunting
 		state = WedgedThing.State.CHASE
 	return {"pos": _v(pos), "spawn": _v(t._spawn), "active": t._active, "state": state, "stalking": t.stalking,
+			"long_creak": GameState.long_creak,
 			"wake_left": t._wake_left, "wake_chase": t._wake_chase, "anger": t._anger,
 			"seen_once": t._seen_once, "flickered": t._flickered, "chase_speed": t.chase_speed,
 			"last_known": _v(t._last_known)}
@@ -445,6 +446,7 @@ func _apply_thing(t, st: Dictionary) -> void:
 	var active: bool = bool(st.active)
 	t.stalking = bool(st.get("stalking", false))
 	GameState.thing_stalking = t.stalking
+	GameState.long_creak = int(st.get("long_creak", GameState.long_creak))
 	t.relocate(_vec(st.pos), active, maxf(float(st.wake_left), 0.01) if active else 0.0, bool(st.wake_chase))
 	t._spawn = _vec(st.spawn)
 	t._anger = int(st.anger)
