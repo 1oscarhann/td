@@ -339,6 +339,7 @@ const DECOR := [
 	{"type": "flood_prop", "cell": Vector2i(1147, 21), "kind": "float_box", "id": "box_b"},
 	{"type": "flood_prop", "cell": Vector2i(1132, 21), "kind": "sunk_torch"},
 	{"type": "backdoor", "cell": Vector2i(1153, 20), "id": "f2_f3", "to": "f3_f2"},
+	{"type": "water_creature", "cell": Vector2i(1148, 21)},
 	{"type": "tube", "cell": Vector2i(1120, 13)},
 	{"type": "tube", "cell": Vector2i(1148, 13)},
 	{"type": "flood_prop", "cell": Vector2i(1166, 21), "kind": "float_box", "id": "box_c"},
@@ -370,6 +371,7 @@ const PACING_SCRIPT := preload("res://scenes/levels/pacing.gd")
 const VOICE_SCRIPT := preload("res://scenes/levels/voice_director.gd")
 const FLOOD_SCRIPT := preload("res://scenes/levels/flood.gd")
 const FLOOD_PROP_SCRIPT := preload("res://scenes/props/flood_prop.gd")
+const WATER_CREATURE_SCRIPT := preload("res://scenes/creatures/water_creature.gd")
 const ZONE_REVERB := {0: [0.25, 0.08], 1: [0.45, 0.15], 2: [0.75, 0.28], 3: [0.95, 0.4], 4: [0.6, 0.32]}
 
 const PANEL_SCENE := preload("res://scenes/props/boarded_panel.tscn")
@@ -414,8 +416,9 @@ var _drip_timer := 3.0
 var pacing: Pacing
 ## The voice's watched triggers (voice_director.gd).
 var voice: Node
-## The flooded section's water (flood.gd).
+## The flooded section's water (flood.gd), and what lives in it.
 var flood: Node2D
+var water_creature: Node2D
 ## "Silence is a tool. Drop the ambience completely before key moments."
 ## When the Thing is this close, the hum and drips go: all that's left is it.
 const SILENCE_RADIUS := 240.0
@@ -673,6 +676,15 @@ func _place_decor(d: Dictionary) -> void:
 			fl.flipped.connect(_on_switch_flipped)
 			props.add_child(fl)
 			_flood_lever = fl
+		"water_creature":
+			# Under the flooded section's water (never seen). See water_creature.gd.
+			var wc: Node2D = WATER_CREATURE_SCRIPT.new()
+			wc.name = "WaterCreature"
+			wc.level = self
+			wc.position = Vector2(x + TILE * 0.5, floor_y)
+			creatures.add_child(wc)
+			wc.set_home(x + TILE * 0.5, "pool")
+			water_creature = wc
 		"flood_prop":
 			var fp: Node2D = FLOOD_PROP_SCRIPT.new()
 			fp.kind = d.kind

@@ -372,6 +372,7 @@ d('flood_prop', X(F2, 35), 20, kind='hivis', above_floor=30)   # snagged on the 
 d('flood_prop', X(F2, 39), 21, kind='float_box', id='box_b')
 d('flood_prop', X(F2, 24), 21, kind='sunk_torch')
 d('backdoor', X(F2, 45), 20, id='f2_f3', to='f3_f2')
+d('water_creature', X(F2, 40), 21)               # it lives out here, under the black
 d('tube', X(F2, 12), 13)
 d('tube', X(F2, 40), 13)
 # The Channel: narrow, low, full until it's drained.
