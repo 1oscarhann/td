@@ -199,6 +199,8 @@ func _debug_text() -> String:
 				doors.append("%s -> %s%s" % [d.door_id, where, " (tight: it's %.1f s behind you)" % WedgedThing.TIGHT_DOOR if d.tight else ""])
 		lines.append("SECTION %s (zone %d)  doors: %s" % [sec.id, int(sec.zone), ", ".join(doors) if doors.size() > 0 else "none"])
 	lines.append("torch %s" % ["on" if player.torch.is_on else "off"])
+	if level.get("temperature") != null:
+		lines.append("[color=#c8b49a]%s[/color]" % level.temperature.debug_line())
 	lines.append("[color=#d8c8a0]%s[/color]" % Narrator.debug_line())
 	if SaveStates.ENABLED:
 		lines.append("[color=#9fd89f]%s[/color]" % SaveStates.debug_line())

@@ -358,10 +358,10 @@ const POWER_ON_SHOP := Color(0.86, 0.94, 0.84)
 ## CanvasModulate per zone. Dim but readable: the environment is never pure black.
 const ZONE_DARKNESS := {
 	0: Color(0.30, 0.32, 0.46),   # shop after the power cut: near-black blues
-	1: Color(0.40, 0.38, 0.35),   # back room / storeroom: lights long dead, warm grey
+	1: Color(0.35, 0.38, 0.43),   # back room / storeroom: lights long dead, cold grey (it's cold up here)
 	2: Color(0.36, 0.41, 0.52),   # service tunnels: cold grey-blue
 	3: Color(0.44, 0.52, 0.48),   # old tunnels: dark green-grey, black water
-	4: Color(0.62, 0.46, 0.42),   # the deep: muted browns, sick reds
+	4: Color(0.68, 0.45, 0.36),   # the deep: warm. muted browns, sick reds
 }
 ## Ambience hum volume (dB) and World-bus reverb [room_size, wet] per zone.
 ## Tunnel bed (audio/engine/hum.ogg) level per zone. Quiet: it's a bed, not a feature.
@@ -373,6 +373,7 @@ const FLOOD_SCRIPT := preload("res://scenes/levels/flood.gd")
 const FLOOD_PROP_SCRIPT := preload("res://scenes/props/flood_prop.gd")
 const WATER_CREATURE_SCRIPT := preload("res://scenes/creatures/water_creature.gd")
 const FLOOD_DIRECTOR_SCRIPT := preload("res://scenes/levels/flood_director.gd")
+const TEMPERATURE_SCRIPT := preload("res://scenes/levels/temperature.gd")
 const ZONE_REVERB := {0: [0.25, 0.08], 1: [0.45, 0.15], 2: [0.75, 0.28], 3: [0.95, 0.4], 4: [0.6, 0.32]}
 
 const PANEL_SCENE := preload("res://scenes/props/boarded_panel.tscn")
@@ -422,6 +423,7 @@ var flood: Node2D
 var water_creature: Node2D
 ## Rare screams (hotfix 4: scream_director.gd).
 var screams: Node
+var temperature: Node
 var flood_director: Node
 ## "Silence is a tool. Drop the ambience completely before key moments."
 ## When the Thing is this close, the hum and drips go: all that's left is it.
@@ -476,6 +478,11 @@ func _ready() -> void:
 	screams.name = "Screams"
 	screams.level = self
 	add_child(screams)
+	# Temperature: atmosphere only (breath fog, frost, drips, steam, heat, gauges).
+	temperature = TEMPERATURE_SCRIPT.new()
+	temperature.name = "Temperature"
+	temperature.level = self
+	add_child(temperature)
 	flood = FLOOD_SCRIPT.new()
 	flood.name = "Flood"
 	flood.level = self

@@ -37,7 +37,7 @@
 	"just_the_pipes": {"voice": "T", "text": "that's just the pipes", "priority": 2, "max_wait": 12},
 	"remembers_where_you_hide": {"voice": "W", "text": "it remembers where you hide", "priority": 2, "max_wait": 15},
 
-	"its_warm": {"voice": "W", "text": "it's warm down here", "priority": 3, "min_gap": 0, "max_wait": 20, "pre_silence": 2.0, "hold": 6.0},
+	"its_warm": {"voice": "T", "text": "it's warm down here", "priority": 3, "min_gap": 0, "max_wait": 20, "pre_silence": 2.0, "hold": 6.0},
 	"were_nearly_there": {"voice": "W", "text": "we're nearly there", "priority": 3, "min_gap": 6, "max_wait": 15},
 	"follow_the_signs_last": {"voice": "T", "text": "follow the signs", "priority": 3, "min_gap": 4, "max_wait": 10},
 	"there_isnt": {"voice": "W", "text": "there isn't a fuse box", "priority": 3, "min_gap": 3, "max_wait": 15},
@@ -50,5 +50,9 @@
 	"why_running": {"voice": "W", "text": "why are you running", "priority": 1, "reactive": true},
 	"stop_checking": {"voice": "W", "text": "stop checking", "priority": 1, "reactive": true},
 	"again": {"voice": "T", "text": "again", "priority": 2, "max_wait": 10, "reactive": true},
-	"you_moved": {"voice": "W", "text": "you moved", "priority": 2, "max_wait": 25, "reactive": true}
+	"you_moved": {"voice": "W", "text": "you moved", "priority": 2, "max_wait": 25, "reactive": true},
+
+	"water_warm": {"voice": "W", "text": "why's the water warm", "priority": 2, "max_wait": 10},
+	"come_get_warm": {"voice": "T", "text": "come get warm", "priority": 2, "max_wait": 8},
+	"its_nicer_down_here": {"voice": "T", "text": "it's nicer down here", "priority": 2, "max_wait": 10}
 }
