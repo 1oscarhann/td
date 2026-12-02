@@ -35,7 +35,7 @@ const MUFFLED_AMB_BUS := &"MuffledAmbience"       # -> Ambience
 const CREATURE_SOUNDS := ["wet_click", "scrape", "thing_breath", "scrape_soft", "notice", "gurgle", "moan_distant",
 		"wail_distant", "growl", "call", "scream", "rattle", "crackle", "buzz", "ping", "pull_under",
 		"tap", "crack", "knock"]
-const AMBIENCE_SOUNDS := ["hum", "drip", "fridge_hum", "drone"]
+const AMBIENCE_SOUNDS := ["hum", "drip", "fridge_hum", "drone", "heartbeat", "breath_in", "breath_out", "gurgle", "creak"]
 
 const ENGINE := "res://audio/engine/"
 const CREATURE := "res://audio/creature/"
@@ -112,6 +112,19 @@ func world_bus_for(sound: String) -> StringName:
 	if sound in AMBIENCE_SOUNDS:
 		return AMB_WORLD_BUS
 	return WORLD_BUS
+
+
+## Zone 4: the world's sounds muffled (a low-pass on the world buses).
+func set_zone4_muffle(on: bool) -> void:
+	for bus: StringName in [WORLD_BUS, AMB_WORLD_BUS, CREATURE_WORLD_BUS]:
+		var idx := AudioServer.get_bus_index(bus)
+		if idx != -1 and AudioServer.get_bus_effect_count(idx) > 1 and AudioServer.is_bus_effect_enabled(idx, 1) != on:
+			AudioServer.set_bus_effect_enabled(idx, 1, on)
+
+
+func zone4_muffled() -> bool:
+	var idx := AudioServer.get_bus_index(WORLD_BUS)
+	return idx != -1 and AudioServer.get_bus_effect_count(idx) > 1 and AudioServer.is_bus_effect_enabled(idx, 1)
 
 
 ## Zone 4: the ambience goes a little dull (a low-pass on the whole category).
@@ -271,6 +284,11 @@ func _setup_buses() -> void:
 		reverb.dry = 1.0
 		reverb.wet = 0.1
 		AudioServer.add_bus_effect(idx, reverb)
+		# Zone 4: everything a little muffled, like it's heard through meat.
+		var muff := AudioEffectLowPassFilter.new()
+		muff.cutoff_hz = 1900.0
+		AudioServer.add_bus_effect(idx, muff)
+		AudioServer.set_bus_effect_enabled(idx, 1, false)
 
 	# Distant: muffled through rock, lots of tail.
 	var d := _add_bus(DISTANT_BUS, CREATURE_BUS)
@@ -335,6 +353,9 @@ func _build_library() -> void:
 	_streams["gulp"] = _to_wav(_synth_gulp())
 	_streams["ping"] = _to_wav(_synth_ping())
 	_streams["wet_click"] = _to_wav(_synth_wet_click())
+	_streams["wet_step"] = _to_wav(_synth_wet_step())
+	_streams["wet_valve"] = _to_wav(_synth_wet_valve())
+	_streams["mucus_snap"] = _to_wav(_synth_mucus_snap())
 	_streams["tick"] = _to_wav(_synth_tick())
 	_streams["pull_under"] = _to_wav(_synth_pull_under())
 	_streams["brush"] = _to_wav(_synth_brush())
@@ -539,6 +560,54 @@ func _synth_ping() -> PackedFloat32Array:
 		var body := sin(TAU * (190.0 - 60.0 * t) * t) * exp(-t * 14.0)
 		var wet := sin(TAU * 620.0 * t) * exp(-t * 40.0) * 0.3
 		s[i] = (click * 1.4 + body * 0.8 + wet) * 0.7
+	return s
+
+
+## Zone 4: a footstep in wet tissue: a soft thud and a squelch.
+func _synth_wet_step() -> PackedFloat32Array:
+	var dur := 0.22
+	var s := _buffer(dur)
+	var lp := 0.0
+	for i in s.size():
+		var t := float(i) / RATE
+		var n := _noise()
+		lp += (n - lp) * 0.18
+		var thud := sin(TAU * (70.0 - 30.0 * t) * t) * exp(-t * 30.0)
+		var sq := lp * exp(-pow((t - 0.05) / 0.04, 2.0)) * 1.6
+		var pop := sin(TAU * (420.0 - 600.0 * t) * t) * exp(-maxf(0.0, t - 0.06) * 60.0) * (1.0 if t > 0.06 else 0.0) * 0.25
+		s[i] = (thud * 0.8 + sq + pop) * 0.7
+	return s
+
+
+## Zone 4: a valve opening: a long wet slide, a sucking release.
+func _synth_wet_valve() -> PackedFloat32Array:
+	var dur := 0.9
+	var s := _buffer(dur)
+	var lp := 0.0
+	for i in s.size():
+		var t := float(i) / RATE
+		var n := _noise()
+		lp += (n - lp) * (0.05 + 0.25 * t / dur)
+		var env := sin(clampf(t / dur, 0.0, 1.0) * PI)
+		var groan := sin(TAU * (55.0 + 25.0 * t) * t + sin(TAU * 7.0 * t) * 2.0) * 0.5
+		var suck := lp * env * 1.3
+		var rel := sin(TAU * 260.0 * t) * exp(-maxf(0.0, t - 0.7) * 25.0) * (1.0 if t > 0.7 else 0.0) * 0.4
+		s[i] = (groan * env + suck + rel) * 0.6
+	return s
+
+
+## Zone 4: a mucus strand stretching, then snapping wet.
+func _synth_mucus_snap() -> PackedFloat32Array:
+	var dur := 0.45
+	var s := _buffer(dur)
+	var lp := 0.0
+	for i in s.size():
+		var t := float(i) / RATE
+		var n := _noise()
+		lp += (n - lp) * 0.35
+		var stretch := sin(TAU * (180.0 + 400.0 * t) * t) * (1.0 if t < 0.3 else 0.0) * 0.15 * t / 0.3
+		var snap := lp * exp(-maxf(0.0, t - 0.3) * 50.0) * (1.0 if t >= 0.3 else 0.0) * 1.8
+		s[i] = (stretch + snap) * 0.7
 	return s
 
 

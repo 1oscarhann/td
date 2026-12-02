@@ -15,6 +15,7 @@ var _t := 0.0
 var _thrum: AudioStreamPlayer2D
 var _caught := false
 var _veins: Array = []
+var _lining: Texture2D = null
 
 
 func _ready() -> void:
@@ -53,15 +54,19 @@ func _process(delta: float) -> void:
 	_thrum.pitch_scale = 0.45 + squeeze * 0.25
 	_thrum.volume_db = -8.0 + squeeze * 8.0
 	# The camera slowly zooms in as space tightens.
-	p.camera.zoom = Vector2.ONE * (1.0 + squeeze * 0.35)
+	p.zoom_mods["tunnel"] = 1.0 + squeeze * 0.35
 	if squeeze >= 1.0 and inside and not _caught:
 		_caught = true
 		GameState.player_caught.emit(self)
 	queue_redraw()
 
 
-## A double beat every 1.4 s, 0..1: the flesh swells on it.
+## The heartbeat, 0..1: the flesh swells on it. In the body (Build 0.5) it's
+## the body's own beat (zone4_life.gd); otherwise a double beat every 1.4 s.
 func _heartbeat() -> float:
+	var lv = get_tree().current_scene.get_node_or_null("Level") if get_tree().current_scene != null else null
+	if lv != null and lv.get("zone4") != null and lv.zone4.life != null:
+		return lv.zone4.life.beat()
 	var ph := fmod(_t, 1.4)
 	return exp(-ph * ph / 0.004) + 0.6 * exp(-(ph - 0.25) * (ph - 0.25) / 0.004)
 
@@ -94,12 +99,14 @@ func _draw() -> void:
 		return
 	if _veins.is_empty():
 		_make_veins()
-	var flesh := Color(0.33, 0.16, 0.14)
-	var deep := Color(0.15, 0.06, 0.06)
-	var wet := Color(0.78, 0.55, 0.48)
-	var vein := Color(0.40, 0.07, 0.08)
-	var mucus := Color(0.70, 0.62, 0.52, 0.85)
-	var bone := Color(0.72, 0.66, 0.56)
+	# The Throat's own lining (Build 0.5): wine and bruise, glossy pink where
+	# it's stretched thin, pale cartilage ridges, a blue vein network.
+	var flesh := Color(0.52, 0.16, 0.2)
+	var deep := Color(0.2, 0.05, 0.08)
+	var wet := Color(0.97, 0.82, 0.84)
+	var vein := Color(0.3, 0.14, 0.4)
+	var mucus := Color(0.92, 0.8, 0.8, 0.75)
+	var bone := Color(0.9, 0.76, 0.74)
 	var beat := _heartbeat()
 	var drop := squeeze * (room - 22.0)
 
@@ -110,8 +117,24 @@ func _draw() -> void:
 		var lump := sin(x * 0.11 + _t * 2.0) * 3.0 + sin(x * 0.037 - _t) * 4.0 + beat * 2.0 * (0.5 + 0.5 * sin(x * 0.05))
 		under.append(Vector2(x, -room + drop + lump * squeeze))
 		x += 2.0
+	# The body of it: the Throat's own wet, lit lining (normal + specular, so the
+	# torch drags highlights over it), darker towards the ceiling.
+	var poly := PackedVector2Array([Vector2(0, -room - 4.0)])
 	for u in under:
-		draw_rect(Rect2(u.x, -room, 2, maxf(0.0, u.y + room - 6.0)), deep)
+		poly.append(u)
+	poly.append(Vector2(length, -room - 4.0))
+	if _lining == null and ResourceLoader.exists("res://art/zone4/room_D2.tres"):
+		_lining = load("res://art/zone4/room_D2.tres")
+	# (draw_colored_polygon takes UVs in 0..1 of the texture.)
+	var tsz := Vector2(1024.0, 256.0) if _lining == null else _lining.get_size()
+	var uvs := PackedVector2Array()
+	for q in poly:
+		uvs.append(Vector2((q.x + 200.0) / tsz.x, (q.y + room + 8.0) / tsz.y))
+	if _lining != null:
+		draw_colored_polygon(poly, Color(0.8, 0.6, 0.65), uvs, _lining)
+	else:
+		draw_colored_polygon(poly, deep)
+	for u in under:
 		draw_rect(Rect2(u.x, u.y - 6.0, 2, 6), flesh)
 
 	# 2) Veins, branching down through it, darker and fatter on the beat.
@@ -141,7 +164,7 @@ func _draw() -> void:
 				draw_arc(c, r * 0.9, 0.3, PI - 0.3, 6, deep, 1.0)    # the crease under it
 			i += 2 + int(h * 5.0)
 
-	# 4) Pale ridges along the very edge, like something's gums.
+	# 4) Pale cartilage ridges along the very edge, like the rings of a throat.
 	for i in range(1, under.size(), 3):
 		var u2 := under[i]
 		draw_rect(Rect2(u2.x, u2.y + 1.0, 1, 2), bone.darkened(0.2 + 0.2 * float(i % 2)))

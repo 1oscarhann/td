@@ -10,6 +10,9 @@ extends Node2D
 const K := 1.35
 const BASE := Color(0.20, 0.20, 0.22)
 const EDGE := Color(0.30, 0.30, 0.32)
+const SINEW := Color(0.34, 0.09, 0.12)
+const SINEW_DARK := Color(0.2, 0.04, 0.07)
+const SINEW_WET := Color(0.85, 0.62, 0.66, 0.7)
 
 var items: Array = []            # {x, floor_y, kind}
 
@@ -66,3 +69,22 @@ func _draw() -> void:
 						var t := float(s) / 12.0
 						pts.append(p0.lerp(p1, t) + Vector2(0, sin(t * PI) * sag))
 					draw_polyline(pts, BASE, 3.0 - j * 0.5)
+			"sinew":
+				# Zone 4: no pipes in here. A sagging tendon of the body, wet,
+				# breathing a little, hanging between you and the room.
+				var t0 := Time.get_ticks_msec() / 1000.0
+				var sw := sin(t0 * TAU / 6.0 + x * 0.01) * 6.0
+				var top: float = it.get("top", fy - 260.0)
+				var hang := (fy - top) * 0.62
+				var p0 := Vector2(fx - 60, top - 4.0)
+				var p1 := Vector2(fx + 40, top + 2.0)
+				var pts := PackedVector2Array()
+				for s in 17:
+					var t := float(s) / 16.0
+					pts.append(p0.lerp(p1, t) + Vector2(0, sin(t * PI) * (hang + sw)))
+				draw_polyline(pts, SINEW, 7.0)
+				draw_polyline(pts, SINEW_DARK, 3.0)
+				var hl := PackedVector2Array()
+				for q in pts:
+					hl.append(q + Vector2(1, -2.5))
+				draw_polyline(hl, SINEW_WET, 1.0)

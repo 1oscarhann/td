@@ -164,7 +164,7 @@ func _draw_frost(fr: Node2D, p: Sprite2D) -> void:
 func _place_gauges() -> void:
 	# Where: zone 1's first pipe, zone 2's, zone 3's first and its last
 	# stretch, zone 4. A pipe if there is one, else the gauge brings its own.
-	var plan := [[1, "first"], [2, "first"], [3, "first"], [3, "last"], [4, "first"]]
+	var plan := [[1, "first"], [2, "first"], [3, "first"], [3, "last"], [4, "last"]]   # (the 37: half sunk in the Warm Room's wall)
 	var by_zone := {}
 	for s: Dictionary in level.SECTIONS:
 		var z := int(s.zone)
@@ -187,6 +187,9 @@ func _place_gauges() -> void:
 		g.position = Vector2(cx * 16.0 + 8.0, top + 22.0)
 		g.ceiling_y = top
 		g.name = "Gauge%d" % GAUGES[i]
+		if z == 4:
+			g.sunk = true
+			g.position = Vector2(lerpf(float(s.x0), float(s.x1), 0.45) * 16.0, float(s.floor) * 16.0 - 30.0)
 		level.get_node("Props").add_child(g)
 		gauges.append(g)
 

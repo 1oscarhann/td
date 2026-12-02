@@ -226,7 +226,7 @@ d('backdoor', X(A2, 1), 19, id='a2_a1', to='a1_a2')
 d('tube', X(A2, 5), 14)
 d('hide', X(A2, 15), 19, kind='pipe')        # its side of the water (it can't cross): follows you out of A3, lands here
 d('water', X(A2, 9), 20, to_x=X(A2, 14))
-d('arm', X(A2, 17), 19, floor=True)
+# (The floor arm that used to be here is the Ribs' rule break now: Build 0.5.)
 d('vent', X(A2, 19), 14)
 d('spiders', X(A2, 19), 14, count=3)
 d('landmark', X(A2, 20), 19, kind='pallet')

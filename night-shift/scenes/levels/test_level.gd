@@ -247,7 +247,6 @@ const DECOR := [
 	{"type": "tube", "cell": Vector2i(427, 14)},
 	{"type": "hide", "cell": Vector2i(437, 19), "kind": "pipe"},
 	{"type": "water", "cell": Vector2i(431, 20), "to_x": 436},
-	{"type": "arm", "cell": Vector2i(439, 19), "floor": true},
 	{"type": "vent", "cell": Vector2i(441, 14)},
 	{"type": "spiders", "cell": Vector2i(441, 14), "count": 3},
 	{"type": "landmark", "cell": Vector2i(442, 19), "kind": "pallet"},
@@ -1135,6 +1134,11 @@ func _build_foreground() -> void:
 		var x0 := float(sec.x0) * TILE
 		var w := float(int(sec.x1) - int(sec.x0)) * TILE
 		var fy := float(int(sec.floor) + 1) * TILE
+		if int(sec.get("zone", 0)) == 4:
+			# Inside the body: tendons, not pipes.
+			foreground.add_item(x0 + w * 0.45, fy, "sinew")
+			foreground.items[-1]["top"] = float(int(sec.top)) * TILE
+			continue
 		foreground.add_item(x0 + w * 0.3, fy, kinds[i % 3])
 		if w >= 22 * TILE:
 			foreground.add_item(x0 + w * 0.78, fy, kinds[(i + 1) % 3])

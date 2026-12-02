@@ -111,6 +111,84 @@ export never has them.
   the beam right on them. The rooms come alive in part 2 (breathing,
   heartbeat bulges, the backlit membranes, recoil).
 
+### 2. Make it live
+Everything is in `scenes/zone4/zone4_life.gd`. F3 shows a line for it: breath,
+beat count, recoil, folds, waves and push, strands snapped, prints, drag marks.
+- **a) Breathing:** a 6 s cycle. A screen-space warp (CanvasLayer 3,
+  `zone4_warp.gdshader`) swells the whole view out and back, the camera
+  zooms ±1%, and you hear an in-breath and an out-breath.
+- **b) Heartbeat:** about once a second.
+  - The membranes glow brighter on each beat (additive, on their own layer so
+    the darkness doesn't eat them).
+  - A bulge travels along every big vessel for 0.7 s after each beat.
+  - The beat gets louder room by room (-22 dB at the Threshold, -4 dB in the
+    Warm Room).
+  - Only the Warm Room thumps the camera.
+- **c) Recoil:** where the beam hits a wall, the view flinches away from that
+  point fast and eases back slowly.
+- **d) Closing in (the Squeeze's folds):** unlit, they sag down at 9 px/s.
+  - They never go below 30 px, which is crawl height.
+  - Stand under one and it stops at your head (44 px). It never crushes you.
+  - Light one and it pulls back at 45 px/s.
+  - Each fold is a separate tissue (the Ribs' lining, darker) with a dark
+    crease and a wet lip, so it reads as a mass hanging in front of the wall.
+- **e) Peristalsis (the Throat):** a wave every 4.5 s rolls towards the deep
+  end at 70 px/s and carries you along at up to 22 px/s.
+  - Walking against it is slower (299 px in 6 s instead of 330), never stopped.
+  - The push doesn't count as you "moving" for The Tunnel, so it can't help
+    or kill you there.
+- **f) Mucus strands:** 8 verlet ropes across the Throat, Ribs, Squeeze and
+  Warm Room. Walk into one and it hooks on you, stretches, and snaps wet at
+  26 px.
+- **g) Swallowed things,** half-sunk into the walls:
+  - pipes going into arteries, cables going into nerves (Threshold, Throat);
+  - a door (Ribs), a ladder (Valves), crisps and a can from the shop
+    (Squeeze), the fuse box (Warm Room);
+  - the 37° gauge, half sunk in the Warm Room with flesh lips over it.
+- **Blood (floor only):**
+  - Pools sit in the low spots, smears lie along the floor, and drips fall
+    from the ceiling folds, land and spread slowly. It's mostly clear or
+    pinkish fluid; blood is the darker accent.
+  - After you step in a pool, your footprints stay wet and bloody for a few
+    steps and fade over 20 s.
+  - The Thing leaves drag marks through the pools.
+- **h) Sound:**
+  - Wet footsteps everywhere in zone 4.
+  - Heartbeat, breathing, gurgles and tissue creaks, all positional.
+  - New synths for the valves opening and the strands snapping.
+  - Zone 4 muffles the world, creature and ambience buses through a 1.9 kHz
+    low-pass, so it sounds like you're inside something.
+- **i) The door behind you:** at the Threshold, once you're 34 px past it,
+  lips of flesh close over the doorway from above and below like a throat
+  swallowing (a gulp and a creak), leaving a puckered seam.
+- **Also:**
+  - The Tunnel is re-skinned in the Throat's own lining (normal-mapped, so the
+    torch drags highlights over it), with cartilage ridges and blue veins, and
+    it swells on the body's heartbeat.
+  - The foreground pipes and girders from the other zones are now sagging wet
+    tendons in zone 4.
+- **The valves** (part 3's rule, built now): three sphincters in the Valves
+  room.
+  - They open on the breathing, staggered by a third of a cycle each.
+  - Each is open (passable) 3.3 s, then shut at most 2.7 s.
+  - Stand in one and it won't shut on you.
+- **Test:** `_smoketest/zone4_life_test.gd` (in the suite), 0 failures. It
+  checks:
+  - the folds' minimum is 30.0 and they stop at 44 over a standing player;
+  - the torch opens a fold (43 to 80);
+  - crawling through all three closed folds unlit takes 24 s;
+  - the valves pass the open/shut rule, never close on you, and the room
+    takes 13 s to walk;
+  - the push never goes over 22 px/s;
+  - 3 of 8 strands snapped on the way;
+  - the door swallowed.
+- **Screenshots:** `screenshots/zone4/sys_1_door_swallowing.png`,
+  `sys_1_door_shut`, `sys_2_throat_tunnel`, `sys_3_ribs_beat`, `sys_4_valves`,
+  `sys_5_squeeze_folds` and `sys_6_warm_room_floor`. The room shots
+  (`room_*.png`) are re-rendered with the tendons.
+- **Moved:** the A2 floor arm is gone from zone 3a. The arms' rule break
+  happens in the Ribs now (two floor arms there).
+
 ## Test this first: Build 0.4a, the water is fair now
 
 ### What to test (about 10 minutes)

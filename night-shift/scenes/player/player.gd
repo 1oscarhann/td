@@ -187,6 +187,8 @@ func _update_camera(delta: float) -> void:
 		else:
 			target = Vector2(0, -30)
 			zoom = 1.15
+	for k in zoom_mods:
+		zoom *= float(zoom_mods[k])
 	camera.zoom = camera.zoom.lerp(Vector2(zoom, zoom), clampf(delta * 3.0, 0.0, 1.0))
 	camera.position = camera.position.lerp(target, clampf(delta * 4.0, 0.0, 1.0))
 	if _shake_left > 0.0:
@@ -403,12 +405,18 @@ func _ground_move(delta: float) -> void:
 		speed *= 0.72   # near the end: slower, stiffer. Never explained.
 	if depth_class >= 2:
 		speed *= [1.0, 1.0, 0.75, 0.7][depth_class]  # wading: waist 75%, chest 70% (never under 70%)
+	speed *= grip                                   # zone 4: the floor grips your feet
 	velocity.x = move_toward(velocity.x, dir * speed, acceleration * delta)
 	velocity.y += gravity * delta
 	if absf(dir) > 0.1:
 		facing = 1 if dir > 0.0 else -1
 	_step_up(dir, delta)
+	# A push from the world (zone 4's peristalsis): it carries you along, it
+	# never replaces your own walking.
+	velocity.x += ext_push
 	move_and_slide()
+	velocity.x -= ext_push
+	ext_push = move_toward(ext_push, 0.0, 60.0 * delta)
 
 	if is_on_floor() and absf(velocity.x) > 4.0:
 		_step_accum += absf(velocity.x) * delta
@@ -552,8 +560,20 @@ func is_panting() -> bool:
 	return _pant_left > 0.0
 
 
+## Zone 4: extra camera zoom factors by name (breathing, the ending...); the
+## camera multiplies them all.
+var zoom_mods := {}
+## Zone 4: a sideways push (px/s) from the world, decaying; and the floor's grip
+## on your feet (1 = none).
+var ext_push := 0.0
+var grip := 1.0
+
+signal stepped(pos: Vector2)
+
+
 ## Every footstep is both a sound and a noise event creatures can hear.
 func _footstep() -> void:
+	stepped.emit(global_position)
 	var noise := walk_noise
 	# Quiet in the mix (creatures should be what you hear), but running is
 	# clearly louder than walking.
@@ -577,7 +597,8 @@ func _footstep() -> void:
 		AudioDirector.play_at("splash" if fast else "slosh", global_position, -8.0 if fast else -19.0, 0.15)
 		GameState.make_noise(global_position, radius, "running" if fast else "footsteps")
 		return
-	AudioDirector.play_at("step", global_position, vol, 0.12)
+	# Inside it, every step is wet.
+	AudioDirector.play_at("wet_step" if GameState.zone == 4 else "step", global_position, vol + (3.0 if GameState.zone == 4 else 0.0), 0.12)
 	GameState.make_noise(global_position, noise, "running" if (running or jogging) and not crouching else "footsteps")
 
 

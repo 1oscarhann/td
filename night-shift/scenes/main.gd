@@ -259,6 +259,10 @@ func _debug_text() -> String:
 	lines.append("torch %s" % ["on" if player.torch.is_on else "off"])
 	if level.get("temperature") != null:
 		lines.append("[color=#c8b49a]%s[/color]" % level.temperature.debug_line())
+	if level.get("zone4") != null and level.zone4.life != null:
+		var z4: String = level.zone4.life.debug_line()
+		if z4 != "":
+			lines.append("[color=#ff9a9a]%s[/color]" % z4)
 	lines.append("[color=#d8c8a0]%s[/color]" % Narrator.debug_line())
 	if SaveStates.ENABLED:
 		lines.append("[color=#9fd89f]%s[/color]" % SaveStates.debug_line())
