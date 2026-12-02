@@ -148,8 +148,8 @@ func go_deeper() -> void:
 		return
 	if GameState.trips == 1:
 		Narrator.say("how_many_stairs")
-	if r.zone == 4:
-		Narrator.say("its_warm")
+	# (Zone 4 used to open with T "it's warm down here". The title drop is
+	# the ending's now: W starts it, T finishes it.)
 	_busy = false
 
 

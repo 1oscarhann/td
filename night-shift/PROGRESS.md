@@ -14,6 +14,56 @@ It lives in project.godot (`application/config/version`).
 | 0.4 | Identity + front end: "it's warm down here", boot, title, save/continue, settings, temperature, credits |
 | 0.4a | The water is fair: tells, visible rings, 0.6 s warning, first find isn't death, safe spots, 70%+ wading, checkpoints, the rat |
 
+## Build 0.5 (in progress): zone 4 rebuild, the ending, the credits
+
+### 0. Audit: what zone 4 was, and what stays
+**Rooms (D1-D4, "the red box": flat flesh tiles with a sine wobble):**
+- **D1:** you arrive (trip 3), the checkpoint, the mop landmark, the 37° gauge.
+- **D2:** a hush, a Lure that bites, hanging from the ceiling.
+- **D3:** the climax trigger. The Thing wakes behind you, already hunting,
+  1.25x fast; W "we're nearly there".
+- **D4:**
+  - the door behind you is sealed;
+  - the "last stretch" trigger: the Thing stops chasing, and you change
+    (slower, the wrong hand);
+  - The Tunnel (keep moving or the ceiling flesh comes down on you);
+  - T "follow the signs" and the sign "fuse box <";
+  - W "there isn't a fuse box", then "there never was";
+  - the ending trigger: T "you're alone tonight", cut to black, then Ending C
+    (you play the Thing, then the CCTV feed).
+
+**Voice lines in zone 4:** T "it's warm down here" on arrival, W "we're nearly
+there", T "follow the signs", W "there isn't a fuse box" / "there never was",
+T "you're alone tonight".
+
+**Other systems:** the heat shimmer, sweating walls, the low-pass and the 37°
+gauge (temperature).
+
+**One correction:** the "arms rule break" (an arm coming up through a floor
+grate) was never in zone 4. It's in A2, zone 3a. As you asked, it moves into
+the Ribs.
+
+**What stays (re-homed into the new rooms):**
+- the climax (the Thing behind you) -> the Squeeze;
+- The Tunnel -> the Throat, re-skinned;
+- the floor arm -> the Ribs;
+- the Lure bite -> the Ribs;
+- "you change" -> the torch takeover;
+- the 37° gauge -> the Warm Room, half sunk;
+- "fuse box <", "there isn't a fuse box", "there never was" -> the Warm Room,
+  just before the end.
+
+**What goes:**
+- the flat red tiles and the wobble shader;
+- T's arrival line "it's warm down here" (removed now: the title drop is the
+  ending's);
+- "you're alone tonight" at the end;
+- Ending C (the playable Thing and the CCTV coda). Your new ending replaces it.
+
+**Debug jumps:** with F3 on, keys 1-6 jump to the zone 4 rooms and 7 to the
+ending. They only exist in debug builds (`OS.is_debug_build()`), so a release
+export never has them.
+
 ## Test this first: Build 0.4a, the water is fair now
 
 ### What to test (about 10 minutes)

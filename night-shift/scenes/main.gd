@@ -75,6 +75,10 @@ func _unhandled_input(event: InputEvent) -> void:
 				_gizmos = DEBUG_GIZMOS.new()
 				_gizmos.level = level
 				level.add_child(_gizmos)
+		elif GameState.debug and debug_jumps_allowed() and key.keycode >= KEY_1 and key.keycode <= KEY_7:
+			# F3 on, debug builds only: 1-6 jump to the zone 4 rooms, 7 to the ending.
+			debug_jump(int(key.keycode - KEY_0))
+			get_viewport().set_input_as_handled()
 		elif key.keycode == KEY_F4:
 			_pacing_debug = not _pacing_debug
 			ui.set_pacing_debug(_pacing_debug)
@@ -84,6 +88,60 @@ func _unhandled_input(event: InputEvent) -> void:
 			if not cctv.is_open and not _ending and _pause != null and not _pause.is_open():
 				_pause.open()
 				get_viewport().set_input_as_handled()
+
+
+## The debug jumps only exist in debug builds (the editor, debug exports):
+## a release export (OS.is_debug_build() false) never has them.
+static func debug_jumps_allowed() -> bool:
+	return OS.is_debug_build()
+
+
+## The zone 4 rooms, in order (the zone 4 sections, left to right).
+func zone4_rooms() -> Array:
+	var out := []
+	for s: Dictionary in level.SECTIONS:
+		if int(s.zone) == 4:
+			out.append(s)
+	out.sort_custom(func(a, b): return int(a.x0) < int(b.x0))
+	return out
+
+
+## F3 debug: n = 1..6 a zone 4 room (its start), 7 the ending.
+func debug_jump(n: int) -> void:
+	var rooms := zone4_rooms()
+	if rooms.is_empty():
+		return
+	get_tree().paused = false
+	if level.act0.power_on:
+		level.act0._cut_started = true
+		level.act0.power_on = false
+		level.act0.power_changed.emit(false)
+		for pw in get_tree().get_nodes_in_group("powered"):
+			pw.set_power(false)
+	player.torch.set_available(true)
+	GameState.trips = maxi(GameState.trips, 3)
+	GameState.thing_stalking = true
+	level.thing.stalking = true
+	var sec: Dictionary = rooms[clampi(n - 1, 0, rooms.size() - 1)]
+	var x := (float(sec.x0) + 3.5) * 16.0
+	if n >= 7:
+		var last: Dictionary = rooms[rooms.size() - 1]
+		x = (float(last.x1) - 3.5) * 16.0
+	player.stop_climbing()
+	player.global_position = Vector2(x, (float(sec.floor) + 1.0) * 16.0 - 2.0)
+	player.velocity = Vector2.ZERO
+	player.input_locked = false
+	GameState.set_zone(4)
+	level._apply_zone(4, true)
+	GameState.checkpoint = player.global_position
+	player.snap_camera()
+	level.thing.relocate((rooms[0].x0 - 40) * 16.0 * Vector2(1, 0) + Vector2(0, 320), false)
+	_debug_jumped = "jumped to %s" % ("the ending" if n >= 7 else "zone 4 room %d (%s)" % [n, sec.id])
+	if n >= 7 and level.has_method("debug_ending"):
+		level.debug_ending()
+
+
+var _debug_jumped := ""
 
 
 func _process(_delta: float) -> void:
@@ -204,6 +262,9 @@ func _debug_text() -> String:
 	lines.append("[color=#d8c8a0]%s[/color]" % Narrator.debug_line())
 	if SaveStates.ENABLED:
 		lines.append("[color=#9fd89f]%s[/color]" % SaveStates.debug_line())
+		if debug_jumps_allowed():
+			lines.append("[color=#ffb070]ZONE 4 JUMP (debug builds only): 1-%d the rooms, 7 the ending%s[/color]" % [zone4_rooms().size(),
+					("   (" + _debug_jumped + ")") if _debug_jumped != "" else ""])
 	if player.is_hidden and player.hiding_spot != null:
 		var seen: bool = player.hiding_spot.seen_going_in
 		lines.append("[color=#7fd8ff]HIDDEN: yes (%s)[/color]   HOLDING BREATH: %s   SAW YOU GO IN: %s   breathing heard within %d px" % [
