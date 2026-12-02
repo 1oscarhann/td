@@ -65,8 +65,9 @@ def d(typ, col, row, **kw):
     DECOR.append('{' + ', '.join(parts) + '}')
 
 
-def section(sid, zone, w, top, floor=19, x0=None, ceil=(), floors=(), crouch=(), solid_rows=None):
-    """Carve a section. ceil/floors: (c0, c1, row) overrides; crouch: (c0, c1)."""
+def section(sid, zone, w, top, floor=19, x0=None, ceil=(), floors=(), crouch=(), solid_rows=None, back=None):
+    """Carve a section. ceil/floors: (c0, c1, row) overrides; crouch: (c0, c1).
+    back: the back-wall char (default: the zone's)."""
     if x0 is None:
         extend(SEP)
         x0 = width()
@@ -84,7 +85,7 @@ def section(sid, zone, w, top, floor=19, x0=None, ceil=(), floors=(), crouch=(),
             tops[c] = flo[c] - 1
     for c in range(w):
         for row in range(tops[c], flo[c] + 1):
-            put(x0 + c, row, BACK[zone])
+            put(x0 + c, row, back or BACK[zone])
     sec = {'id': sid, 'zone': zone, 'x0': x0, 'x1': x0 + w, 'floor': floor, 'top': top}
     SECTIONS.append(sec)
     return sec
@@ -300,32 +301,10 @@ d('sprite', X(C4, 11), 19, name='till_drawer')
 d('door', X(C4, 14), 19, id='timed_door', open_seconds=7.0)
 d('upstairs', X(C4, 20), 19, trip=3)
 
-# ---------------------------------------------------------------- zone 4
-D1 = section('D1', 4, 20, 15)
-d('arrival', X(D1, 2), 19, trip=3, zone=4, thing=(0, 19), thing_active=False)
-d('checkpoint', X(D1, 3), 19)
-d('mop', X(D1, 9), 19)
-d('backdoor', X(D1, 19), 19, id='d1_d2', to='d2_d1')
-
-D2 = section('D2', 4, 24, 13)
-d('backdoor', X(D2, 1), 19, id='d2_d1', to='d1_d2')
-d('hush', X(D2, 6), 19)
-d('lure', X(D2, 12), 13, mode='bite', cord=40)
-d('backdoor', X(D2, 22), 19, id='d2_d3', to='d3_d2')
-
-D3 = section('D3', 4, 30, 13)
-d('backdoor', X(D3, 1), 19, id='d3_d2', to='d2_d3')
-d('trigger', X(D3, 10), 19, event='climax', line='were_nearly_there')
-d('backdoor', X(D3, 28), 19, id='d3_d4', to='d4_d3')
-
-D4 = section('D4', 4, 30, 13)
-d('backdoor', X(D4, 1), 19, id='d4_d3', to='', look='sealed')
-d('trigger', X(D4, 3), 19, event='last_stretch')
-d('squeeze', X(D4, 5), 19, to_x=X(D4, 27))
-d('line', X(D4, 19), 19, id='follow_the_signs_last')   # T: the last sign, the zone 1 line
-d('sign', X(D4, 24), 17, text='fuse box <')
-d('trigger', X(D4, 25), 19, event='never_was', line='there_isnt')
-d('trigger', X(D4, 28), 19, event='ending')
+# ---------------------------------------------------------------- old zone 4
+# (Build 0.5: zone 4 is rebuilt at the far end of the map. Its old columns stay
+# solid rock so nothing after them moves.)
+extend(4 * SEP + 20 + 24 + 30 + 30)
 
 # A hidden test arena (no doors, never visited): a long 64 px corridor running
 # into a big room, for the AI tests' distances. Not part of the game.
@@ -395,13 +374,48 @@ d('backdoor', X(F3, 1), 20, id='f3_f2', to='f2_f3', look='metal')
 d('water_body', F3['x0'], 20, id='pump', to_x=F3['x1'], surface=330)
 d('flood_lever', X(F3, 10), 21, id='drain_channel')
 d('checkpoint', X(F3, 2), 20)
+
+# ---------------------------------------------------------------- zone 4: inside it
+# Build 0.5. One continuous body, no doors: the Threshold (the last brick,
+# being swallowed), the Throat (long, narrow, peristalsis, The Tunnel), the
+# Ribs (a huge ribbed cavern, the arms come up through the floor), the Valves
+# (sphincters on the breathing), the Squeeze (it closes in when unlit, the
+# Thing behind you), the Warm Room (the end). Checkpoints: rooms 1, 3 and 5.
+# The zone 4 painter (scenes/zone4) dresses each room by its id.
+D1 = section('D1', 4, 26, 15, back=',')                       # brick, being swallowed
+d('arrival', X(D1, 3), 19, trip=3, zone=4, thing=(0, 19), thing_active=False)
+d('checkpoint', X(D1, 4), 19)
+d('swallow_door', X(D1, 1), 19)                                # it closes behind you
+D2 = section_next('D2', 4, 64, 16, D1)
+d('squeeze', X(D2, 20), 19, to_x=X(D2, 52))                    # The Tunnel lives here
+D3 = section_next('D3', 4, 48, 5, D2, floor=20)
+d('checkpoint', X(D3, 3), 20)
+d('arm', X(D3, 17), 20, floor=True)                            # the rule break: up through the floor
+d('arm', X(D3, 33), 20, floor=True)
+d('lure', X(D3, 25), 5, mode='bite', cord=200)
+D4 = section_next('D4', 4, 40, 14, D3)
+d('valve', X(D4, 10), 19, phase=0.0)
+d('valve', X(D4, 21), 19, phase=0.33)
+d('valve', X(D4, 32), 19, phase=0.66)
+D5 = section_next('D5', 4, 48, 15, D4)
+d('checkpoint', X(D5, 3), 19)
+d('trigger', X(D5, 6), 19, event='climax', line='were_nearly_there')
+d('closing', X(D5, 10), 19, to_x=X(D5, 19))
+d('closing', X(D5, 24), 19, to_x=X(D5, 33))
+d('closing', X(D5, 37), 19, to_x=X(D5, 44))
+d('line', X(D5, 30), 19, id='follow_the_signs_last')          # T: the last sign
+D6 = section_next('D6', 4, 32, 9, D5)
+d('trigger', X(D6, 1), 19, event='last_stretch')
+d('sign', X(D6, 7), 17, text='fuse box <')
+d('trigger', X(D6, 9), 19, event='never_was', line='there_isnt')
+d('trigger', X(D6, 22), 19, event='ending')
 d('sprite', X(F3, 13), 21, name='valve_wheel', above_floor=40)
 d('pipe', X(F3, 3), 21, to_x=X(F3, 15), below_ceiling=12)
 
 extend(SEP)
 
 # The Thing's spots per trip.
-thing_spot = {'1': X(A3, 15), '2': X(C3, 15), '3': X(D3, 3)}
+thing_spot = {'1': X(A3, 15), '2': X(C3, 15), '3': X(D5, 1)}
 for i, line in enumerate(DECOR):
     if '"type": "arrival"' in line:
         trip = re.search(r'"trip": (\d+)', line).group(1)

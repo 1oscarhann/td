@@ -98,7 +98,58 @@ static func build() -> TileSet:
 			occ.cull_mode = OCCLUDER_CULL
 			_set_occluder(td, occ)
 			td.set_custom_data("surface", SURFACES.get(solid, "concrete"))
+	_add_zone4(ts, square)
 	return ts
+
+
+## Zone 4 (Build 0.5): the wet flesh atlas, source 1. Columns: 0 wall, 1 floor,
+## 2 ceiling, 3 side, 4 low edge, 5 high edge, 6 deep tissue. Its CanvasTexture
+## carries normal + specular maps: the torch makes it glisten.
+const ZONE4_ATLAS := "res://art/zone4/flesh_tiles.tres"
+const Z4_WALL := 0
+const Z4_FLOOR := 1
+const Z4_CEIL := 2
+const Z4_SIDE := 3
+const Z4_LOW := 4
+const Z4_HIGH := 5
+const Z4_ROCK := 6
+const Z4_SOLID := [Z4_FLOOR, Z4_CEIL, Z4_SIDE, Z4_ROCK]
+
+
+static func _add_zone4(ts: TileSet, square: PackedVector2Array) -> void:
+	if not ResourceLoader.exists(ZONE4_ATLAS):
+		return
+	var tex: Texture2D = load(ZONE4_ATLAS)
+	var src := TileSetAtlasSource.new()
+	src.texture = tex
+	src.texture_region_size = Vector2i(TILE, TILE)
+	ts.add_source(src, 1)
+	var grid := Vector2i(tex.get_width() / TILE, tex.get_height() / TILE)
+	for y in grid.y:
+		for x in grid.x:
+			src.create_tile(Vector2i(x, y))
+			if x in Z4_SOLID:
+				var td := src.get_tile_data(Vector2i(x, y), 0)
+				td.add_collision_polygon(0)
+				td.set_collision_polygon_points(0, 0, square)
+				var occ := OccluderPolygon2D.new()
+				occ.polygon = square
+				occ.cull_mode = OCCLUDER_CULL
+				_set_occluder(td, occ)
+				td.set_custom_data("surface", "flesh")
+
+
+## The main atlas's flesh columns -> the zone 4 atlas's.
+static func zone4_column(tile: int) -> int:
+	match tile:
+		WALL_FLESH: return Z4_WALL
+		FLOOR_FLESH: return Z4_FLOOR
+		CEIL_FLESH: return Z4_CEIL
+		SIDE_FLESH: return Z4_SIDE
+		27: return Z4_LOW
+		28: return Z4_HIGH
+		ROCK: return Z4_ROCK
+	return -1
 
 
 ## Number of variant rows in a TileSet made by build().

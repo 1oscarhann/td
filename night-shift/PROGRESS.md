@@ -64,6 +64,53 @@ the Ribs.
 ending. They only exist in debug builds (`OS.is_debug_build()`), so a release
 export never has them.
 
+### 1. Art: inside something alive
+- **The layout** is six rooms in one continuous body, D1-D6, at the far end of
+  the map. The old zone 4 columns stay solid rock, so no other zone moved.
+  - D1 the Threshold, 26 tiles: the last brick, flesh creeping in.
+  - D2 the Throat, 64 tiles: long and 4 tiles high.
+  - D3 the Ribs, 48 tiles: 16 tiles high.
+  - D4 the Valves, 40 tiles.
+  - D5 the Squeeze, 48 tiles.
+  - D6 the Warm Room, 32 tiles: 11 tiles high.
+  - Checkpoints: D1, D3, D5.
+- **tools/gen_flesh.py** (numpy) paints everything. It's deterministic, so
+  rerun it after any change.
+  - **One painted back wall per room, each with its own anatomy** (the
+    endoscopy look):
+    - the Threshold: brick being swallowed from the right, flesh fingers
+      crawling along the mortar;
+    - the Throat: cartilage rings across a pink mucosa with fine folds;
+    - the Ribs: curved rib bones under thin tissue (white-yellow where they
+      show), striated muscle between, arteries along the vault;
+    - the Valves: smooth muscle with folds radiating from each valve;
+    - the Squeeze: meandering stomach rugae with dark crevices;
+    - the Warm Room: veins and arteries everywhere, specks of yellow fat.
+  - **Vessels** are tapered, branching, and shaded across their width: veins
+    blue-purple, arteries red. Their paths are saved as JSON, so the
+    heartbeat bulge (part 2) runs along them.
+  - **Everything has a normal map and a specular map** (CanvasTexture). The
+    specular map's alpha is the shininess, which Godot uses as an exponent:
+    too high gives pixel-sized needles, too low a dull smear. It's tuned so
+    the wet highlights read on ridges and cartilage.
+  - **A capillary layer per room, only visible in torchlight.** It's Light
+    Only on the creature light mask, the same trick as the creatures, so the
+    beam reveals extra fine detail.
+  - **Wet flesh tiles** for the floors, ceilings, sides and deep tissue (a
+    second atlas source).
+  - **Parallax:** two layers of far dark folds, plus near-foreground flesh
+    curtains (ragged, holed, translucent) that drift past faster than the
+    world.
+- **In zone 4 the torch is cold white and held a little higher,** so the wet
+  highlights show and later the blood reads against the warm walls. The zone's
+  tint is near-neutral dark now; the walls bring the warmth.
+- **Screenshots:** `screenshots/zone4/room_1_D1.png` ... `room_6_D6.png` (plus
+  `_b` angles), and `screenshots/zone4/zone4_rooms_part1.png` (all six).
+- **Honest look:** at the game's real brightness it's very dark, and the gloss
+  is subtle. It reads best on the Throat's cartilage and the Ribs' bones, with
+  the beam right on them. The rooms come alive in part 2 (breathing,
+  heartbeat bulges, the backlit membranes, recoil).
+
 ## Test this first: Build 0.4a, the water is fair now
 
 ### What to test (about 10 minutes)
