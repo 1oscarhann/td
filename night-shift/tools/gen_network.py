@@ -356,10 +356,19 @@ d('landmark', X(F1, 6), 19, kind='bucket')
 d('tube', X(F1, 4), 13)
 F2 = section_next('F2', 3, 48, 13, F1, floor=21,
                   floors=[(8, 10, 20), (20, 22, 20), (33, 35, 20), (43, 47, 20)])
-F4 = section_next('F4', 3, 20, 18, F2, floor=21)
+# The Channel's one dry spot: a pump housing in the middle, with a pocket of
+# air above it (the roof steps up), so it's never more than ~5 s of wading.
+F4 = section_next('F4', 3, 20, 18, F2, floor=21, floors=[(8, 8, 20), (9, 11, 19), (12, 12, 20)],
+                  ceil=[(8, 12, 15)])
 F5 = section_next('F5', 3, 14, 13, F4, floor=19, floors=[(0, 1, 21), (2, 3, 20)])
 d('water_body', X(F1, 10), 20, id='pool', to_x=F2['x1'], surface=330)
 d('water_body', F4['x0'], 21, id='channel', to_x=X(F5, 4), surface=324, full=288)
+# Checkpoints in the water (fairness pass): a death never costs more than
+# ~40 s. The Pool's 2nd and 3rd shelves, the Pump Room's ledge, the
+# Channel's dry spot.
+d('checkpoint', X(F2, 21), 20)
+d('checkpoint', X(F2, 34), 20)
+d('checkpoint', X(F4, 10), 19)
 # The Pool: shelves to rest on, landmarks poking out of the black.
 d('pipe', X(F2, 2), 20, to_x=X(F2, 7), above_floor=10)
 d('sprite', X(F2, 9), 20, name='valve_wheel', above_floor=24)
@@ -385,6 +394,7 @@ F3 = section('F3', 3, 16, 13, floor=21, floors=[(0, 2, 20)])
 d('backdoor', X(F3, 1), 20, id='f3_f2', to='f2_f3', look='metal')
 d('water_body', F3['x0'], 20, id='pump', to_x=F3['x1'], surface=330)
 d('flood_lever', X(F3, 10), 21, id='drain_channel')
+d('checkpoint', X(F3, 2), 20)
 d('sprite', X(F3, 13), 21, name='valve_wheel', above_floor=40)
 d('pipe', X(F3, 3), 21, to_x=X(F3, 15), below_ceiling=12)
 

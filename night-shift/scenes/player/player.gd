@@ -402,7 +402,7 @@ func _ground_move(delta: float) -> void:
 	if GameState.changed:
 		speed *= 0.72   # near the end: slower, stiffer. Never explained.
 	if depth_class >= 2:
-		speed *= [1.0, 1.0, 0.6, 0.4][depth_class]   # wading: waist 60%, chest 40%
+		speed *= [1.0, 1.0, 0.75, 0.7][depth_class]  # wading: waist 75%, chest 70% (never under 70%)
 	velocity.x = move_toward(velocity.x, dir * speed, acceleration * delta)
 	velocity.y += gravity * delta
 	if absf(dir) > 0.1:

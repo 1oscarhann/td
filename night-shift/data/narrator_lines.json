@@ -30,7 +30,7 @@
 	"dont": {"voice": "W", "text": "don't", "priority": 3},
 	"lights_this_way": {"voice": "T", "text": "the light's this way", "priority": 3, "min_gap": 8, "max_wait": 10},
 	"not_that_one": {"voice": "W", "text": "not that one", "priority": 3, "min_gap": 6, "max_wait": 8},
-	"dont_move_when_it_calls": {"voice": "W", "text": "don't move when it calls", "priority": 3, "min_gap": 4, "max_wait": 20},
+	"dont_move_when_it_calls": {"voice": "W", "text": "don't move. don't fucking move", "priority": 3, "min_gap": 4, "max_wait": 20},
 	"wait_longer": {"voice": "W", "text": "it can wait longer than you", "priority": 2, "max_wait": 10},
 	"nearly_there": {"voice": "T", "text": "you're nearly there", "priority": 3, "min_gap": 4, "max_wait": 6, "strike_by": "dont_stop"},
 	"dont_stop": {"voice": "W", "text": "don't stop", "priority": 3},

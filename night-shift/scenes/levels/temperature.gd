@@ -42,6 +42,8 @@ var _edge_t := 0.0
 var _retreat_t := 0.0
 var _t := 0.0
 var stepped_in := false
+## Its own dice: atmosphere never shifts the gameplay's random numbers.
+var _rng := RandomNumberGenerator.new()
 var last_puff_size := 0.0
 var puffs_made := 0
 
@@ -261,7 +263,7 @@ func _breath(pl, delta: float) -> void:
 	_next_puff -= delta
 	if _next_puff <= 0.0:
 		var ran := _ran_t < RAN_FOR
-		_next_puff = randf_range(0.85, 1.15) * (PUFF_GAP_RAN if ran else PUFF_GAP)
+		_next_puff = _rng.randf_range(0.85, 1.15) * (PUFF_GAP_RAN if ran else PUFF_GAP)
 		# Never while you hold your breath (or hide: you're behind a door);
 		# never under the water's surface.
 		if cold > 0.05 and not pl.holding_breath and not pl.is_hidden and pl.depth_class < 3 and not pl.input_locked:
@@ -271,8 +273,8 @@ func _breath(pl, delta: float) -> void:
 			last_puff_size = size
 			puffs_made += 1
 			for i in (5 if ran else 3):
-				_puffs.append({"p": mouth + Vector2(randf_range(-1, 1), randf_range(-1, 1)),
-						"v": Vector2(f * randf_range(6.0, 12.0) * size, randf_range(-6.0, -2.0)),
+				_puffs.append({"p": mouth + Vector2(_rng.randf_range(-1, 1), _rng.randf_range(-1, 1)),
+						"v": Vector2(f * _rng.randf_range(6.0, 12.0) * size, _rng.randf_range(-6.0, -2.0)),
 						"age": -float(i) * 0.06, "size": size, "a": cold})
 	for i in range(_puffs.size() - 1, -1, -1):
 		var p: Dictionary = _puffs[i]
@@ -290,10 +292,10 @@ func _condensation(pl, delta: float) -> void:
 	# A few drops forming under the pipes near you.
 	if GameState.zone == 2 and _drips.size() < 10:
 		for p in _drip_pipes:
-			if randf() < delta * 0.5 and absf(p.position.x + _pipe_len(p) * 0.5 - pl.global_position.x) < 360.0:
+			if _rng.randf() < delta * 0.5 and absf(p.position.x + _pipe_len(p) * 0.5 - pl.global_position.x) < 360.0:
 				var cell := Vector2i(int((p.position.x + 4.0) / 16.0), int((p.position.y + 8.0) / 16.0))
-				_drips.append({"x": p.position.x + randf_range(2.0, _pipe_len(p) - 2.0), "y": p.position.y + 6.0,
-						"grow": 0.0, "vy": 0.0, "floor": level._floor_y(cell) + 16.0})
+				_drips.append({"x": p.position.x + _rng.randf_range(2.0, _pipe_len(p) - 2.0), "y": p.position.y + 6.0,
+						"grow": 0.0, "vy": 0.0, "floor": level._floor_y(cell)})
 	for i in range(_drips.size() - 1, -1, -1):
 		var d: Dictionary = _drips[i]
 		if d.grow < 1.0:
@@ -302,7 +304,7 @@ func _condensation(pl, delta: float) -> void:
 			d.vy += 300.0 * delta
 			d.y += d.vy * delta
 			if d.y >= d.floor - 1.0:
-				if absf(d.x - pl.global_position.x) < 200.0 and randf() < 0.5:
+				if absf(d.x - pl.global_position.x) < 200.0 and _rng.randf() < 0.5:
 					AudioDirector.play_at("drip", Vector2(d.x, d.floor), -24.0, 0.2, 300.0)
 				_drips.remove_at(i)
 
@@ -313,13 +315,13 @@ func _sweat_walls(pl, delta: float) -> void:
 		return
 	var view := Rect2(pl.global_position - Vector2(330, 190), Vector2(660, 380))
 	while _sweat.size() < 36:
-		var p := Vector2(randf_range(view.position.x, view.end.x), randf_range(view.position.y, view.end.y))
+		var p := Vector2(_rng.randf_range(view.position.x, view.end.x), _rng.randf_range(view.position.y, view.end.y))
 		var cell := Vector2i(int(p.x / 16.0), int(p.y / 16.0))
 		if not level._is_open(cell.x, cell.y):
 			_sweat.append({"p": Vector2(-99999, 0), "speed": 0.0, "len": 0.0, "dead": true})
 			continue
-		_sweat.append({"p": p, "speed": randf_range(1.5, 5.0), "len": randf_range(2.0, 5.0), "dead": false,
-				"floor": level._floor_y(cell) + 16.0})
+		_sweat.append({"p": p, "speed": _rng.randf_range(1.5, 5.0), "len": _rng.randf_range(2.0, 5.0), "dead": false,
+				"floor": level._floor_y(cell)})
 	for i in range(_sweat.size() - 1, -1, -1):
 		var s: Dictionary = _sweat[i]
 		if s.dead or not view.grow(40).has_point(s.p) or s.p.y > float(s.get("floor", 0.0)) - 2.0:

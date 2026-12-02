@@ -32,7 +32,7 @@ const MUFFLED_BUS := &"Muffled"                   # -> Creature
 ## The ambience bed under the water (the flooded section).
 const MUFFLED_AMB_BUS := &"MuffledAmbience"       # -> Ambience
 ## Which category each sound plays in (anything not listed: effects).
-const CREATURE_SOUNDS := ["scrape", "thing_breath", "scrape_soft", "notice", "gurgle", "moan_distant",
+const CREATURE_SOUNDS := ["wet_click", "scrape", "thing_breath", "scrape_soft", "notice", "gurgle", "moan_distant",
 		"wail_distant", "growl", "call", "scream", "rattle", "crackle", "buzz", "ping", "pull_under",
 		"tap", "crack", "knock"]
 const AMBIENCE_SOUNDS := ["hum", "drip", "fridge_hum", "drone"]
@@ -334,6 +334,7 @@ func _build_library() -> void:
 	_streams["splash"] = _to_wav(_synth_slosh(0.45, 1.0))
 	_streams["gulp"] = _to_wav(_synth_gulp())
 	_streams["ping"] = _to_wav(_synth_ping())
+	_streams["wet_click"] = _to_wav(_synth_wet_click())
 	_streams["tick"] = _to_wav(_synth_tick())
 	_streams["pull_under"] = _to_wav(_synth_pull_under())
 	_streams["brush"] = _to_wav(_synth_brush())
@@ -538,6 +539,25 @@ func _synth_ping() -> PackedFloat32Array:
 		var body := sin(TAU * (190.0 - 60.0 * t) * t) * exp(-t * 14.0)
 		var wet := sin(TAU * 620.0 * t) * exp(-t * 40.0) * 0.3
 		s[i] = (click * 1.4 + body * 0.8 + wet) * 0.7
+	return s
+
+
+## The water creature's tell, 1 s before every ring: a wet click from where it
+## is. Two quick tongue-clicks with a watery pop, clearly not the ring itself.
+func _synth_wet_click() -> PackedFloat32Array:
+	var dur := 0.32
+	var s := _buffer(dur)
+	var lp := 0.0
+	for i in s.size():
+		var t := float(i) / RATE
+		var n := _noise()
+		lp += (n - lp) * 0.45
+		var c1 := lp * exp(-t * 180.0)
+		var t2 := maxf(0.0, t - 0.09)
+		var c2 := lp * exp(-t2 * 160.0) * (1.0 if t >= 0.09 else 0.0) * 0.8
+		var pop := sin(TAU * (900.0 - 500.0 * t) * t) * exp(-t * 30.0) * 0.35
+		var pop2 := sin(TAU * (700.0 - 300.0 * t2) * t2) * exp(-t2 * 34.0) * 0.3 * (1.0 if t >= 0.09 else 0.0)
+		s[i] = (c1 * 1.3 + c2 * 1.2 + pop + pop2) * 0.75
 	return s
 
 

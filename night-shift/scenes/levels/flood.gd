@@ -6,9 +6,10 @@ extends Node2D
 ## Bodies are spans of water with a flat surface (y). Depth is measured at your
 ## feet:
 ##   DRY / ANKLE (up to 8 px): normal
-##   WAIST (up to 26 px): 60% speed, no sprint, no crouch
-##   CHEST (deeper): 40% speed, the torch held high (it can't point into the
+##   WAIST (up to 26 px): 75% speed, no sprint, no crouch
+##   CHEST (deeper): 70% speed, the torch held high (it can't point into the
 ##     water)
+##   (Fairness pass: wading is never slower than 70% of walking.)
 ##   In waist or chest water stamina neither drains nor comes back.
 ## The Thing won't go into anything deeper than ankle depth: the Pool's floor
 ## is a step below the Edge, and it doesn't do steps (it paces at the edge).
@@ -20,7 +21,7 @@ signal drained(id: String)
 enum Depth { DRY, ANKLE, WAIST, CHEST }
 const ANKLE_MAX := 8.0
 const WAIST_MAX := 26.0
-const SPEED := [1.0, 1.0, 0.6, 0.4]
+const SPEED := [1.0, 1.0, 0.75, 0.7]
 const DRAIN_TIME := 4.0
 
 const WATER_BODY := preload("res://scenes/props/water_body.gd")
@@ -31,7 +32,19 @@ var bodies := {}
 ## The creature's rings on the surface (phase 3): {body, x, radius, alpha, ...}
 var rings: Array = []
 ## Bulges and wakes on the surface (phase 3): {body, x, size, height, alpha}
+## (+ "bubble": true, or "hump": true with "face" and "age": its back breaking
+## the surface when it first finds you)
 var surface_marks: Array = []
+## Things swimming (the teaching rat): {id, body, x, dir, speed, taken, under, life}
+var critters: Array = []
+var _critter_id := 0
+
+
+func add_critter(body_id: String, x: float, dir: float, speed: float) -> Dictionary:
+	_critter_id += 1
+	var c := {"id": _critter_id, "body": body_id, "x": x, "dir": dir, "speed": speed, "taken": false, "under": false, "life": 1.2}
+	critters.append(c)
+	return c
 var _drip_t := 2.0
 var _gulp_t := 15.0
 
@@ -147,8 +160,19 @@ func in_flood(pos: Vector2) -> bool:
 	return str(level.section_at(pos).get("id", "")).begins_with("F")
 
 
+## In the water the camera's floor drops a little, so the surface (where the
+## rings travel) sits well above the bottom text, never under it.
+const CAMERA_DROP := 56
+
+
 func _process(delta: float) -> void:
 	var p = GameState.player
+	if p != null and p.camera != null and level != null:
+		var base: int = level.size_tiles.y * 16
+		var want: int = base + (CAMERA_DROP if in_flood(p.global_position) else 0)
+		if p.camera.limit_bottom != want:
+			p.camera.limit_smoothed = true
+			p.camera.limit_bottom = want
 	if p == null or not in_flood(p.global_position):
 		return
 	# Echoing drips somewhere in the dark, and now and then something deep

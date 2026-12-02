@@ -4,13 +4,15 @@ extends Node
 ## and stats (phase 5).
 ##
 ## BEATS
-##  1 Teaching (dry): on the Edge, as you reach the stairwell, the first ping
-##    comes from far across the Pool: the ring crosses all of it, a floating box
-##    bumps as it hits, and something swirls towards the box. W "don't move
-##    when it calls". A few seconds later the door behind you creaks: the Thing
-##    is coming through (it won't follow you into the water). Once.
-##  2 The first crossing: calm, wide gaps between pings, shelves to rest on.
-##  3 Mid-pool: the torch flickers. The pings come faster from here on.
+##  1 Teaching (no text): you're standing on the Edge (dry). A rat swims out
+##    across the Pool. Far out, the wet click... and the first ring crosses the
+##    water. W "don't move. don't fucking move". The ring reaches the rat,
+##    still swimming: a wake rushes at it and it's pulled under. A few seconds
+##    later the door behind you creaks: the Thing is coming through (it won't
+##    follow you into the water). Once.
+##  2 The first crossing: calm, the rhythm a little slower, shelves to rest on.
+##  3 Mid-pool: the torch flickers. (The rhythm stays steady: it only quickens
+##    in the Channel, once you've stood through LEARNED_RINGS rings.)
 ##  4 The lever (Pump Room): hold E 3 s. Pulling is loud: it hunts you. Let go
 ##    and freeze when a ring is coming; the pull is kept.
 ##  5 The Channel: chest deep, slow, narrow. The pings come from BEHIND you,
@@ -18,7 +20,7 @@ extends Node
 ##    through, W "don't stop".
 ##  6 The Far Side: you climb out. Silence. One last ping behind you... then
 ##    the Thing's taps, somewhere ahead (it found another way round).
-## VOICE: W "don't move when it calls" (the teaching ping), W "it can wait
+## VOICE: W "don't move. don't fucking move" (the teaching ping), W "it can wait
 ## longer than you" (still in the water through 3+ rings), T "you're nearly
 ## there" -> W "don't stop" (the Channel), W "you moved" (died in the water
 ## twice; a reactive line).
@@ -40,6 +42,8 @@ var _teach_t := -1.0
 var _far_t := -1.0
 var _still_streak := 0
 var _channel_gap := 260.0
+## The teaching rat (a Flood critter).
+var rat = null
 
 
 func _ready() -> void:
@@ -73,23 +77,31 @@ func _process(delta: float) -> void:
 	if p.depth_class >= 2:
 		GameState.flood_water_time += delta
 	# 1) Teaching: reaching the stairwell on the Edge.
-	if not taught and sid == "F1" and px >= _x("F1", 7):
+	if not taught and sid == "F1" and px >= _x("F1", 7) and p.depth_class == 0:
 		taught = true
 		_teach_t = 0.0
 		creature.reset()
 		creature.body = "pool"
 		creature.x = _x("F2", 34)
 		creature.target = creature.x
-		creature.gap_scale = 1.5                    # (2) calm, wide gaps
+		creature.gap_scale = 1.15                   # (2) calm: a little slower
 		creature._next_ping = 99.0
-		creature.add_big_ring(900.0)
-		AudioDirector.play_at("ping", Vector2(creature.x, 340.0), -4.0, 0.0, 1400.0, 0.9)
-		_swirl_to_box()
-		Narrator.say("dont_move_when_it_calls")
+		# A rat swims out across the Pool, and the click comes from far out.
+		var pool: Dictionary = flood.bodies["pool"]
+		rat = flood.add_critter("pool", float(pool.x0) + 20.0, 1.0, 26.0)
+		creature._tell()
 	if _teach_t >= 0.0:
+		var before := _teach_t
 		_teach_t += delta
-		if _teach_t > 2.5 and creature._next_ping > 50.0:
-			creature._next_ping = randf_range(3.0, 5.0)
+		if before < 1.0 and _teach_t >= 1.0:
+			# The first ring: right across the Pool. W, on the ping.
+			creature._ticked = false
+			creature._holding = false
+			creature.add_big_ring(900.0)
+			AudioDirector.play_at("ping", Vector2(creature.x, 340.0), -4.0, 0.0, 1400.0, 0.9)
+			Narrator.say("dont_move_when_it_calls")
+		if _teach_t > 7.5 and creature._next_ping > 50.0:
+			creature._next_ping = creature._rhythm()
 		if not thing_came and _teach_t > 7.0:
 			_thing_from_behind()
 		if _teach_t > 10.0:
@@ -99,7 +111,7 @@ func _process(delta: float) -> void:
 		mid_reached = true
 		if GameState.torch != null:
 			GameState.torch.flicker(1.6)
-		creature.gap_scale = 0.8
+		creature.gap_scale = 1.0                    # (the calm first stretch is over)
 	# 5) The Channel: it comes up behind you.
 	if sid == "F4" and p.depth_class >= 2:
 		if not channel_started:
@@ -108,10 +120,13 @@ func _process(delta: float) -> void:
 			creature.reset()
 			creature.body = "channel"
 			creature.x = flood.bodies["channel"].x0 + 8.0
-			creature._next_ping = 1.5
-			creature.gap_scale = 0.9
+			creature._next_ping = 2.5
+			creature.gap_scale = 1.0
+			# The end: it may quicken here, if you've learned it (LEARNED_RINGS).
+			creature.fast_ok = true
 		if creature.state == WaterCreature.State.DRIFTING or creature.state == WaterCreature.State.SUSPICIOUS:
-			_channel_gap = maxf(60.0, _channel_gap - delta * 14.0)
+			# Closer and closer behind you, but never inside the fair distance.
+			_channel_gap = maxf(WaterCreature.STANDOFF + 10.0, _channel_gap - delta * 14.0)
 			creature.target = maxf(flood.bodies["channel"].x0 + 8.0, px - _channel_gap)
 		if px - creature.x < 130.0 and creature.body == "channel":
 			Narrator.say("nearly_there")           # T, struck through, W "don't stop"
@@ -132,23 +147,6 @@ func _process(delta: float) -> void:
 		if _far_t > 4.0:
 			_far_t = -1.0
 			_thing_ahead()
-
-
-## Something swirls towards the box the teaching ring bumped: a fast wake.
-func _swirl_to_box() -> void:
-	var box = null
-	for fp in get_tree().get_nodes_in_group("flood_props"):
-		if fp.prop_id == "box_a":
-			box = fp
-	if box == null:
-		return
-	await get_tree().create_timer(absf(box.global_position.x - creature.x) / WaterCreature.RING_SPEED + 0.2, false).timeout
-	if not is_instance_valid(creature):
-		return
-	creature._set_target(box.global_position.x)
-	creature._enter(WaterCreature.State.SUSPICIOUS)
-	for k in 14:
-		flood.surface_marks.append({"body": "pool", "x": lerpf(creature.x, box.global_position.x, k / 14.0), "size": 9.0, "height": 2.5, "alpha": 0.7, "life": 0.3 + k * 0.08})
 
 
 ## The door behind you on the Edge creaks: the Thing is coming through. It

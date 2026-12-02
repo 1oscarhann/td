@@ -12,8 +12,145 @@ It lives in project.godot (`application/config/version`).
 | 0.3 | Round 2: the flooded section (zone 3b, between C1 and C2) |
 | 0.3a | Hotfix: the timed-door softlock, the basement door locks behind you, keybinds, screams |
 | 0.4 | Identity + front end: "it's warm down here", boot, title, save/continue, settings, temperature, credits |
+| 0.4a | The water is fair: tells, visible rings, 0.6 s warning, first find isn't death, safe spots, 70%+ wading, checkpoints, the rat |
 
-## Test this first: Build 0.4, identity + front end
+## Test this first: Build 0.4a, the water is fair now
+
+### What to test (about 10 minutes)
+1. **The teaching.** Walk onto the Edge (zone 3b, past C1's door), stay on
+   the dry stone and watch the water.
+   - A rat swims out across the Pool.
+   - Far out: a wet click, then a ring crosses the water and takes the rat.
+   - W: "don't move. don't fucking move".
+2. **The rhythm.** Wade in. Every ring comes with a wet click (and bubbles)
+   1 s before, from where it is.
+   - The rings come every ~3.4 s, steady.
+   - They're bright on the black water now, and the surface sits above the
+     bottom text instead of under it.
+   - Stop when a ring's near you; go when it's passed.
+3. **Get found on purpose.** Keep walking through a ring.
+   - It **surfaces** ~150 px away, on the far side from your nearest shelf: a
+     big splash, a low growl, its back breaking the water and turning to you.
+   - You're **not dead**. Get onto a shelf (or out) and it circles, then gives
+     up.
+   - Get caught moving again within 10 s, or stand in the water until it
+     reaches you: then it grabs you.
+4. **The Pump Room lever.** Pulling brings it into the room.
+   - Pull between rings and let go when a click comes.
+   - If it finds you hauling, it surfaces on the far side from the ledge by
+     the door, so the way out is clear.
+5. **The Channel** (after the lever).
+   - It's chest deep, but there's a dry pump housing in the middle (steps up
+     either side, room to stand), so it's never more than ~5 s of wading.
+   - It comes up behind you. The rhythm quickens here, but only once you've
+     stood through 6 rings.
+6. **Die anywhere in the water.** You come back at the nearest checkpoint:
+   - the Edge;
+   - Pool shelf 2;
+   - Pool shelf 3;
+   - the Pump Room ledge;
+   - the Channel's dry spot;
+   - the Far Side.
+
+   It comes back at least 250 px away from you.
+
+### Measured (the bot through the water 10 times, before and after)
+**The bot:** reacts 0.35 s late (every decision made on what it knew 0.35 s
+ago). It only sees a ring once it's on screen and bright enough to read, and
+it misses 1 ring in 10 until the ring is within 70 px. It hears the tell
+(the old quiet tick: 60% of the time; the new click: 90%).
+- It stops when a ring it can see is 0.6-1.2 s away (varied each time), and
+  at a close click until the ring shows.
+- Found, it heads for the nearest dry spot.
+
+The same bot and the same 10 seeds both times; the "before" runs used a
+frozen copy of the last commit.
+
+| | deaths per run | average | crossings | found (detected) |
+|---|---|---|---|---|
+| **before** | 12, 12, 12, 12, 12, 12, 12, 12, 12, 12 (gave up at 12) | **12+** | **0 of 10** | 12-16 per run, every one fatal |
+| **after** | 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 | **0** | **10 of 10**, 51-71 s | 1 in all 10 runs (survived) |
+| after, sloppier human (0.5 s, misses 3 rings in 10) | 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 | **0** | 10 of 10, 45-79 s | 0-2 per run, survived every one |
+
+**What killed it before (120 deaths):**
+- **102 × ping timing.** 119 of 120 times the creature had heard the wading,
+  swum right under the player, and pinged from 3-45 px away. The ring landed
+  in 0.03-0.37 s: nobody can react to that.
+- **17 × drift.** 10-19 px/s of slowing down counted as "moving" (the
+  threshold was 8 px/s).
+- **1 × the lever.**
+- Every detection was death 1.2 s later, and every death sent you back to the
+  Edge.
+- Five runs never got past the middle of the Pool; five reached the Pump
+  Room. None drained the Channel.
+
+**After:** the rings come every ~3.4 s (7-18 stood through per crossing), the
+creature prowls 140-320 px from you, and it surfaces when it finds you. The
+deaths are gone because no ring can land faster than a person can stop, not
+because there's nothing coming.
+- While I tuned it, the sloppy player still died 4 times, then 1. Those
+  deaths were two real bugs: it surfaced between you and the only ledge (the
+  Pump Room), and it couldn't see dry steps above your feet (the Channel's
+  end). Both are fixed and tested.
+
+**Tell me if it's now too safe.** A careful bot never dies, and a sloppy one
+gets found but always escapes. Real panicking people do worse than bots,
+and being found is a proper scare. But if your playtest feels safe, these
+are the knobs (scenes/creatures/water_creature.gd):
+- `GAP_DRIFT` (3.4 s): the rhythm;
+- `STANDOFF` (140): how close it prowls;
+- `ALERT_APPROACH` (10 px/s): how fast it comes once it's found you;
+- `ALERT_TIME` (10 s): the window in which a second find means a grab.
+
+### The fairness rules, as built (all tested in water_creature_test)
+- **A tell for every ping:** a wet click from where it is, plus bubbles,
+  exactly 1 s before the ring. It holds still from the click to the ring, so
+  the ring comes from where the click was.
+- **Rings are always visible on the surface, not beam-only.**
+  - A bright crest with a soft halo and a second crest behind it.
+  - Full brightness until the last 15% of their spread (they used to fade from
+    the moment they started).
+  - In the water the camera's floor drops 56 px, so the surface (where the
+    rings travel) sits above the bottom text, not under it.
+- **≥0.6 s of warning:** it never clicks within 120 px of you (on a shelf in
+  its water too, since you could step off). Even walking towards it for the
+  whole second, a ring then needs ≥0.66 s to reach you. Measured: the least
+  was 0.73 s.
+- **Only real walking counts:** the threshold is now 20 px/s (wading is
+  38-41), so drift doesn't count, and the torch never did.
+  - **One deliberate exception:** hauling on the Pump Room lever still counts.
+    It's your whole body and it's loud, and without it the lever beat has no
+    risk at all. Say if you want it to be free: it's one line.
+- **Never two rings within 1.5 s.** The rhythm is steady (±0.25 s): drifting
+  3.4 s, suspicious 2.8 s, alerted 3.0 s.
+  - It only quickens (2.2 s) in the Channel, and only after you've stood
+    through 6 rings.
+  - The old random 3-7 s gaps and the "pressure" speed-up are gone.
+- **First detection isn't death.**
+  - It surfaces 150 px away with a big splash, a low growl, and its back
+    breaking the water and turning your way. Then it closes in slowly
+    (10 px/s).
+  - Found again within 10 s, or still in the water when it reaches you: it
+    grabs you.
+  - Get onto a shelf or out, and it circles and gives up.
+  - It always surfaces on the far side from your nearest way out.
+- **A safe spot every ≤8 s of wading** (measured: the longest gap is 5.4 s).
+  The Pool's shelves and the Pump Room ledge were already close enough.
+  **The Channel had nothing** (384 px of chest-deep water), so it now has a
+  dry pump housing in the middle with steps up and a pocket of air above it.
+- **Wading is 75% of walking speed waist deep and 70% chest deep** (it was
+  60% and 40%).
+- **Checkpoints** (there were two, at the Edge and the Far Side): now also
+  Pool shelves 2 and 3, the Pump Room ledge and the Channel's dry spot. The
+  most a death cost in any run after the fix was 14 s.
+- **Taught without text** (the teaching beat):
+  - You're on the dry Edge; a rat swims out.
+  - The first click, the first ring, W "don't move. don't fucking move".
+  - The ring reaches the rat while it's swimming: a wake rushes at it and it's
+    pulled under.
+  - The old floating-box swirl is gone; the box still bumps.
+
+## Earlier: Build 0.4, identity + front end
 
 ### What to test, in order (about 15 minutes)
 1. **First launch.** Delete `%APPDATA%/its_warm_down_here` (or use a fresh
