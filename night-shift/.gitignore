@@ -2,7 +2,8 @@
 .godot/
 /android/
 *.translation
-export_presets.cfg
+# (export_presets.cfg IS committed: it holds no secrets. Godot 4.1+ keeps
+# signing passwords in .godot/export_credentials.cfg, which is ignored above.)
 
 # Python bytecode from tools/
 __pycache__/
