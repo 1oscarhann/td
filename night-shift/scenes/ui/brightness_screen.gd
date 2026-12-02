@@ -103,12 +103,13 @@ func _done_rect() -> Rect2:
 
 
 func _draw() -> void:
-	draw_rect(Rect2(Vector2.ZERO, size), Color.BLACK)
+	var w := 640.0                  # (the game's screen width; drawn in its own space)
+	draw_rect(Rect2(0, 0, 640, 360), Color.BLACK)
 	_draw_symbol(Vector2(250, 150), Color(LEFT_LEVEL, LEFT_LEVEL, LEFT_LEVEL))
 	_draw_symbol(Vector2(390, 150), Color(RIGHT_LEVEL, RIGHT_LEVEL, RIGHT_LEVEL))
 	var font := get_theme_default_font()
 	draw_string(font, Vector2(0, 236), "turn it down until the left one is barely visible.",
-			HORIZONTAL_ALIGNMENT_CENTER, size.x, 10, COL_TEXT)
+			HORIZONTAL_ALIGNMENT_CENTER, w, 10, COL_TEXT)
 	# The slider: a thin line and a small block.
 	draw_line(Vector2(SLIDER_X0, SLIDER_Y), Vector2(SLIDER_X1, SLIDER_Y), COL_DIM, 1.0)
 	var hx := lerpf(SLIDER_X0, SLIDER_X1, _frac())
@@ -116,9 +117,9 @@ func _draw() -> void:
 	draw_string(font, Vector2(SLIDER_X0 - 22, SLIDER_Y + 4), "-", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, COL_DIM)
 	draw_string(font, Vector2(SLIDER_X1 + 16, SLIDER_Y + 4), "+", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, COL_DIM)
 	var hover := _done_rect().has_point(get_local_mouse_position())
-	draw_string(font, Vector2(0, 312), "done", HORIZONTAL_ALIGNMENT_CENTER, size.x, 10, COL_WARM if hover else COL_TEXT)
+	draw_string(font, Vector2(0, 312), "done", HORIZONTAL_ALIGNMENT_CENTER, w, 10, COL_WARM if hover else COL_TEXT)
 	draw_string(font, Vector2(0, 340), "[%s / %s] or drag      [enter] done" % [Controls.keys_text(["move_left"]).get_slice(" / ", 0),
-			Controls.keys_text(["move_right"]).get_slice(" / ", 0)], HORIZONTAL_ALIGNMENT_CENTER, size.x, 8, COL_DIM)
+			Controls.keys_text(["move_right"]).get_slice(" / ", 0)], HORIZONTAL_ALIGNMENT_CENTER, w, 8, COL_DIM)
 
 
 ## The symbol: the crack from the title, a jagged split in the rock.

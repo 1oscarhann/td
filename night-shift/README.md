@@ -12,6 +12,15 @@ creatures drawn in code. Audio is real recordings in `audio/engine/` and
 `audio/creature/`. Any sound name without a file falls back to one synthesised at
 startup (the UI click, the fridge hum, the sub-bass drone, and so on).
 
+## Start-up, saves and settings
+
+The game boots to a content card, then (first launch only) a brightness
+screen, then the title. **continue** loads the last checkpoint: the game saves
+itself at every checkpoint, one slot, in `user://save.json`. Settings (volumes,
+fullscreen, vsync, brightness, text size, screen shake, keys) are in
+`user://settings.cfg`. `user://` is `%APPDATA%/its_warm_down_here` on Windows.
+Credits and licences are in **CREDITS.md** and `licenses/`.
+
 ## Controls
 
 See **CONTROLS.md**. It's generated from the game's input map

@@ -15,6 +15,49 @@ It lives in project.godot (`application/config/version`).
 
 ## Test this first: Build 0.4, identity + front end
 
+### What to test, in order (about 15 minutes)
+1. **First launch.** Delete `%APPDATA%/its_warm_down_here` (or use a fresh
+   machine), then run the game.
+   - The content card shows for 4 s (any key skips it).
+   - Then the brightness screen: turn it down until the left crack is barely
+     there, and press enter.
+2. **Title.**
+   - Move the mouse: the torch lands on the rock.
+   - Hover the menu: each item warms and ticks.
+   - Leave it alone for 60 s: three slow taps from below, once only.
+   - Check there's no music, and nothing of the Thing.
+3. **settings** from the title:
+   - drop creature to 0% (creatures go silent, steps and doors don't);
+   - set text size to large;
+   - rebind use to F;
+   - open brightness again;
+   - press esc to go back.
+4. **new shift.**
+   - The bottom text is bigger.
+   - Walk up to the NIGHT SHIFT CHECKLIST: it says F for use.
+   - Go down to zone 1: breath puffs every ~3 s; run, and they come bigger and
+     quicker. Look up at the frosted pipe and the **4°** gauge.
+5. **esc.**
+   - The pause menu: resume / restart from checkpoint / controls / settings /
+     quit to title.
+   - Pause while a Cable has you, or while you hold your breath in a locker:
+     nothing moves, and the hold carries on when you resume.
+6. **quit to title -> continue.**
+   - You're at the last checkpoint.
+   - Lines already said don't come back.
+   - Open doors, the locked basement door and the drained Channel stay as
+     they were.
+7. **new shift** on the title with a save: it asks "start a new shift? your
+   last one will be lost." Choose no.
+8. **Further down** (F5/F9 savestates help):
+   - zone 2: the fog thins out across it, and drips fall off the pipes (11°);
+   - first step into the water: "why's the water warm";
+   - stand at the water's edge: T "come get warm";
+   - walk back towards the shop for a while: T "it's nicer down here";
+   - zone 4: the air shimmers along the floors and ceilings, the walls sweat,
+     the hum goes dull, and the gauge reads 37°. Then T: "it's warm down here".
+9. **credits** from the title: they scroll, and any key goes back.
+
 ### 0. Precheck
 The zone 2 fairness fix (Round 1, Build 0.1) is in:
 - the three spots behind low beams, each 2.3-2.8 s from its door and out of
@@ -155,6 +198,121 @@ Round 1 bot numbers are under "Earlier: Build 0.1".
     pausing can never skip a hold (pause_settings_test: 4 s paused = 0.00 s
     of hold).
 - F3 shows the save (`SAVE: autosaved Nx, last at ...`) and a SETTINGS line.
+
+### 6. Temperature (atmosphere only: no UI, never explained)
+- **The top (shop + zone 1): cold.**
+  - Breath fog every ~3 s. After running it's bigger and quicker (every
+    ~1.6 s for 4 s).
+  - **None while you hold your breath**, while hidden, or under the water.
+  - The puffs draw over the zone's darkness, like the water's rings, so the
+    dark doesn't swallow them.
+  - Frost on the first pipes. The level had **no pipes in zone 1** and one in
+    zone 2, so I added pipe runs under the ceilings in B1-B3 and Z2-1..3
+    (decor only, no collision).
+  - Zone 1's darkness went from warm grey to cold grey-blue; the shop was
+    already blue.
+- **Zone 2: neutral.** Condensation drops swell under the pipes and fall (a
+  drip sound if you're close). The breath fog fades out across the zone
+  (1.0 at its left edge, 0.5 in the middle, 0 at the right).
+- **Zone 3 / the water:**
+  - The water already steamed (the flood round): kept as is.
+  - The first time you step in, W: "why's the water warm".
+- **Zone 4:**
+  - Heat shimmer: a screen-bending shader in strips along every zone 4 floor,
+    ceiling and end wall, strongest at the surface.
+  - Sweat beads run down the walls; they glisten in the torch.
+  - A warmer tint.
+  - A low-pass on the whole Ambience bus.
+- **Gauges** read **4, 11, 19, 28, 37** in the order you reach them:
+  - B1 (zone 1);
+  - Z2-1 (zone 2);
+  - A1 (zone 3's first room);
+  - F3 (the end of the flooded section);
+  - D1 (zone 4).
+
+  Nothing comments on the 37.
+- **T's bait, zone 3 on:**
+  - "come get warm" when you stand at the water's edge for 3 s;
+  - "it's nicer down here" when you walk back towards the shop for 6 s.
+- **The title drop is now T's** (it was W's).
+  - It's still the zone 4 arrival line, and the only line that says "it's warm
+    down here".
+  - The bait lines never say it. temperature_test checks there's exactly one
+    line with those words.
+- F3 has a TEMPERATURE line: cold / cool / neutral / warm, the breath
+  interval, the nearest gauge, and the zone 4 effects.
+
+### 7. Credits
+- Lowercase text scrolling slowly over black, with the hum underneath.
+  Opened from the title; any key goes back.
+- **Read from CREDITS.md** (shipped with the export). "a game by [NAME]" is a
+  placeholder: put your name in CREDITS.md.
+- **Licences:**
+  - The game font is **Open Sans SemiBold, Godot's built-in default font**
+    (confirmed from the engine). It's OFL 1.1, so `licenses/OFL.txt` ships.
+  - Godot's MIT licence (`licenses/GODOT.txt`) and every library inside the
+    engine (`licenses/THIRDPARTY.txt`) ship too.
+  - All three files are generated from the engine by tools/write_licenses.gd,
+    and the export preset includes `licenses/*`.
+- **Audit** (tools/audit_credits.py): **36 of 36** sound files have a licence
+  entry, and there are no font files in the project.
+- **What I can't trace:**
+  - **Which BigSoundBank sound each recording came from.** The licence (CC0)
+    is as you told me, but the source pages aren't written down anywhere. If
+    you have them, add the links to CREDITS.md.
+  - **The Pixabay screams** (scream_distant_1-3, scream_wall_1-2,
+    scream_warped_1) **still aren't in the repo**, so I can't check them. Their
+    licence is the Pixabay Content License, **not CC0**. It's free to use with
+    no credit needed, and they're credited anyway.
+  - Four recordings are in the files but unused (creature_breath_fast,
+    creature_wheeze, wail_deep_slow, wail_through_wall). They're credited
+    anyway.
+
+### Tests
+- **New tests:** boot, brightness (renders), title, savegame, pause_settings,
+  temperature, credits, and **flow**.
+- **flow_test** runs the whole loop by key presses, like a player: boot ->
+  content card -> brightness -> title -> new shift -> zone 1 (autosave at its
+  checkpoint) -> esc -> settings (master -10%) -> esc -> esc (resume) -> esc ->
+  quit to title -> continue. Then:
+  - you're at the checkpoint, in zone 1;
+  - every keyed node, line, lock, route, scream and beat matches the save;
+  - the settings survived.
+
+  **It passes.**
+- The full old suite passes too.
+
+### Windows export with the icon
+1. Godot 4.4.1: Editor -> Manage Export Templates -> Download and Install
+   (4.4.1 stable).
+2. Put your icons at `art/icon/icon.png` (the project icon) and
+   `art/icon/icon.ico` (the exe). Give the .ico several sizes, 16-256 px; the
+   placeholder has 16/32/48/64/128/256.
+3. Project -> Export: the **Windows Desktop** preset is already there
+   (export_presets.cfg).
+   - Its icon is `res://art/icon/icon.ico`, with "Modify Resources" on. Godot
+     4.2+ writes the icon and the version info into the exe itself, so you
+     don't need rcedit.
+   - The .pck is embedded. The licences, CREDITS.md and CONTROLS.md are
+     packed; the tests and tools are left out.
+4. Export Project -> `build/its_warm_down_here.exe` -> untick "Export With
+   Debug" for a release build.
+5. **If the icon doesn't show in Explorer,** that's Windows' icon cache: copy
+   the exe to a new folder or rename it, and it'll refresh.
+6. From the command line:
+   `godot --headless --path night-shift --export-release "Windows Desktop" build/its_warm_down_here.exe`
+
+### Changed on purpose (tell me if you want it back)
+- **The title drop is T now** (it was W, from the revamp). You wrote "T's
+  zone 4 line", so I did that.
+- **The torch on the title is a spot of light where you point**, not the
+  in-game cone from his hand. He has his back to us, so we're the one holding
+  it.
+- **Pausing now freezes things that used to keep going:** all 35 gameplay
+  timers (door slams, death fades, the voice's queue). Before this, a
+  `create_timer` kept ticking while paused.
+- **A continue puts creatures back like a respawn**, not where they were when
+  the checkpoint was saved.
 
 ## Earlier: Build 0.3a hotfix
 

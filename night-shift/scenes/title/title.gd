@@ -403,6 +403,7 @@ func _draw_title() -> void:
 func _show_menu(on: bool) -> void:
 	menu.visible = on
 	menu.active = on
+	_title.visible = on or _confirm.visible       # (the settings' hints sit down there)
 
 
 func _on_menu(id: String) -> void:
