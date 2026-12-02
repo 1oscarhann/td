@@ -26,7 +26,7 @@ func _ready() -> void:
 	_thrum.pitch_scale = 0.45            # low, wet, heartbeat-like
 	_thrum.volume_db = -8.0
 	_thrum.max_distance = 600.0
-	_thrum.bus = AudioDirector.WORLD_BUS
+	_thrum.bus = AudioDirector.AMB_WORLD_BUS
 	add_child(_thrum)
 	_thrum.play()
 

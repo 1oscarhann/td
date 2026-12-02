@@ -43,7 +43,7 @@ func _ready() -> void:
 		_hum.stream = AudioDirector.get_stream(hum_sound)
 		_hum.volume_db = hum_volume_db
 		_hum.max_distance = 260.0
-		_hum.bus = AudioDirector.WORLD_BUS
+		_hum.bus = AudioDirector.AMB_WORLD_BUS
 		add_child(_hum)
 	_apply(true)
 

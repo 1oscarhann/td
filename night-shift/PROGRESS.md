@@ -41,6 +41,38 @@ Round 1 bot numbers are under "Earlier: Build 0.1".
 - **Version:** `v0.4` in the bottom-left of the pause menu and the title
   screen. The in-game build tag still says "Build 0.4".
 
+### 2. Boot
+- **Content card** on black, 4 s, any key or click skips: "contains loud
+  sounds, screams and flashing light. / play with headphones, in the dark."
+  Lowercase, the game font.
+- **Brightness screen, first launch only:**
+  - two crack symbols on black, the left one dark and the right one darker;
+  - "turn it down until the left one is barely visible.";
+  - left / right or drag the slider, enter for done.
+- **The slider is a gamma curve on the final image:** a layer over everything,
+  the game, the UI and the menus. It's saved to `user://settings.cfg`, and
+  settings -> brightness opens this screen again.
+- **Verified: brightness doesn't reveal anything.** brightness_test renders each
+  creature in the dark, torch off, at 1.0 and at max, with and without its Light
+  Only parts drawn:
+  - spider, ceiling arm, leg, lure and the Thing: **0 px** at 1.0 and **0 px**
+    at max, so nothing is revealed;
+  - the control, the same parts in the torch beam: 92-1964 px.
+  - Light Only parts outside a light aren't drawn at all, and a gamma curve
+    keeps black black.
+- **One thing you should know:** the Thing's dark *silhouette* does show in the
+  dark, at any brightness. That's the night pass from the night-pass round
+  ("darkness hides detail, not existence"), not the slider. Brightness lifts it
+  exactly as much as the walls around it. If you now want it fully beam-only,
+  say so: it's a one-line change.
+- **Audio categories (for the settings' volumes):** Effects / Ambience /
+  Creature buses under Master.
+  - Every positional sound goes to its category's world bus (same reverb as
+    before).
+  - Far calls and through-the-wall sounds go to Creature.
+  - The hum, drips and drone go to Ambience.
+  - Anything that used to go straight to Master now goes to Effects.
+
 ## Earlier: Build 0.3a hotfix
 
 ### 1. The softlock (blocker): timed doors, levers, the drain

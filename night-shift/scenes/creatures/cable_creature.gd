@@ -94,7 +94,7 @@ func _ready() -> void:
 	add_child(_area)
 	_crackle = AudioStreamPlayer2D.new()
 	_crackle.stream = AudioDirector.get_stream("crackle")
-	_crackle.bus = AudioDirector.WORLD_BUS
+	_crackle.bus = AudioDirector.CREATURE_WORLD_BUS
 	_crackle.max_distance = 400.0
 	_crackle.volume_db = -12.0
 	add_child(_crackle)

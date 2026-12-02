@@ -324,13 +324,13 @@ func _ready() -> void:
 	GameState.noise_made.connect(_on_noise)
 	GameState.player_hiding.connect(_on_player_hiding)
 	scrape.stream = AudioDirector.get_stream("scrape")
-	scrape.bus = AudioDirector.WORLD_BUS
+	scrape.bus = AudioDirector.CREATURE_WORLD_BUS
 	scrape.volume_db = -60.0
 	scrape.play(randf() * 8.0)
 	# Second loop: wet, slow breathing. You hear it before you see it.
 	_breath = AudioStreamPlayer2D.new()
 	_breath.stream = AudioDirector.get_stream("thing_breath")
-	_breath.bus = AudioDirector.WORLD_BUS
+	_breath.bus = AudioDirector.CREATURE_WORLD_BUS
 	_breath.max_distance = BREATH_RANGE + 60.0
 	_breath.attenuation = 1.2
 	_breath.volume_db = -60.0
@@ -1891,7 +1891,7 @@ func _update_audio(delta: float) -> void:
 	# The drag carries far too, muffled through the walls.
 	scrape.max_distance = 950.0
 	scrape.attenuation = 1.1
-	scrape.bus = AudioDirector.WORLD_BUS if _same_room_as_player() else AudioDirector.MUFFLED_BUS
+	scrape.bus = AudioDirector.CREATURE_WORLD_BUS if _same_room_as_player() else AudioDirector.MUFFLED_BUS
 	# Silence when it stops is part of the scare: it's frozen, or it's listening.
 	var target_db := -60.0
 	if _moving:

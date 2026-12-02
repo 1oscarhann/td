@@ -72,7 +72,7 @@ func _ready() -> void:
 	add_child(_light)
 	_buzz = AudioStreamPlayer2D.new()
 	_buzz.stream = AudioDirector.get_stream("buzz")
-	_buzz.bus = AudioDirector.WORLD_BUS
+	_buzz.bus = AudioDirector.CREATURE_WORLD_BUS
 	_buzz.volume_db = -14.0
 	_buzz.max_distance = 520.0
 	add_child(_buzz)

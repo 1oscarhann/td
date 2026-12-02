@@ -92,7 +92,7 @@ func _ready() -> void:
 	_t = randf() * 10.0
 	_rng.seed = int(global_position.x * 7.0 + global_position.y)
 	scratch.stream = AudioDirector.get_stream("scrape_soft")
-	scratch.bus = AudioDirector.WORLD_BUS
+	scratch.bus = AudioDirector.CREATURE_WORLD_BUS
 	_finger_len = PackedFloat32Array()
 	for f in 5:
 		_finger_len.append(_rng.randf_range(1.0, 1.35) * (0.7 if f == 0 else 1.0))

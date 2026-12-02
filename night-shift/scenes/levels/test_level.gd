@@ -499,6 +499,7 @@ func _ready() -> void:
 	act0.door_x = _door_pos.x
 	ambience.stream = AudioDirector.get_stream("hum")
 	ambience.volume_db = -80.0
+	ambience.bus = AudioDirector.AMBIENCE_BUS
 	ambience.play()
 	GameState.zone_changed.connect(_apply_zone)
 	act0.power_changed.connect(func(_on): _apply_zone(GameState.zone, true))
@@ -521,12 +522,10 @@ func _process(delta: float) -> void:
 
 
 var _bed_wet := false
-var _bed_bus: StringName = &"Master"
+var _bed_bus: StringName = &"Ambience"
 
 
 func _update_silence(delta: float) -> void:
-	if _bed_bus == &"Master" and ambience.bus != AudioDirector.MUFFLED_BUS:
-		_bed_bus = ambience.bus
 	var close := thing != null and thing.state != WedgedThing.State.DORMANT \
 			and thing.global_position.distance_to(GameState.player.global_position) < SILENCE_RADIUS
 	_silenced = close
@@ -538,7 +537,7 @@ func _update_silence(delta: float) -> void:
 	var wet: bool = flood != null and flood.in_flood(GameState.player.global_position)
 	if wet != _bed_wet:
 		_bed_wet = wet
-		ambience.bus = AudioDirector.MUFFLED_BUS if wet else _bed_bus
+		ambience.bus = AudioDirector.MUFFLED_AMB_BUS if wet else _bed_bus
 		ambience.pitch_scale = 0.72 if wet else (0.55 if GameState.zone >= 4 else 1.0)
 	if wet:
 		target += 3.0                # (the muffling eats some of it)

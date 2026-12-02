@@ -7,18 +7,35 @@ extends Node
 ## (see FILES); every play picks one variant at random, never the same one twice
 ## in a row. Names with no files fall back to a sound synthesised at startup.
 ##
-## Buses:
-##  - "World": every positional world sound. Reverb size changes per zone.
+## Buses (the volume settings are the three categories: Effects, Ambience,
+## Creature; each feeds Master):
+##  - "World" / "WorldAmbience" / "WorldCreature": positional world sounds by
+##    category (world_bus_for). Reverb size changes per zone.
 ##  - "Distant": far-away creature calls. Lowpass ~700 Hz + a big wet reverb, so
 ##    they sound like they're coming through a lot of tunnel.
-##  - The sub-bass drone plays straight to Master. Its level follows `tension`
+##  - The sub-bass drone plays on Ambience. Its level follows `tension`
 ##    (0..1, set by the level) and it can be cut to silence before big moments.
 
 const RATE := 22050
-const WORLD_BUS := &"World"
-const DISTANT_BUS := &"Distant"
+## The three volume categories (Settings: effects / ambience / creature). Every
+## other bus feeds one of them, and they feed Master.
+const EFFECTS_BUS := &"Effects"
+const AMBIENCE_BUS := &"Ambience"
+const CREATURE_BUS := &"Creature"
+## Positional world sounds, with the zone's reverb: one per category.
+const WORLD_BUS := &"World"                       # -> Effects (steps, doors, props)
+const AMB_WORLD_BUS := &"WorldAmbience"           # -> Ambience (drips, hums)
+const CREATURE_WORLD_BUS := &"WorldCreature"      # -> Creature
+const DISTANT_BUS := &"Distant"                   # -> Creature (far-away calls)
 ## Through a wall: the Thing's footsteps in another room (low-passed, dull).
-const MUFFLED_BUS := &"Muffled"
+const MUFFLED_BUS := &"Muffled"                   # -> Creature
+## The ambience bed under the water (the flooded section).
+const MUFFLED_AMB_BUS := &"MuffledAmbience"       # -> Ambience
+## Which category each sound plays in (anything not listed: effects).
+const CREATURE_SOUNDS := ["scrape", "thing_breath", "scrape_soft", "notice", "gurgle", "moan_distant",
+		"wail_distant", "growl", "call", "scream", "rattle", "crackle", "buzz", "ping", "pull_under",
+		"tap", "crack", "knock"]
+const AMBIENCE_SOUNDS := ["hum", "drip", "fridge_hum", "drone"]
 
 const ENGINE := "res://audio/engine/"
 const CREATURE := "res://audio/creature/"
@@ -75,8 +92,38 @@ func _ready() -> void:
 	_drone = AudioStreamPlayer.new()
 	_drone.stream = get_stream("drone")
 	_drone.volume_db = -80.0
+	_drone.bus = AMBIENCE_BUS
 	add_child(_drone)
 	_drone.play()
+	# Anything that plays straight to Master (UI, the voice's typing, props'
+	# own players) counts as an effect, so the effects slider covers it.
+	get_tree().node_added.connect(_on_node_added)
+
+
+func _on_node_added(n: Node) -> void:
+	if (n is AudioStreamPlayer or n is AudioStreamPlayer2D) and n.bus == &"Master":
+		n.bus = EFFECTS_BUS
+
+
+## The bus a positional sound plays on: its category's world bus.
+func world_bus_for(sound: String) -> StringName:
+	if sound in CREATURE_SOUNDS:
+		return CREATURE_WORLD_BUS
+	if sound in AMBIENCE_SOUNDS:
+		return AMB_WORLD_BUS
+	return WORLD_BUS
+
+
+## Zone 4: the ambience goes a little dull (a low-pass on the whole category).
+func set_ambience_lowpass(on: bool) -> void:
+	var idx := AudioServer.get_bus_index(AMBIENCE_BUS)
+	if idx != -1 and AudioServer.get_bus_effect_count(idx) > 0:
+		AudioServer.set_bus_effect_enabled(idx, 0, on)
+
+
+func ambience_lowpass_on() -> bool:
+	var idx := AudioServer.get_bus_index(AMBIENCE_BUS)
+	return idx != -1 and AudioServer.get_bus_effect_count(idx) > 0 and AudioServer.is_bus_effect_enabled(idx, 0)
 
 
 func _process(delta: float) -> void:
@@ -119,7 +166,7 @@ func hush_drone(seconds: float) -> void:
 ## Death: every world sound stops dead (creatures, ambience, far-away calls,
 ## the drone). UI sounds (the caught sting, the bottom text) still play.
 func set_world_silent(on: bool) -> void:
-	for bus: StringName in [WORLD_BUS, DISTANT_BUS, MUFFLED_BUS]:
+	for bus: StringName in [WORLD_BUS, AMB_WORLD_BUS, CREATURE_WORLD_BUS, DISTANT_BUS, MUFFLED_BUS, MUFFLED_AMB_BUS]:
 		var idx := AudioServer.get_bus_index(bus)
 		if idx != -1:
 			AudioServer.set_bus_mute(idx, on)
@@ -151,7 +198,7 @@ func play_at(sound: String, pos: Vector2, volume_db := 0.0, pitch_jitter := 0.08
 	p.pitch_scale = maxf(0.05, pitch + _rng.randf_range(-pitch_jitter, pitch_jitter))
 	p.max_distance = max_distance
 	p.attenuation = 1.6
-	p.bus = WORLD_BUS
+	p.bus = world_bus_for(sound)
 	if sound in DISTANT:
 		p.bus = DISTANT_BUS
 		p.attenuation = 0.6     # far away already: don't fade it to nothing
@@ -173,45 +220,60 @@ func play_ui(sound: String, volume_db := 0.0) -> AudioStreamPlayer:
 	var p := AudioStreamPlayer.new()
 	p.stream = stream
 	p.volume_db = volume_db
+	p.bus = CREATURE_BUS if sound in CREATURE_SOUNDS else (AMBIENCE_BUS if sound in AMBIENCE_SOUNDS else EFFECTS_BUS)
 	add_child(p)
 	p.finished.connect(p.queue_free)
 	p.play()
 	return p
 
 
-## Change the World bus reverb. room_size/wet are 0..1.
+## Change the world buses' reverb (all three categories). room_size/wet are 0..1.
 func set_reverb(room_size: float, wet: float) -> void:
-	var idx := AudioServer.get_bus_index(WORLD_BUS)
-	if idx == -1:
-		return
-	var reverb := AudioServer.get_bus_effect(idx, 0) as AudioEffectReverb
-	if reverb:
-		reverb.room_size = room_size
-		reverb.wet = wet
+	for bus: StringName in [WORLD_BUS, AMB_WORLD_BUS, CREATURE_WORLD_BUS]:
+		var idx := AudioServer.get_bus_index(bus)
+		if idx == -1:
+			continue
+		var reverb := AudioServer.get_bus_effect(idx, 0) as AudioEffectReverb
+		if reverb:
+			reverb.room_size = room_size
+			reverb.wet = wet
 
 
 # ------------------------------------------------------------------------- setup
 
+func _add_bus(bus_name: StringName, send: StringName) -> int:
+	var idx := AudioServer.bus_count
+	AudioServer.add_bus(idx)
+	AudioServer.set_bus_name(idx, bus_name)
+	AudioServer.set_bus_send(idx, send)
+	return idx
+
+
 func _setup_buses() -> void:
 	if AudioServer.get_bus_index(WORLD_BUS) != -1:
 		return
-	var idx := AudioServer.bus_count
-	AudioServer.add_bus(idx)
-	AudioServer.set_bus_name(idx, WORLD_BUS)
-	AudioServer.set_bus_send(idx, &"Master")
-	var reverb := AudioEffectReverb.new()
-	reverb.room_size = 0.3
-	reverb.damping = 0.6
-	reverb.spread = 0.8
-	reverb.dry = 1.0
-	reverb.wet = 0.1
-	AudioServer.add_bus_effect(idx, reverb)
+	# The categories (the volume sliders).
+	_add_bus(EFFECTS_BUS, &"Master")
+	var amb := _add_bus(AMBIENCE_BUS, &"Master")
+	var amb_lp := AudioEffectLowPassFilter.new()        # zone 4 only (set_ambience_lowpass)
+	amb_lp.cutoff_hz = 1600.0
+	amb_lp.resonance = 0.3
+	AudioServer.add_bus_effect(amb, amb_lp)
+	AudioServer.set_bus_effect_enabled(amb, 0, false)
+	_add_bus(CREATURE_BUS, &"Master")
+	# The world, with the zone's reverb, once per category.
+	for pair in [[WORLD_BUS, EFFECTS_BUS], [AMB_WORLD_BUS, AMBIENCE_BUS], [CREATURE_WORLD_BUS, CREATURE_BUS]]:
+		var idx := _add_bus(pair[0], pair[1])
+		var reverb := AudioEffectReverb.new()
+		reverb.room_size = 0.3
+		reverb.damping = 0.6
+		reverb.spread = 0.8
+		reverb.dry = 1.0
+		reverb.wet = 0.1
+		AudioServer.add_bus_effect(idx, reverb)
 
 	# Distant: muffled through rock, lots of tail.
-	var d := AudioServer.bus_count
-	AudioServer.add_bus(d)
-	AudioServer.set_bus_name(d, DISTANT_BUS)
-	AudioServer.set_bus_send(d, &"Master")
+	var d := _add_bus(DISTANT_BUS, CREATURE_BUS)
 	var lp := AudioEffectLowPassFilter.new()
 	lp.cutoff_hz = 700.0
 	lp.resonance = 0.4
@@ -225,21 +287,19 @@ func _setup_buses() -> void:
 	AudioServer.add_bus_effect(d, far)
 
 	# Muffled: heard through the rock, from the next room. Dull, bassy, close-ish.
-	var m := AudioServer.bus_count
-	AudioServer.add_bus(m)
-	AudioServer.set_bus_name(m, MUFFLED_BUS)
-	AudioServer.set_bus_send(m, &"Master")
-	AudioServer.set_bus_volume_db(m, -3.0)
-	var mlp := AudioEffectLowPassFilter.new()
-	mlp.cutoff_hz = 520.0
-	mlp.resonance = 0.5
-	AudioServer.add_bus_effect(m, mlp)
-	var mrev := AudioEffectReverb.new()
-	mrev.room_size = 0.6
-	mrev.damping = 0.8
-	mrev.dry = 0.8
-	mrev.wet = 0.3
-	AudioServer.add_bus_effect(m, mrev)
+	for pair in [[MUFFLED_BUS, CREATURE_BUS], [MUFFLED_AMB_BUS, AMBIENCE_BUS]]:
+		var m := _add_bus(pair[0], pair[1])
+		AudioServer.set_bus_volume_db(m, -3.0)
+		var mlp := AudioEffectLowPassFilter.new()
+		mlp.cutoff_hz = 520.0
+		mlp.resonance = 0.5
+		AudioServer.add_bus_effect(m, mlp)
+		var mrev := AudioEffectReverb.new()
+		mrev.room_size = 0.6
+		mrev.damping = 0.8
+		mrev.dry = 0.8
+		mrev.wet = 0.3
+		AudioServer.add_bus_effect(m, mrev)
 
 
 ## Recordings replace the synth fallback for every name that has files.
