@@ -120,7 +120,7 @@ func _caught_him() -> void:
 	_done = true
 	ui.cut_to_black()
 	AudioDirector.play_ui("caught", 0.0)
-	await get_tree().create_timer(2.5).timeout
+	await get_tree().create_timer(2.5, false).timeout
 	_show_cctv()
 
 
@@ -179,11 +179,11 @@ func _show_cctv() -> void:
 	label.add_theme_color_override("font_color", Color(0.85, 0.95, 0.88, 0.8))
 	layer.add_child(label)
 	add_child(layer)
-	await get_tree().create_timer(9.0).timeout
+	await get_tree().create_timer(9.0, false).timeout
 	ui.cut_to_black()
 	layer.visible = false
 	ui.show_card("it's warm down here")
-	await get_tree().create_timer(6.0).timeout
+	await get_tree().create_timer(6.0, false).timeout
 	Narrator.reset()
 	get_tree().change_scene_to_file("res://scenes/main.tscn")
 

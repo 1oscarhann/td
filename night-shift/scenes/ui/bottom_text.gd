@@ -74,6 +74,22 @@ func _ready() -> void:
 	_back.volume_db = -14.0
 	add_child(_back)
 	Narrator.register_display(self)
+	_base_font_size = get_theme_font_size("font_size")
+	Settings.changed.connect(func(k): if k == "text_size": _apply_text_size())
+	_apply_text_size()
+
+
+## Settings: the bottom text normal or large.
+var _base_font_size := 0
+const LARGE_SCALE := 1.4
+
+
+func _apply_text_size() -> void:
+	var fs := _base_font_size
+	if Settings.text_size == "large":
+		fs = int(round(_base_font_size * LARGE_SCALE))
+	add_theme_font_size_override("font_size", fs)
+	queue_redraw()
 
 
 func _process(delta: float) -> void:
@@ -131,7 +147,7 @@ func type_line(row: int, line: String, voice: String, cut_after := -1.0) -> bool
 			flick_at = -1
 			if run != _run:
 				return false
-		await get_tree().create_timer(st[2]).timeout
+		await get_tree().create_timer(st[2], false).timeout
 		if run != _run:
 			_hiss.stop()
 			return false
@@ -156,7 +172,7 @@ func erase_row(row: int, fast := true) -> bool:
 			_back.play()
 		n += 1
 		queue_redraw()
-		await get_tree().create_timer(0.018 if fast else 0.06).timeout
+		await get_tree().create_timer(0.018 if fast else 0.06, false).timeout
 		if run != _run:
 			return false
 	return true
@@ -202,7 +218,7 @@ func hold_and_fade(hold := -1.0) -> bool:
 				await _flicker(r, randi() % maxi(1, String(r.text).length()))
 				if run != _run:
 					return false
-		await get_tree().create_timer(0.1).timeout
+		await get_tree().create_timer(0.1, false).timeout
 		if run != _run:
 			return false
 		held += 0.1

@@ -365,6 +365,8 @@ func hearing_radius() -> float:
 
 ## Small screen shake (world px) for `time` seconds.
 func shake(strength: float, time: float) -> void:
+	if not Settings.screen_shake:
+		return                              # (settings: screen shake off)
 	_shake = maxf(_shake, strength)
 	_shake_left = maxf(_shake_left, time)
 

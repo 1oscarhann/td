@@ -52,7 +52,7 @@ func _on_body_entered(body: Node2D) -> void:
 		return
 	_fired = true
 	if sets_checkpoint:
-		GameState.checkpoint = global_position
+		GameState.set_checkpoint(global_position)
 	if zone >= 0:
 		GameState.set_zone(zone)
 	if line_id != "":

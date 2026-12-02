@@ -77,7 +77,7 @@ func _on_task_completed(task: ShopTask) -> void:
 					_flicker_all(1.0)
 					Narrator.say("lights_do_that")
 				elif _tasks_done == SHIFT_TASKS.size() and not _cut_started:
-					await get_tree().create_timer(delay_after_last_task).timeout
+					await get_tree().create_timer(delay_after_last_task, false).timeout
 					cut_power()
 
 
@@ -86,7 +86,7 @@ func cut_power() -> void:
 		return
 	_cut_started = true
 	_flicker_all(1.8)
-	await get_tree().create_timer(1.8).timeout
+	await get_tree().create_timer(1.8, false).timeout
 	power_on = false
 	power_changed.emit(false)
 	for p in get_tree().get_nodes_in_group("powered"):
@@ -100,7 +100,7 @@ func cut_power() -> void:
 		_panel.enabled = true
 	for t: LevelTrigger in _after_power:
 		t.arm()
-	await get_tree().create_timer(2.5).timeout
+	await get_tree().create_timer(2.5, false).timeout
 	Narrator.say("torch_under_till")
 
 

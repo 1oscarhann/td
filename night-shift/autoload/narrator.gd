@@ -157,6 +157,7 @@ func reset() -> void:
 # ---------------------------------------------------------------------- internals
 
 func _process(_delta: float) -> void:
+	_clock += _delta
 	if _busy or _queue.is_empty():
 		return
 	var now := _now()
@@ -193,7 +194,7 @@ func _speak(id: String) -> void:
 		AudioDirector.hush_drone(hush)
 		if GameState.get("pacing") != null and GameState.pacing != null:
 			GameState.pacing.hush(hush, false)
-		await get_tree().create_timer(float(line.pre_silence)).timeout
+		await get_tree().create_timer(float(line.pre_silence), false).timeout
 		if seq != _seq:
 			return
 	_mark(id)
@@ -205,7 +206,7 @@ func _speak(id: String) -> void:
 			if line.has(key) and _lines.has(line[key]):
 				_mark(str(line[key]))
 				print("[narrator %s] %s" % [voice_of(line[key]), _lines[line[key]].text])
-		get_tree().create_timer(3.0).timeout.connect(func(): if seq == _seq: _on_line_done())
+		get_tree().create_timer(3.0, false).timeout.connect(func(): if seq == _seq: _on_line_done())
 		return
 	var d = _display
 	var run: int = d.begin()
@@ -225,7 +226,7 @@ func _speak(id: String) -> void:
 		var other: String = line.strike_by
 		if not await d.type_line(0, line.text, voice_of(id)):
 			return
-		await get_tree().create_timer(0.7).timeout
+		await get_tree().create_timer(0.7, false).timeout
 		if not is_instance_valid(d) or not d.is_current(run):
 			return
 		if not await d.strike_row(0, 0.3):
@@ -266,8 +267,12 @@ func _is_queued(id: String) -> bool:
 	return false
 
 
+## Game time: stops while the game is paused (queued lines don't expire).
+var _clock := 0.0
+
+
 func _now() -> float:
-	return Time.get_ticks_msec() / 1000.0
+	return _clock
 
 
 func _load_lines() -> void:

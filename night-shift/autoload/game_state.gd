@@ -21,6 +21,8 @@ signal zone_changed(zone: int)
 signal encounter(kind: String)
 ## The player is getting into a hiding spot (the Thing decides if it saw).
 signal player_hiding(spot: Node)
+## A new checkpoint (SaveStates autosaves on this).
+signal checkpoint_reached(pos: Vector2)
 
 # --- Physics layers (bit values). Keep in sync with [layer_names] in project.godot.
 const LAYER_WORLD := 1           # layer 1: tiles, panel blockers
@@ -104,7 +106,14 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
-	clock += delta
+	if not get_tree().paused:
+		clock += delta            # (game time: stops while paused)
+
+
+## Every checkpoint goes through here (the autosave listens).
+func set_checkpoint(pos: Vector2) -> void:
+	checkpoint = pos
+	checkpoint_reached.emit(pos)
 
 
 ## Resets per-run state. Called by Main when a run (re)starts.

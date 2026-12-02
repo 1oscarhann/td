@@ -298,7 +298,7 @@ func _false_alarm(p: Node2D) -> void:
 			if vent != null:
 				var r = AudioDirector.play_at("rattle", vent.global_position, -9.0, 0.1, 420.0)
 				if r != null:
-					get_tree().create_timer(randf_range(1.2, 2.4)).timeout.connect(func():
+					get_tree().create_timer(randf_range(1.2, 2.4), false).timeout.connect(func():
 						if is_instance_valid(r): r.queue_free())
 			else:
 				_knocks(pos + Vector2(randf_range(-200.0, 200.0), -40.0), 2)
@@ -329,7 +329,7 @@ func _taps(at: Vector2, count: int) -> void:
 		if not is_inside_tree():
 			return                      # the level went away mid-sequence
 		AudioDirector.play_at("tap", at + Vector2(randf_range(-6.0, 6.0), 0), -11.0, 0.2, 320.0)
-		await get_tree().create_timer(randf_range(0.25, 0.6)).timeout
+		await get_tree().create_timer(randf_range(0.25, 0.6), false).timeout
 
 
 func _knocks(at: Vector2, count: int) -> void:
@@ -337,7 +337,7 @@ func _knocks(at: Vector2, count: int) -> void:
 		if not is_inside_tree():
 			return
 		AudioDirector.play_at("knock", at, -8.0, 0.12, 700.0)
-		await get_tree().create_timer(randf_range(0.35, 0.9)).timeout
+		await get_tree().create_timer(randf_range(0.35, 0.9), false).timeout
 
 
 func _nearest_in_group(group: String, pos: Vector2, reach: float) -> Node2D:

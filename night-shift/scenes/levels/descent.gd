@@ -56,7 +56,7 @@ func _process(_delta: float) -> void:
 			basement_door.slam(GameState.trips >= 3)
 			# (A death from here on starts at the bottom of the stairs, never in
 			# the shop with the door locked.)
-			GameState.checkpoint = Vector2(main_stairs.center_x, main_stairs.bottom_y)
+			GameState.set_checkpoint(Vector2(main_stairs.center_x, main_stairs.bottom_y))
 
 
 # ------------------------------------------------------------------ return trips
@@ -86,7 +86,7 @@ func _on_exited_up(s: Stairs) -> void:
 	GameState.set_zone(0 if arrive.x < 25 * 16 else 1)
 	if basement_door != null:
 		basement_door.reopen()                      # open again: the only way on
-	GameState.checkpoint = p.global_position
+	GameState.set_checkpoint(p.global_position)
 	main_stairs.extra_loops = s.trip * 4
 	_pending = s.trip
 	if GameState.thing_stalking and resume_points.has(s.trip) and bool(resume_points[s.trip].thing_active):
@@ -138,7 +138,7 @@ func go_deeper() -> void:
 	p.velocity = Vector2.ZERO
 	p.snap_camera()
 	GameState.set_zone(r.zone)
-	GameState.checkpoint = r.pos
+	GameState.set_checkpoint(r.pos)
 	_max_x = r.pos.x
 	if not level.thing.stalking:
 		level.thing.relocate(r.thing_pos, r.thing_active, 5.0)
@@ -175,7 +175,7 @@ func on_event(event_name: String) -> void:
 			thing.stop_chasing()
 			GameState.changed = true
 		"never_was":
-			await level.get_tree().create_timer(5.0).timeout
+			await level.get_tree().create_timer(5.0, false).timeout
 			Narrator.say("there_never_was")
 		"ending":
 			_start_ending()
@@ -189,11 +189,11 @@ func _start_ending() -> void:
 	p.input_locked = true
 	ending_started.emit()
 	# The walls close. The last line is the first line.
-	await level.get_tree().create_timer(2.5).timeout
+	await level.get_tree().create_timer(2.5, false).timeout
 	Narrator.say("alone_tonight_last")
-	await level.get_tree().create_timer(4.0).timeout
+	await level.get_tree().create_timer(4.0, false).timeout
 	var ui = level.get_tree().current_scene.get_node("UI")
 	ui.cut_to_black()
 	AudioDirector.play_ui("caught", 0.0)
-	await level.get_tree().create_timer(3.0).timeout
+	await level.get_tree().create_timer(3.0, false).timeout
 	level.get_tree().change_scene_to_file(ENDING_SCENE)

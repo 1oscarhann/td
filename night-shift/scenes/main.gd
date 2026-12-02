@@ -19,6 +19,7 @@ var _dying := false
 
 
 func _ready() -> void:
+	var loading := SaveStates.is_loading()      # (a continue: no opening line)
 	GameState.reset_run()
 	Narrator.reset()
 	# The level read GameState.zone in its own _ready (before this reset), so
@@ -47,11 +48,13 @@ func _ready() -> void:
 	_pause = PAUSE_MENU.new()
 	ui.add_child(_pause)
 	_pause.restart_requested.connect(restart_from_checkpoint)
+	_pause.quit_requested.connect(quit_to_title)
 	level.descent.ending_started.connect(func(): _ending = true)
 
 	ui.fade_to(0.0, 2.0)
-	await get_tree().create_timer(START_LINE_DELAY).timeout
-	Narrator.say("alone_tonight")
+	await get_tree().create_timer(START_LINE_DELAY, false).timeout
+	if not loading:
+		Narrator.say("alone_tonight")
 
 
 const DEBUG_GIZMOS := preload("res://scenes/ui/debug_gizmos.gd")
@@ -98,11 +101,11 @@ func _on_player_caught(_by: Node) -> void:
 	ui.cut_to_black()
 	AudioDirector.set_world_silent(true)
 	AudioDirector.play_ui("caught", -4.0)
-	await get_tree().create_timer(DEATH_STING_TIME + DEATH_SILENCE).timeout
+	await get_tree().create_timer(DEATH_STING_TIME + DEATH_SILENCE, false).timeout
 	player.respawn(GameState.checkpoint)
 	level.reset_creatures()
 	level.on_respawn()
-	await get_tree().create_timer(0.4).timeout
+	await get_tree().create_timer(0.4, false).timeout
 	AudioDirector.set_world_silent(false)
 	ui.release_black()
 	ui.fade_to(0.0, 1.5)
@@ -125,25 +128,38 @@ func restart_from_checkpoint() -> void:
 	# Doors and stairs mid-fade stop where they are (see TestLevel._interrupted).
 	level._door_busy = false
 	level.descent._busy = false
-	await get_tree().create_timer(0.5).timeout
+	await get_tree().create_timer(0.5, false).timeout
 	player.respawn(GameState.checkpoint)
 	level.reset_creatures()
 	level.on_respawn()
-	await get_tree().create_timer(0.3).timeout
+	await get_tree().create_timer(0.3, false).timeout
 	ui.release_black()
 	ui.fade_to(0.0, 1.0)
 	player.input_locked = false
 	_dying = false
 
 
+## Pause menu: back to the title. (The game saves itself at every checkpoint;
+## "continue" puts you back at the last one.)
+func quit_to_title() -> void:
+	ui.cut_to_black()
+	AudioDirector.set_world_silent(true)
+	get_tree().paused = false
+	player.input_locked = true
+	await get_tree().process_frame
+	AudioDirector.set_world_silent(false)
+	AudioDirector.hush_drone(0.0)
+	get_tree().change_scene_to_file("res://scenes/title/title.tscn")
+
+
 ## End of the slice. The basement doesn't stop: it just goes dark.
 func _on_ending_reached() -> void:
 	_ending = true
-	await get_tree().create_timer(6.0).timeout
+	await get_tree().create_timer(6.0, false).timeout
 	player.input_locked = true
 	await ui.fade_to(1.0, 3.0).finished
 	ui.show_card("it's warm down here")
-	await get_tree().create_timer(6.0).timeout
+	await get_tree().create_timer(6.0, false).timeout
 	get_tree().reload_current_scene()
 
 

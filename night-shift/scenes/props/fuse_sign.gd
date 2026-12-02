@@ -29,7 +29,7 @@ func flicker() -> void:
 		if not is_inside_tree():
 			return
 		_flick.energy = e
-		await get_tree().create_timer(randf_range(0.04, 0.12)).timeout
+		await get_tree().create_timer(randf_range(0.04, 0.12), false).timeout
 	_flick.queue_free()
 	_flick = null
 

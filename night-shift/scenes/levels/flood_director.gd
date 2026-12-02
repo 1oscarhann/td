@@ -142,7 +142,7 @@ func _swirl_to_box() -> void:
 			box = fp
 	if box == null:
 		return
-	await get_tree().create_timer(absf(box.global_position.x - creature.x) / WaterCreature.RING_SPEED + 0.2).timeout
+	await get_tree().create_timer(absf(box.global_position.x - creature.x) / WaterCreature.RING_SPEED + 0.2, false).timeout
 	if not is_instance_valid(creature):
 		return
 	creature._set_target(box.global_position.x)
@@ -177,7 +177,7 @@ func _thing_ahead() -> void:
 	var door = level.back_door("f5_c2")
 	if door != null:
 		for k in 3:
-			await get_tree().create_timer(0.55).timeout
+			await get_tree().create_timer(0.55, false).timeout
 			var pl = AudioDirector.play_at("tap", door.global_position + Vector2(80, -20), -14.0, 0.2, 900.0, 0.8)
 			if pl != null:
 				pl.bus = AudioDirector.MUFFLED_BUS

@@ -50,12 +50,12 @@ func slam(last := false) -> void:
 	var p = GameState.player
 	if p != null:
 		p.shake(2.0, 0.25)
-	await get_tree().create_timer(0.55).timeout
+	await get_tree().create_timer(0.55, false).timeout
 	AudioDirector.play_at("lock_click", global_position + Vector2(6, -22), -2.0, 0.05, 500.0)
 	if last:
-		await get_tree().create_timer(0.35).timeout
+		await get_tree().create_timer(0.35, false).timeout
 		AudioDirector.play_at("lock_click", global_position + Vector2(6, -16), -2.0, 0.05, 500.0, 0.8)
-	await get_tree().create_timer(0.7).timeout
+	await get_tree().create_timer(0.7, false).timeout
 	# The handle, from the other side: hard, for a few seconds. Then nothing.
 	var t := 0.0
 	while t < RATTLE_TIME:
@@ -63,7 +63,7 @@ func slam(last := false) -> void:
 		_shake = 0.15
 		queue_redraw()
 		var gap := randf_range(0.12, 0.3)
-		await get_tree().create_timer(gap).timeout
+		await get_tree().create_timer(gap, false).timeout
 		t += gap
 
 

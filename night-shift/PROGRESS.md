@@ -73,6 +73,89 @@ Round 1 bot numbers are under "Earlier: Build 0.1".
   - The hum, drips and drone go to Ambience.
   - Anything that used to go straight to Master now goes to Effects.
 
+### 3. Title screen (live, in the engine)
+- **The game's own tiles:** black rock, a jagged crack running down into the
+  dark, and warm light bleeding up out of it:
+  - a flickering light deep in the crack, its shadows cast by the rock;
+  - a warm fan of light at the lip;
+  - a soft additive glow over the crack.
+- **Embers** drift up out of it and cool as they rise.
+- **The worker** stands small at the lip with his back to us, head tipped,
+  looking down.
+- **The mouse is the torch:** you're behind him holding it, and its light lands
+  on the rock where you point. It trails the mouse a little.
+- **Bottom left:** "it's warm down here" in the game font, then a blinking block
+  cursor. **v0.4** is bottom right.
+- **Menu:** continue / new shift / settings / controls / credits / quit.
+  - Plain lowercase text, no boxes.
+  - The selected item warms (grey to ember orange) and a quiet tick plays when
+    it moves.
+  - Keys: up / down, enter. The mouse works too.
+  - continue is greyed out with no save.
+- **Sound:** the hum and far drips only (the drips are positional, off down
+  there). No music.
+- **Never the Thing:** there are no creature nodes in the title at all
+  (title_test checks this).
+- **Once per launch:** after 60 s with no input, three slow taps from
+  somewhere below.
+- **Credits** scroll from CREDITS.md (part 7). The settings menu is the same
+  one as the pause menu's (part 5).
+
+### 4. Save / continue
+- **One slot, written at every checkpoint.** It goes to
+  `user://save.json` (%APPDATA%/its_warm_down_here/save.json on Windows).
+  - Every checkpoint now goes through `GameState.set_checkpoint`.
+  - The save waits for a quiet moment: never mid-door-fade, mid-death or held.
+- **What it keeps, beyond what the beta savestates already kept** (levers,
+  doors, triggers, used-up Lures / glimpses / the leg, the lesson, the shop and
+  trips, the voice's spoken lines, the Thing):
+  - the doors that lock behind you (the basement door: locked, for good,
+    slams);
+  - the return routes used;
+  - the screams used;
+  - the flooded section's beats;
+  - the drained Channel (already kept);
+  - the voice's reactive count and hiding memory;
+  - the run's counts.
+- **"continue"** puts you at the last checkpoint the way a death does
+  (creatures back where they start) and skips the opening line.
+- **"new shift" with a save** asks "start a new shift? your last one will be
+  lost." (yes / no, and no is selected first).
+- If a save is from a build with a different level layout, it's refused and you
+  get a new shift.
+- **Test** (savegame_test): progress, a real checkpoint trigger, quit to title,
+  continue. Every node matches the save, as do the locks, routes, screams,
+  drained water, beats and lines. For 8 s after continuing, no line is said
+  twice and no new scream plays.
+
+### 5. Settings + pause
+- **Settings** (title and pause; the same plain text look), saved to
+  `user://settings.cfg` as you change them:
+  - volume: master / effects / ambience / creature (the part 2 buses);
+  - fullscreen, vsync;
+  - brightness (opens the brightness screen again);
+  - text size for the bottom text: normal / large (1.4x);
+  - screen shake on / off;
+  - keys.
+  - **No text speed setting.**
+- **Keys:** pick an action and press the new key or mouse button.
+  - It replaces the first binding; the second key (the arrows) stays.
+  - A key another action had gets swapped, so nothing is ever left unbound.
+  - Changes go to the InputMap and settings.cfg, so the controls panel and the
+    NIGHT SHIFT CHECKLIST follow. Reset to defaults is there too.
+- **Pause (esc):** resume / restart from checkpoint / controls / settings /
+  quit to title.
+- **Everything stops while paused,** including the things that used to keep
+  running in real time:
+  - every gameplay timer (35 of them: door slams, death fades, the voice's
+    waits, the lever doors);
+  - the game clock;
+  - the voice's queue clock.
+  - **A Cable's hold and holding your breath stay frozen** while paused, so
+    pausing can never skip a hold (pause_settings_test: 4 s paused = 0.00 s
+    of hold).
+- F3 shows the save (`SAVE: autosaved Nx, last at ...`) and a SETTINGS line.
+
 ## Earlier: Build 0.3a hotfix
 
 ### 1. The softlock (blocker): timed doors, levers, the drain

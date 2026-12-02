@@ -61,17 +61,17 @@ func open() -> void:
 	var tw := create_tween()
 	tw.tween_property(self, "_lift", height - 8.0, open_time).set_trans(Tween.TRANS_SINE)
 	tw.parallel().tween_method(func(_v): queue_redraw(), 0.0, 1.0, open_time)
-	await get_tree().create_timer(open_time * 0.4).timeout
+	await get_tree().create_timer(open_time * 0.4, false).timeout
 	_shape.set_deferred("disabled", true)
 	_occluder.visible = false
 	var occ_poly := _occluder.occluder
 	_occluder.occluder = null
 	if open_seconds > 0.0:
-		await get_tree().create_timer(open_seconds).timeout
+		await get_tree().create_timer(open_seconds, false).timeout
 		# Don't shut on someone in the doorway or near it: wait until it's clear.
 		while not stay_open and GameState.player != null and absf(GameState.player.global_position.x - global_position.x) < CLEAR_PX \
 				and absf(GameState.player.global_position.y - global_position.y) < height + 20.0:
-			await get_tree().create_timer(0.2).timeout
+			await get_tree().create_timer(0.2, false).timeout
 		if stay_open:
 			return
 		AudioDirector.play_at("creak", global_position + Vector2(0, -height * 0.5), 0.0, 0.0, 700.0, 0.3)

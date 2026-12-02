@@ -1,7 +1,15 @@
 extends Node
-## SaveStates (autoload). BETA TESTING ONLY: not part of the game's design.
-## Set ENABLED to false to ship without it (no keys, no files, no overlay).
+## SaveStates (autoload): the game's save, and the beta savestates.
 ##
+## THE SAVE (one slot, user://save.json): written at every checkpoint
+## (GameState.set_checkpoint -> autosave, as soon as nothing is mid-fade).
+## "continue" on the title loads it and puts you at that checkpoint the way a
+## death would (creatures back where they start). It keeps everything below,
+## plus the doors that lock behind you, the return routes used, the screams
+## used, the flooded section's beats and the voice's reactive lines, so
+## nothing that already happened happens again.
+##
+## BETA SAVESTATES (testing only; ENABLED = false ships without the keys):
 ##   F5  save to the current slot
 ##   F9  load the current slot
 ##   F6  next slot (1-5)
@@ -34,9 +42,20 @@ const SLOTS := 5
 const DIR := "user://savestates"
 const VERSION := 1
 
+const SAVE_PATH := "user://save.json"
+const MAIN_SCENE := "res://scenes/main.tscn"
+
 var slot := 1
+## The checkpoint autosave is waiting for a quiet moment.
+var autosave_pending := false
+## Shown in F3: the last autosave.
+var last_autosave := ""
+var autosaves := 0
 ## Shown in F3: what was last loaded.
 var last_loaded := ""
+
+## A continue has been put back (main waits for it).
+signal continued
 
 var _level = null
 var _keyed: Dictionary = {}      # key -> node, from a fresh build
@@ -48,6 +67,7 @@ var _toast_t := 0.0
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	GameState.checkpoint_reached.connect(func(_p): request_autosave())
 	if not ENABLED:
 		return
 	var layer := CanvasLayer.new()
@@ -67,6 +87,9 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	if autosave_pending and not get_tree().paused and _cant_save() == "":
+		autosave_pending = false
+		write_autosave()
 	if _toast == null:
 		return
 	_toast_t = maxf(0.0, _toast_t - delta)
@@ -107,9 +130,84 @@ func _describe_file(n: int) -> String:
 
 ## One line for the F3 overlay.
 func debug_line() -> String:
+	var save := "SAVE: %s%s" % [("autosaved %dx this run, last at %s" % [autosaves, last_autosave]) if autosaves > 0 else "no autosave this run",
+			"  [waiting for a quiet moment]" if autosave_pending else ""]
 	if not ENABLED:
-		return ""
-	return "SAVESTATES (beta): F5 save, F9 load, F6 slot [%d]%s" % [slot, ("   last loaded: " + last_loaded) if last_loaded != "" else ""]
+		return save
+	return save + "\nSAVESTATES (beta): F5 save, F9 load, F6 slot [%d]%s" % [slot, ("   last loaded: " + last_loaded) if last_loaded != "" else ""]
+
+
+# ---------------------------------------------------------------- the save
+
+func has_save() -> bool:
+	return FileAccess.file_exists(SAVE_PATH)
+
+
+func delete_save() -> void:
+	if has_save():
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE_PATH))
+
+
+## The save, read (empty if there's none or it can't be read).
+func read_save() -> Dictionary:
+	if not has_save():
+		return {}
+	var d = JSON.parse_string(FileAccess.get_file_as_string(SAVE_PATH))
+	if not (d is Dictionary) or int(d.get("version", 0)) != VERSION:
+		return {}
+	return d
+
+
+## The title's "new shift": the old save goes, a fresh run starts.
+func new_game() -> void:
+	delete_save()
+	_pending = {}
+	autosave_pending = false
+	get_tree().paused = false
+	get_tree().change_scene_to_file(MAIN_SCENE)
+
+
+## The title's "continue": the last checkpoint.
+func continue_game() -> bool:
+	var d := read_save()
+	if d.is_empty():
+		return false
+	d["continue"] = true
+	_pending = d
+	last_loaded = "the save, %s (saved %s)" % [d.get("where", "?"), d.get("saved_at", "")]
+	get_tree().paused = false
+	get_tree().change_scene_to_file(MAIN_SCENE)
+	return true
+
+
+## True while main is starting up from a save (no opening line, etc.).
+func is_loading() -> bool:
+	return not _pending.is_empty()
+
+
+func request_autosave() -> void:
+	if _level == null or not is_instance_valid(_level):
+		return
+	autosave_pending = true
+
+
+## The checkpoint save: everything as it is now, with you at the checkpoint.
+func write_autosave() -> bool:
+	if _level == null or not is_instance_valid(_level) or GameState.player == null:
+		return false
+	var data := _capture()
+	data.player.pos = _v(GameState.checkpoint)
+	data.player.hidden_in = ""
+	data.player.seen_going_in = false
+	data["autosave"] = true
+	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
+	if f == null:
+		return false
+	f.store_string(JSON.stringify(data, "\t"))
+	f.close()
+	autosaves += 1
+	last_autosave = str(data.where)
+	return true
 
 
 # ------------------------------------------------------------------ registry
@@ -118,9 +216,8 @@ func debug_line() -> String:
 ## that's the same on every fresh build (its script + its order in the tree),
 ## then finishes a pending load.
 func register_level(level) -> void:
-	if not ENABLED:
-		return
 	_level = level
+	autosave_pending = false
 	_keyed.clear()
 	_all_keys.clear()
 	var counts := {}
@@ -141,6 +238,11 @@ func register_level(level) -> void:
 	if not _pending.is_empty():
 		var data := _pending
 		_pending = {}
+		if int(data.get("signature", 0)) != _signature():
+			# Saved on a build with a different level: start fresh instead.
+			push_warning("SaveStates: the save is from a different level build; starting a new shift")
+			last_loaded = "the save couldn't be used (different level build): a new shift"
+			return
 		_apply.call_deferred(data)
 
 
@@ -238,7 +340,70 @@ func _capture() -> Dictionary:
 		"drained": _drained_bodies(lv),
 		"gone": gone,
 		"nodes": nodes,
+		"extra": _extra_state(lv),
 	}
+
+
+## What else must never happen twice: the doors that lock behind you, the
+## return routes, the screams, the flooded section's beats, the voice's
+## reactive lines, and the run's counts.
+func _extra_state(lv) -> Dictionary:
+	var ex := {"game": {"cable_grabs": GameState.cable_grabs, "thing_stalking": GameState.thing_stalking,
+			"flood_water_time": GameState.flood_water_time, "flood_rings_survived": GameState.flood_rings_survived,
+			"flood_caught_moving": GameState.flood_caught_moving, "flood_deaths": GameState.flood_deaths}}
+	var bd = lv.get("basement_door")
+	if bd != null:
+		ex["basement_door"] = {"locked": bd.locked, "armed": bd.armed, "for_good": bd.for_good, "slams": bd.slams}
+	var routes := {}
+	for trip in lv.descent.return_routes:
+		routes[str(trip)] = lv.descent.return_routes[trip].used
+	ex["return_routes"] = routes
+	if lv.get("screams") != null:
+		ex["screams"] = {"used": lv.screams.used.duplicate(), "since": lv.screams._since}
+	var fd = lv.get("flood_director")
+	if fd != null:
+		ex["flood_director"] = {"taught": fd.taught, "thing_came": fd.thing_came, "mid_reached": fd.mid_reached,
+				"channel_started": fd.channel_started, "far_side_done": fd.far_side_done}
+	var vd = lv.get("voice")
+	if vd != null:
+		ex["voice"] = {"reactive_said": vd._reactive_said, "hide_kinds": vd._hide_kinds.duplicate(),
+				"lure_death": vd._lure_death, "was_stalking": vd._was_stalking}
+	return ex
+
+
+func _apply_extra(lv, ex: Dictionary) -> void:
+	var g: Dictionary = ex.get("game", {})
+	GameState.cable_grabs = int(g.get("cable_grabs", 0))
+	GameState.flood_water_time = float(g.get("flood_water_time", 0.0))
+	GameState.flood_rings_survived = int(g.get("flood_rings_survived", 0))
+	GameState.flood_caught_moving = int(g.get("flood_caught_moving", 0))
+	GameState.flood_deaths = int(g.get("flood_deaths", 0))
+	var bd = lv.get("basement_door")
+	if bd != null and ex.has("basement_door"):
+		var b: Dictionary = ex.basement_door
+		bd.locked = bool(b.locked)
+		bd.armed = bool(b.armed)
+		bd.for_good = bool(b.for_good)
+		bd.slams = int(b.slams)
+		bd.queue_redraw()
+		lv.descent.main_stairs.top_blocked = bd.locked
+	for trip in lv.descent.return_routes:
+		if bool(ex.get("return_routes", {}).get(str(trip), false)):
+			lv.descent.return_routes[trip].used = true
+			lv.descent.return_routes[trip].queue_redraw()
+	if lv.get("screams") != null and ex.has("screams"):
+		lv.screams.used = (ex.screams.used as Array).duplicate()
+		lv.screams._since = float(ex.screams.since)
+	var fd = lv.get("flood_director")
+	if fd != null and ex.has("flood_director"):
+		for k in ["taught", "thing_came", "mid_reached", "channel_started", "far_side_done"]:
+			fd.set(k, bool(ex.flood_director.get(k, false)))
+	var vd = lv.get("voice")
+	if vd != null and ex.has("voice"):
+		vd._reactive_said = int(ex.voice.reactive_said)
+		vd._hide_kinds = (ex.voice.hide_kinds as Dictionary).duplicate()
+		vd._lure_death = bool(ex.voice.lure_death)
+		vd._was_stalking = bool(ex.voice.was_stalking)
 
 
 func _node_state(key: String, n: Node) -> Dictionary:
@@ -387,8 +552,16 @@ func _apply(data: Dictionary) -> void:
 	pc.tension = float(pcd.tension)
 	GameState.tension = pc.tension
 	pc._alarm_timer = float(pcd.alarm_timer)
+	_apply_extra(lv, data.get("extra", {}))
 	# The Thing last: it reacts to where you are.
 	_apply_thing(lv.thing, data.thing)
+	if bool(data.get("continue", false)):
+		# Continue: back at the checkpoint the way a death puts you there.
+		lv.reset_creatures()
+		lv.on_respawn()
+		p.snap_camera()
+		continued.emit()
+		return
 	# Back in your hiding spot.
 	var hk: String = pd.hidden_in
 	if hk != "" and _keyed.has(hk):
