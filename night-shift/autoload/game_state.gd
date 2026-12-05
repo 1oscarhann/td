@@ -31,6 +31,7 @@ const LAYER_STAIR_PLATFORM := 4  # layer 3: one-way platforms at the top of stai
 const LAYER_CREATURES := 8       # layer 4: creature areas (what the torch cone looks for)
 const LAYER_INTERACT := 16       # layer 5: hold-E interaction zones
 const LAYER_CLIMB := 32          # layer 6: stairwell climb areas
+const LAYER_FLESH := 64          # layer 7: zone 4's soft folds: they stop you, not the Thing (it squeezes under)
 
 # --- Light masks (CanvasItem.light_mask / Light2D cull masks).
 ## Environment: walls, props, the player. Lit by every light.

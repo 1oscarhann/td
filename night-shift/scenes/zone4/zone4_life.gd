@@ -159,6 +159,7 @@ func _process(delta: float) -> void:
 	if not inside:
 		p.zoom_mods.erase("breath")
 		p.ext_push = 0.0
+		_clear_takeover(p)
 		return
 	var room: String = zone4.room_at(p.global_position)
 	# a) Breathing.
@@ -180,6 +181,7 @@ func _process(delta: float) -> void:
 		if room == "D6":
 			p.shake(0.6, 0.08)                        # the last room: you feel it
 	# c) Recoil from the beam (until the torch isn't yours).
+	_update_takeover(p, delta, room, mat)
 	_update_recoil(p, delta, mat)
 	# d) Closing folds.
 	_update_folds(p, delta)
@@ -239,8 +241,10 @@ func _build_folds() -> void:
 		var x1 := float(int(d.to_x) + 1) * 16.0
 		var floor_y: float = level._floor_y(cell)
 		var ceil_y: float = level._ceiling_y(cell)
+		# The folds stop you but not the Thing: it squeezes under them (its
+		# own layer, which only the player collides with).
 		var body := StaticBody2D.new()
-		body.collision_layer = GameState.LAYER_WORLD
+		body.collision_layer = GameState.LAYER_FLESH
 		body.collision_mask = 0
 		var cs := CollisionShape2D.new()
 		var shape := RectangleShape2D.new()
@@ -455,6 +459,11 @@ func _build_floor() -> void:
 func _on_step(pos: Vector2) -> void:
 	if not inside:
 		return
+	# The Warm Room's floor has your feet: every step sucks free.
+	if takeover > 0.1:
+		AudioDirector.play_at("wet_step", pos, 2.0 + 4.0 * takeover, 0.05, 300.0, 0.55 - 0.15 * takeover)
+		if randf() < 0.3 + 0.5 * takeover:
+			AudioDirector.play_at("mucus_snap", pos + Vector2(0, -4), -10.0 + 4.0 * takeover, 0.1, 300.0, 0.5)
 	for pl: Dictionary in _pools:
 		if absf(pos.x - float(pl.x)) < float(pl.w) * 0.5 + 2.0 and absf(pos.y - float(pl.y)) < 6.0:
 			_in_pool_steps = 7 if pl.blood else 4
@@ -821,6 +830,83 @@ func _draw_valve(n: Node2D, v: Dictionary) -> void:
 	n.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
+# ------------------------------------------------------------------ the torch takeover (part 4)
+## The Squeeze: the beam starts to lag (0.05 s -> 0.3 s across the room).
+## The Warm Room: it stops being yours. The mouse counts for less and less
+## (100% -> 0% by the end), the beam drifts to the walls on its own with a
+## puppet's jerks, the walls stop flinching and close in, the floor grips your
+## feet. W fights it: "torch", "its not me", "cant".
+const LAG_FROM := 0.05
+const LAG_TO := 0.3
+const GRIP_MIN := 0.4
+var _ending_x := -1.0
+var _drift_to := Vector2(-1, -0.6)
+var _drift_t := 0.0
+var _said := {}
+var takeover_debug := ""
+
+
+func _update_takeover(p, delta: float, room: String, mat: ShaderMaterial) -> void:
+	var torch = p.torch
+	if torch == null:
+		return
+	if _ending_x < 0.0:
+		for t in level.triggers.get_children():
+			if t is LevelTrigger and t.event_name == "ending":
+				_ending_x = t.global_position.x
+	var lag := 0.0
+	var tk := 0.0
+	var px: float = p.global_position.x
+	if room == "D5":
+		var r: Rect2 = zone4.room_rect("D5")
+		lag = lerpf(LAG_FROM, LAG_TO, clampf((px - r.position.x) / r.size.x, 0.0, 1.0))
+	elif room == "D6":
+		var r6: Rect2 = zone4.room_rect("D6")
+		lag = LAG_TO
+		var end_x: float = _ending_x if _ending_x > 0.0 else r6.end.x - 160.0
+		tk = clampf((px - r6.position.x) / maxf(1.0, end_x - r6.position.x), 0.0, 1.0)
+	# The ending scripts the arm itself: leave it be.
+	if bool(get_meta("ending", false)):
+		return
+	torch.takeover_lag = lag
+	torch.takeover = tk
+	takeover = tk
+	# Where it wants the light: the walls. Above, below, behind; a new place
+	# every second or two, and it gets there in its own time.
+	if tk > 0.0:
+		_drift_t -= delta
+		if _drift_t <= 0.0:
+			_drift_t = randf_range(1.0, 2.4)
+			var picks := [Vector2(-0.4, -1.0), Vector2(0.3, -1.0), Vector2(-1.0, -0.3), Vector2(-1.0, 0.4), Vector2(0.2, 1.0), Vector2(-0.6, 0.9)]
+			_drift_to = picks[randi() % picks.size()].normalized()
+		var cur: Vector2 = torch.takeover_dir if torch.takeover_dir != Vector2.ZERO else Vector2(float(p.facing), 0.0)
+		torch.takeover_dir = Vector2.from_angle(lerp_angle(cur.angle(), _drift_to.angle(), 1.0 - exp(-1.8 * delta)))
+	else:
+		torch.takeover_dir = Vector2.ZERO
+	# The floor has your feet.
+	p.grip = lerpf(1.0, GRIP_MIN, tk)
+	# The walls close in: the view tightens and the edges bulge inwards.
+	p.zoom_mods["takeover"] = 1.0 + 0.2 * tk
+	mat.set_shader_parameter("close", tk * (0.85 + 0.15 * beat()))
+	# W, fighting it.
+	for step in [[0.2, "takeover_torch"], [0.5, "takeover_not_me"], [0.8, "takeover_cant"]]:
+		if tk >= float(step[0]) and not _said.has(step[1]):
+			_said[step[1]] = true
+			Narrator.say(step[1])
+	takeover_debug = "lag %.2f s  takeover %.0f%%  grip %.0f%%" % [lag, tk * 100.0, p.grip * 100.0]
+
+
+func _clear_takeover(p) -> void:
+	if p.torch != null:
+		p.torch.takeover_lag = 0.0
+		p.torch.takeover = 0.0
+		p.torch.takeover_dir = Vector2.ZERO
+	p.grip = 1.0
+	p.zoom_mods.erase("takeover")
+	takeover = 0.0
+	takeover_debug = ""
+
+
 func _on_respawn_soon() -> void:
 	# (Death: the folds and the push reset with the room.)
 	for f: Dictionary in _folds:
@@ -838,4 +924,5 @@ func debug_line() -> String:
 		folds.append("%d%s" % [int(f.clear), "*" if f.lit else ""])
 	return "ZONE 4: %s  breath %.2f  beat %d  recoil %.2f  takeover %.2f  folds (clearance px, * lit) %s  waves %d  push %.0f  strands snapped %d/%d  prints %d  drags %d" % [
 			zone4.room_at(p.global_position), breath(), beats, recoil, takeover, ", ".join(folds), _waves.size(), p.ext_push,
-			_strands.filter(func(s): return s.snapped).size(), _strands.size(), _prints.size(), _drags.size()]
+			_strands.filter(func(s): return s.snapped).size(), _strands.size(), _prints.size(), _drags.size()] \
+			+ ("  TORCH: " + takeover_debug if takeover_debug != "" else "")

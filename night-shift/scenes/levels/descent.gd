@@ -169,9 +169,17 @@ func on_event(event_name: String) -> void:
 			if not sec.is_empty():
 				sx = maxf(sx, float(sec.x0) * 16.0 + 24.0)
 			thing.relocate(Vector2(sx, pp.y), true, 0.5, true)
-			thing.chase_speed *= 1.25
+			# 1.2x its usual pace (from its base speed: a re-run after a death
+			# mustn't compound it).
+			if not thing.has_meta("base_chase_speed"):
+				thing.set_meta("base_chase_speed", thing.chase_speed)
+			thing.chase_speed = float(thing.get_meta("base_chase_speed")) * 1.2
+			# In the Squeeze the folds would hide you from it; in here it
+			# feels you through the walls (Build 0.5).
+			thing.relentless = true
 		"last_stretch":
 			# Creatures stop chasing you. No explanation. And you start to change.
+			thing.relentless = false
 			thing.stop_chasing()
 			GameState.changed = true
 		"never_was":

@@ -41,6 +41,9 @@
 	"were_nearly_there": {"voice": "W", "text": "we're nearly there", "priority": 3, "min_gap": 6, "max_wait": 15},
 	"follow_the_signs_last": {"voice": "T", "text": "follow the signs", "priority": 3, "min_gap": 4, "max_wait": 10},
 	"there_isnt": {"voice": "W", "text": "there isn't a fuse box", "priority": 3, "min_gap": 3, "max_wait": 15},
+	"takeover_torch": {"voice": "W", "text": "torch", "priority": 3, "min_gap": 1, "max_wait": 8, "struggle": true, "hold": 1.6},
+	"takeover_not_me": {"voice": "W", "text": "its not me", "priority": 3, "min_gap": 1, "max_wait": 8, "struggle": true, "hold": 1.8},
+	"takeover_cant": {"voice": "W", "text": "cant", "priority": 3, "min_gap": 1, "max_wait": 8, "struggle": true, "hold": 1.6},
 	"there_never_was": {"voice": "W", "text": "there never was", "priority": 3, "min_gap": 3, "max_wait": 10},
 	"alone_tonight_last": {"voice": "T", "text": "you're alone tonight", "priority": 3, "min_gap": 0, "max_wait": 10},
 

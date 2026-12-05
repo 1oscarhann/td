@@ -299,7 +299,7 @@ def vessel_json(vs, kind, step=6):
 
 # ---------------------------------------------------------------- the rooms
 ROOMS = {  # id: (w tiles, h tiles) of the open area (from the level layout)
-    "D1": (26, 5), "D2": (64, 4), "D3": (48, 16), "D4": (40, 6), "D5": (48, 5), "D6": (32, 11),
+    "D1": (26, 5), "D2": (84, 4), "D3": (76, 16), "D4": (66, 6), "D5": (84, 5), "D6": (46, 11),
 }
 
 
@@ -447,7 +447,7 @@ def room_warm(w, h, rng):
 
 
 def build_rooms():
-    valve_cols = [10, 21, 32]
+    valve_cols = [10, 21, 32, 44, 55]
     makers = {
         "D1": room_threshold, "D2": room_throat, "D3": room_ribs,
         "D4": lambda w, h, r: room_valves(w, h, r, [(c + 0.5) * T for c in valve_cols]),

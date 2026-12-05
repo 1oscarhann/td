@@ -129,7 +129,7 @@ func _ready() -> void:
 	glow.texture = LightTextures.radial(96)
 	glow.range_item_cull_mask = GameState.LIGHT_ENV
 	collision_layer = GameState.LAYER_PLAYER
-	collision_mask = GameState.LAYER_WORLD | GameState.LAYER_STAIR_PLATFORM
+	collision_mask = GameState.LAYER_WORLD | GameState.LAYER_STAIR_PLATFORM | GameState.LAYER_FLESH
 	climb_sensor.collision_mask = GameState.LAYER_CLIMB
 	interact_area.collision_mask = GameState.LAYER_INTERACT
 
@@ -635,7 +635,7 @@ func _has_headroom() -> bool:
 	var query := PhysicsShapeQueryParameters2D.new()
 	query.shape = _headroom
 	query.transform = Transform2D(0.0, global_position + Vector2(0, -33))
-	query.collision_mask = GameState.LAYER_WORLD
+	query.collision_mask = GameState.LAYER_WORLD | GameState.LAYER_FLESH
 	return get_world_2d().direct_space_state.intersect_shape(query, 1).is_empty()
 
 
@@ -688,11 +688,11 @@ func _set_climbing(on: bool, stairs: Stairs) -> void:
 	_stairs = stairs
 	velocity = Vector2.ZERO
 	if on:
-		collision_mask = GameState.LAYER_WORLD
+		collision_mask = GameState.LAYER_WORLD | GameState.LAYER_FLESH
 		if crouching:
 			_set_crouch(false)
 	else:
-		collision_mask = GameState.LAYER_WORLD | GameState.LAYER_STAIR_PLATFORM
+		collision_mask = GameState.LAYER_WORLD | GameState.LAYER_STAIR_PLATFORM | GameState.LAYER_FLESH
 
 
 func _climb_move(delta: float) -> void:

@@ -212,6 +212,9 @@ var no_follow := false
 ## can walk to (crouch gaps, A2's water step and shut heavy doors stop it) and
 ## goes through them, ducking in and out.
 var stalking := false
+## Zone 4's Squeeze (Build 0.5): inside the body it feels you through the
+## walls. While set, it always knows where you are (the folds can't hide you).
+var relentless := false
 ## The level (sections, doors), set when the level makes it.
 var level = null
 const DIRECTOR_MIN := 20.0
@@ -263,6 +266,13 @@ const LUNGE_STRIKE := 0.15
 const LUNGE_RECOVER := 0.45
 const LUNGE_DIST := 34.0
 const LUNGE_REACH := 14.0
+## In the Squeeze (relentless) it throws itself much further: walking away
+## isn't enough there, you have to turn the light on it.
+const RELENTLESS_LUNGE := 1.4
+
+
+func _lunge_mult() -> float:
+	return RELENTLESS_LUNGE if relentless else 1.0
 var _lunge := 0                   # 0 none, 1 wind-up, 2 strike, 3 recover
 var _lunge_t := 0.0
 var _lunge_dir := 1
@@ -709,7 +719,7 @@ func _physics_process(delta: float) -> void:
 			_sense_timer = 0.1          # you're mid-door: gone from this side already
 		elif _sense_timer <= 0.0:
 			_sense_timer = 0.1
-			_perceived = _hears(player) or _sees(player)
+			_perceived = (relentless and player != null and not player.is_hidden) or _hears(player) or _sees(player)
 			if _perceived:
 				_set_last_known(player.global_position)
 		_beam_timer -= delta
@@ -970,10 +980,10 @@ func _lunge_tick(delta: float) -> void:
 				if _chest_dyn != null:
 					_chest_dyn.kick(Vector2(_lunge_dir * 70.0 * K, 10.0 * K))
 		2:
-			target_x = _lunge_from + float(_lunge_dir) * LUNGE_DIST
+			target_x = _lunge_from + float(_lunge_dir) * LUNGE_DIST * _lunge_mult()
 			var p = GameState.player
-			var tip := global_position.x + float(_lunge_dir) * LUNGE_REACH * 0.5
-			if p != null and not _caught and not p.is_hidden and absf(p.global_position.x - tip) < LUNGE_REACH \
+			var tip := global_position.x + float(_lunge_dir) * LUNGE_REACH * 0.5 * _lunge_mult()
+			if p != null and not _caught and not p.is_hidden and absf(p.global_position.x - tip) < LUNGE_REACH * _lunge_mult() \
 					and absf(p.global_position.y - global_position.y) < 40.0:
 				_caught = true
 				notice_why = "lunged and got you"
@@ -1745,7 +1755,7 @@ func _current_speed() -> float:
 				if _lurch_left > 0.0:
 					base *= 1.7
 				if _lunge == 2:
-					base = LUNGE_DIST / LUNGE_STRIKE
+					base = LUNGE_DIST * _lunge_mult() / LUNGE_STRIKE
 				elif _lunge != 0:
 					base = 0.0
 	# The stalker keeps one pace (it's small enough now); only the tightest

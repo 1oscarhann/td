@@ -61,6 +61,17 @@ var _motes: CPUParticles2D
 var _brownout := 0.0          # seconds left of a battery dip
 var _next_brownout := 6.0
 var _t := 0.0
+## Zone 4's takeover (Build 0.5), set by the zone (zone4_life.gd):
+##  - takeover_lag: the beam goes where you aimed this long ago (the Squeeze:
+##    0.05 s -> 0.3 s across the room);
+##  - takeover: how much of the aim isn't yours (the Warm Room: 0 -> 1); the
+##    rest goes where IT wants, takeover_dir, with a puppet's jerks.
+var takeover_lag := 0.0
+var takeover := 0.0
+var takeover_dir := Vector2.ZERO
+var _aim_hist: Array = []        # [[t, angle], ...] the last half second of where you aimed
+var _jerk := 0.0
+var _jerk_t := 0.0
 
 @onready var light: PointLight2D = $Light
 @onready var cone: Area2D = $Cone
@@ -165,6 +176,7 @@ func _aim(delta: float) -> void:
 	if dir.length_squared() < 0.01:
 		return
 	var want := dir.angle()
+	want = _taken(want, delta)
 	if hold_high and sin(want) > 0.05:
 		want = atan2(0.05, cos(want))          # no lower than (just under) level
 	# Your hand isn't steady down here, and it gets worse the more scared you are.
@@ -177,6 +189,27 @@ func _aim(delta: float) -> void:
 	else:
 		# Heavy: the beam trails the mouse a little.
 		global_rotation = lerp_angle(global_rotation, want, 1.0 - exp(-aim_follow * delta))
+
+
+## The takeover: delay what you asked for, then blend it with where it wants
+## the light to go. Not yours at takeover 1.
+func _taken(want: float, delta: float) -> float:
+	if takeover_lag <= 0.0 and takeover <= 0.0:
+		_aim_hist.clear()
+		return want
+	_aim_hist.append([_t, want])
+	while _aim_hist.size() > 2 and float(_aim_hist[1][0]) <= _t - takeover_lag:
+		_aim_hist.pop_front()
+	var asked: float = _aim_hist[0][1] if takeover_lag > 0.0 else want
+	if takeover <= 0.0 or takeover_dir == Vector2.ZERO:
+		return asked
+	# Puppet jerks: a twitch every so often, sharper the more it has you.
+	_jerk_t -= delta
+	if _jerk_t <= 0.0:
+		_jerk_t = randf_range(0.25, 0.9)
+		_jerk = randf_range(-0.35, 0.35) * takeover
+	_jerk = move_toward(_jerk, 0.0, delta * 1.6)
+	return lerp_angle(asked, takeover_dir.angle(), clampf(takeover, 0.0, 1.0)) + _jerk
 
 
 func _update_flicker(delta: float) -> void:

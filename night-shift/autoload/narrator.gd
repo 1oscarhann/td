@@ -210,6 +210,7 @@ func _speak(id: String) -> void:
 		return
 	var d = _display
 	var run: int = d.begin()
+	d.struggle = bool(line.get("struggle", false))
 	if line.has("interrupt_by") and _lines.has(line.interrupt_by):
 		# Cut off mid-word, wiped, and the other voice takes over.
 		var other: String = line.interrupt_by

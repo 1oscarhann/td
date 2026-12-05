@@ -13,6 +13,7 @@ uniform vec2 hit = vec2(-1.0);     // screen uv of the beam's hit
 uniform float recoil = 0.0;        // 0..1
 uniform float recoil_px = 5.0;
 uniform vec2 res = vec2(640.0, 360.0);
+uniform float close = 0.0;         // 0..1: the Warm Room closing in (the edges bulge inwards)
 
 void fragment() {
 	vec2 uv = SCREEN_UV;
@@ -21,6 +22,9 @@ void fragment() {
 	// Swell: sample closer to the middle when it breathes in.
 	vec2 off = -d * b * breath_amp * 2.0 / res;
 	off += vec2(sin(uv.y * 23.0 + TIME * 0.9), cos(uv.x * 17.0 + TIME * 0.7)) * 0.45 / res * (0.6 + 0.4 * breath);
+	// Closing in: sample nearer the middle the further out you are, so the
+	// walls at the edges swell in towards him.
+	off -= d * close * 0.32 * length(d * vec2(res.x / res.y, 1.0));
 	if (recoil > 0.001 && hit.x >= 0.0) {
 		vec2 a = vec2(res.x / res.y, 1.0);
 		vec2 dh = (uv - hit) * a;

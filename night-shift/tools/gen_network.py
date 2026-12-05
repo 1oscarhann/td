@@ -386,36 +386,43 @@ D1 = section('D1', 4, 26, 15, back=',')                       # brick, being swa
 d('arrival', X(D1, 3), 19, trip=3, zone=4, thing=(0, 19), thing_active=False)
 d('checkpoint', X(D1, 4), 19)
 d('swallow_door', X(D1, 1), 19)                                # it closes behind you
-D2 = section_next('D2', 4, 64, 16, D1)
-d('squeeze', X(D2, 20), 19, to_x=X(D2, 52))                    # The Tunnel lives here
-D3 = section_next('D3', 4, 48, 5, D2, floor=20)
+D2 = section_next('D2', 4, 84, 16, D1)
+d('squeeze', X(D2, 20), 19, to_x=X(D2, 56))                    # The Tunnel lives here
+D3 = section_next('D3', 4, 76, 5, D2, floor=20)
 d('checkpoint', X(D3, 3), 20)
 d('arm', X(D3, 17), 20, floor=True)                            # the rule break: up through the floor
-d('arm', X(D3, 33), 20, floor=True)
-d('lure', X(D3, 25), 5, mode='bite', cord=200)
-D4 = section_next('D4', 4, 40, 14, D3)
+d('lure', X(D3, 27), 5, mode='bite', cord=200)
+d('arm', X(D3, 38), 20, floor=True)
+d('arm', X(D3, 58), 20, floor=True)
+D4 = section_next('D4', 4, 66, 14, D3)
 d('valve', X(D4, 10), 19, phase=0.0)
 d('valve', X(D4, 21), 19, phase=0.33)
 d('valve', X(D4, 32), 19, phase=0.66)
-D5 = section_next('D5', 4, 48, 15, D4)
+d('valve', X(D4, 44), 19, phase=0.0)
+d('valve', X(D4, 55), 19, phase=0.5)
+D5 = section_next('D5', 4, 84, 15, D4)
 d('checkpoint', X(D5, 3), 19)
 d('trigger', X(D5, 6), 19, event='climax', line='were_nearly_there')
 d('closing', X(D5, 10), 19, to_x=X(D5, 19))
 d('closing', X(D5, 24), 19, to_x=X(D5, 33))
-d('closing', X(D5, 37), 19, to_x=X(D5, 44))
-d('line', X(D5, 30), 19, id='follow_the_signs_last')          # T: the last sign
-D6 = section_next('D6', 4, 32, 9, D5)
+d('closing', X(D5, 38), 19, to_x=X(D5, 47))
+d('closing', X(D5, 52), 19, to_x=X(D5, 61))
+d('closing', X(D5, 67), 19, to_x=X(D5, 76))
+d('line', X(D5, 50), 19, id='follow_the_signs_last')          # T: the last sign
+D6 = section_next('D6', 4, 46, 9, D5)
 d('trigger', X(D6, 1), 19, event='last_stretch')
 d('sign', X(D6, 7), 17, text='fuse box <')
 d('trigger', X(D6, 9), 19, event='never_was', line='there_isnt')
-d('trigger', X(D6, 22), 19, event='ending')
+d('trigger', X(D6, 34), 19, event='ending')
 d('sprite', X(F3, 13), 21, name='valve_wheel', above_floor=40)
 d('pipe', X(F3, 3), 21, to_x=X(F3, 15), below_ceiling=12)
 
 extend(SEP)
 
 # The Thing's spots per trip.
-thing_spot = {'1': X(A3, 15), '2': X(C3, 15), '3': X(D5, 1)}
+# Trip 3: it sleeps in the rock past the Warm Room, out of sight, until the
+# Squeeze's climax brings it in behind you.
+thing_spot = {'1': X(A3, 15), '2': X(C3, 15), '3': X(D6, 62)}
 for i, line in enumerate(DECOR):
     if '"type": "arrival"' in line:
         trip = re.search(r'"trip": (\d+)', line).group(1)

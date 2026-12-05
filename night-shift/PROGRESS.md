@@ -189,6 +189,83 @@ beat count, recoil, folds, waves and push, strands snapped, prints, drag marks.
 - **Moved:** the A2 floor arm is gone from zone 3a. The arms' rule break
   happens in the Ribs now (two floor arms there).
 
+### 3. Layout: six rooms, checkpoints at 1, 3, 5
+**Widened for pacing.** At the first widths the bot reached the ending in
+86 s. That's nowhere near your 4-6 min, so every room past the Threshold got
+longer and got more in it:
+
+| room | tiles (was) | what's in it |
+|---|---|---|
+| D1 the Threshold | 26 | arrival, checkpoint, the door swallows shut behind you |
+| D2 the Throat | 84 (64) | peristalsis waves; The Tunnel (keep moving) over 36 tiles; 2 strands |
+| D3 the Ribs | 76 (48) | checkpoint; 3 floor arms (the rule break: up through the floor); the Lure that bites |
+| D4 the Valves | 66 (40) | 5 sphincters on the breath (staggered), the swallowed ladder |
+| D5 the Squeeze | 84 (48) | checkpoint; the climax (the Thing behind you); 5 folds that close unlit |
+| D6 the Warm Room | 46 (32) | "fuse box <", "there isn't a fuse box", the half-sunk 37°, the ending |
+
+**The Squeeze, fixed properly (three real bugs, not tuning):**
+- **The Thing was asleep at the Squeeze's entrance** before the climax: you
+  walked right past it (7 px), then it "came in from behind". It sleeps in
+  the rock past the Warm Room now, out of sight, until the climax brings it
+  in.
+- **The folds blocked the Thing.** It decided it couldn't reach you and
+  wandered off, so the folds protected you, which is backwards. The folds are
+  on their own physics layer now (`LAYER_FLESH`): they stop you, and the
+  Thing squeezes under them.
+- **Every death in the Squeeze made it 25% faster** (the climax re-ran
+  `chase_speed *= 1.25` each time). That's a death spiral. It's set from the
+  Thing's base speed now.
+
+**The Squeeze's rule:**
+- Inside the body the Thing feels you through the walls: it doesn't lose you
+  there (`relentless`, off again at the last-stretch trigger).
+- Its lunge reaches 1.4x further there, so walking away isn't enough. You
+  have to turn the light on it (it freezes for 1 s, then it's immune for
+  2.5 s, the rule you already know).
+- Light ahead and the folds open; look back and they start closing. That's
+  the choice.
+- It runs at 1.2x its usual pace there (was 1.25x).
+
+**Measured (bot through the Squeeze, same start, varying how it plays):**
+
+| how it plays | Thing deaths | glances back |
+|---|---|---|
+| perfect reaction | 0 | 3 |
+| 0.35 s reaction | 0 | 2 |
+| 0.6 s reaction | 0 | 2 |
+| 0.8 s reaction | 0 | 2 |
+| never looks back | 3 (then ghosted) | 0 |
+
+Tuning sweep: at 1.25x speed, a 0.35 s reaction died 3 times out of 3. At
+1.15x with a 1.4x lunge, never looking back survived. 1.2x with 1.4x is the
+line where ignoring it kills you and paying attention gets you out.
+
+**Pacing (the bot, which knows the way and never hesitates):**
+- D1 to the ending trigger: **122 s**, with one death (the Lure's bite, the
+  "you WILL die the first time" decision).
+- Per room: Threshold 7 s, Throat 22 s, Ribs 40 s (with the death), Valves
+  22 s, Squeeze 18 s, Warm Room 13 s.
+- Then the ending, about 25 s.
+- **Honest estimate for a first-time human: about 3.5-4.5 min.** That's
+  walking slower and looking around (about 1.5x the bot), plus 1-2 more
+  deaths (arms, the Squeeze). It's the low end of your range. Part 4's grip
+  in the Warm Room slows the last room down too.
+
+**Reachability:**
+- `reach_test`: the graph audit now targets the Warm Room's ending. Trip 3 is
+  6 rooms from D1 with no traps.
+- `zone4_life_test` walks every room end to end with the torch off (the worst
+  case: every fold shut, the valves cycling) and reaches the ending: D1 7 s,
+  D2 20 s, D3 22 s, D4 21 s (longest wait at a valve 1.5 s), D5 44 s
+  (crawling), D6 13 s.
+
+**The bot** has the new trip 3 route (D1 to D6). In the Squeeze it lights
+the fold ahead and turns round when the Thing is within 90 px (with an
+optional reaction delay, `Z4_REACT`; `Z4_NOGLANCE` never looks back).
+
+**Screenshots:** `screenshots/zone4/room_*.png` and `sys_*.png`, re-rendered at
+the new widths.
+
 ## Test this first: Build 0.4a, the water is fair now
 
 ### What to test (about 10 minutes)

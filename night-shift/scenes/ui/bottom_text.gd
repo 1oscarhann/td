@@ -43,6 +43,10 @@ const ROW_GAP := 15.0
 
 ## Zone 4: how far the two styles have run into each other (Narrator sets it).
 var blend := 0.0
+## The next W line is W fighting for the hands (zone 4's takeover, the
+## ending): slow, uneven keys, always a typo (even in a short word), whatever
+## the blend. One-shot: the next W type_line uses it up.
+var struggle := false
 
 ## What's on screen: up to two rows.
 ##   {"text": shown so far, "full": the final text (for centring), "voice",
@@ -129,7 +133,10 @@ func type_line(row: int, line: String, voice: String, cut_after := -1.0) -> bool
 		tw.tween_property(self, "_row_shift", -ROW_GAP * 0.5, 0.15)
 	_hiss.play()
 	var started := _t
-	var steps := _w_steps(line) if voice == "W" else _t_steps(clean)
+	var fighting := struggle and voice == "W"
+	if voice == "W":
+		struggle = false
+	var steps := _w_steps(line, fighting) if voice == "W" else _t_steps(clean)
 	var flick_at := randi() % maxi(1, clean.length()) if voice == "T" and randf() < T_FLICKER_CHANCE else -1
 	for st in steps:
 		if cut_after >= 0.0 and _t - started >= cut_after:
@@ -248,8 +255,8 @@ func _clean(line: String) -> String:
 
 
 ## W: [["type", ch, delay] / ["back", "", delay]], human.
-func _w_steps(line: String) -> Array:
-	var even := clampf(blend, 0.0, 1.0)                  # zone 4: it evens out
+func _w_steps(line: String, fighting := false) -> Array:
+	var even := 0.0 if fighting else clampf(blend, 0.0, 1.0)   # zone 4: it evens out (not when it's fighting)
 	var src := line.to_lower()
 	var out: Array = []
 	# Beats where the script had a full stop.
@@ -267,9 +274,9 @@ func _w_steps(line: String) -> Array:
 		i += 1
 	# One typo in ~1 line in 4: pick a letter inside a word of 3+ letters.
 	var typo_at := -1
-	if randf() < W_TYPO_CHANCE * (1.0 - even) and clean.length() >= 8:
+	if fighting or (randf() < W_TYPO_CHANCE * (1.0 - even) and clean.length() >= 8):
 		var cands := []
-		for k in range(2, clean.length() - 1):
+		for k in range(1 if fighting else 2, clean.length() if fighting else clean.length() - 1):
 			if clean[k] != " " and clean[k - 1] != " " and KEY_NEIGHBOURS.has(clean[k]):
 				cands.append(k)
 		if not cands.is_empty():
@@ -290,6 +297,8 @@ func _w_steps(line: String) -> Array:
 			for b in extra + 1:
 				out.append(["back", "", randf_range(0.06, 0.09)])
 		var d := _w_delay(even)
+		if fighting:
+			d = d * 2.2 + (randf_range(0.25, 0.7) if randf() < 0.35 else 0.0)   # the hand won't do it
 		if beats.has(k + 1):
 			d += randf_range(W_PAUSE.x, W_PAUSE.y)
 		elif ch == " " and randf() < W_PAUSE_CHANCE * (1.0 - even):
