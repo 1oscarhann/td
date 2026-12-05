@@ -134,5 +134,4 @@ func _draw() -> void:
 			draw_rect(Rect2(Vector2(-6.0 + i * 2.5, -16.0 + (i % 2)) + shake, Vector2(2, 2)), Color(0.40, 0.40, 0.42))
 	# The hint: a small W, only while you're right in front of it.
 	if _hint > 0.01:
-		draw_string(ThemeDB.fallback_font, Vector2(-3, -40), "W", HORIZONTAL_ALIGNMENT_LEFT, -1, 8,
-				Color(0.85, 0.85, 0.8, 0.55 * _hint))
+		TinyFont.draw_centered(self, 0.0, -46.0, "W", Color(0.85, 0.85, 0.8, 0.55 * _hint))

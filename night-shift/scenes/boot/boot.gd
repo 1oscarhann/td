@@ -16,19 +16,24 @@ var _brightness: BrightnessScreen
 
 
 func _ready() -> void:
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var bg := ColorRect.new()
 	bg.color = Color.BLACK
-	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(bg)
 	_card = Label.new()
 	_card.text = CARD_TEXT
 	_card.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_card.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_card.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_card.add_theme_font_size_override("font_size", 10)
-	_card.add_theme_constant_override("line_spacing", 4)
+	# VT323 at 20 (art pass 2): a narrow column, so the long first line wraps
+	# after "sounds," instead of running edge to edge.
+	_card.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_card.offset_left = 140.0
+	_card.offset_right = -140.0
+	_card.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	GameFonts.use_text(_card, GameFonts.TEXT_SIZE)
+	_card.add_theme_constant_override("line_spacing", 2)
 	_card.add_theme_color_override("font_color", Color(0.72, 0.71, 0.68))
 	_card.modulate.a = 0.0
 	add_child(_card)

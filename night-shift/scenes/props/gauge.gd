@@ -44,10 +44,10 @@ func _draw() -> void:
 	draw_line(Vector2.ZERO, Vector2(cos(na), sin(na)) * 3.8, NEEDLE, 1.0)
 	draw_rect(Rect2(-1, -1, 2, 2), PIPE_DARK)
 	# The plate.
-	var font := ThemeDB.fallback_font
 	var txt := "%d°" % reading
-	draw_rect(Rect2(-7, 7, 14, 8), Color(0.62, 0.60, 0.54))
-	draw_string(font, Vector2(-7, 14), txt, HORIZONTAL_ALIGNMENT_CENTER, 14, 7, Color(0.10, 0.09, 0.08))
+	var tw := maxf(14.0, TinyFont.width(txt) + 4.0)
+	draw_rect(Rect2(-roundf(tw * 0.5), 7, tw, 9), Color(0.62, 0.60, 0.54))
+	TinyFont.draw_centered(self, 0.0, 9.0, txt, Color(0.10, 0.09, 0.08))
 	if sunk:
 		# The wall has grown over it: lips of tissue across its lower half.
 		var pts := PackedVector2Array()

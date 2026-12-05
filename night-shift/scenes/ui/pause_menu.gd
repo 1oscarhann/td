@@ -23,11 +23,11 @@ var _box: Control
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	visible = false
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	var dim := ColorRect.new()
 	dim.color = Color(0, 0, 0, 0.78)
-	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(dim)
 	_box = Control.new()
@@ -37,12 +37,12 @@ func _ready() -> void:
 	add_child(_box)
 	var title := Label.new()
 	title.text = "paused"
-	title.add_theme_font_size_override("font_size", 12)
+	title.add_theme_font_size_override("font_size", GameFonts.DISPLAY_BIG)
 	title.add_theme_color_override("font_color", COL_HEAD)
 	_box.add_child(title)
 	menu = MenuList.new()
 	menu.position = Vector2(0, 26)
-	menu.font_size = 10
+	menu.font_size = GameFonts.DISPLAY_SIZE
 	menu.spacing = 14.0
 	_box.add_child(menu)
 	menu.set_items([
@@ -55,7 +55,7 @@ func _ready() -> void:
 	menu.activated.connect(_on_menu)
 	_controls = Label.new()
 	_controls.position = Vector2(26, 40)
-	_controls.add_theme_font_size_override("font_size", 10)
+	_controls.add_theme_font_size_override("font_size", GameFonts.DISPLAY_SIZE)
 	_controls.add_theme_constant_override("line_spacing", 2)
 	_controls.add_theme_color_override("font_color", Color(0.80, 0.78, 0.74))
 	_controls.visible = false
@@ -72,7 +72,7 @@ func _ready() -> void:
 	var ver := Label.new()
 	ver.text = "v" + str(ProjectSettings.get_setting("application/config/version", "0"))
 	ver.position = Vector2(8, 360 - 18)
-	ver.add_theme_font_size_override("font_size", 9)
+	ver.add_theme_font_size_override("font_size", GameFonts.DISPLAY_SIZE)
 	ver.add_theme_color_override("font_color", Color(0.6, 0.6, 0.56, 0.7))
 	add_child(ver)
 

@@ -410,28 +410,28 @@ func _build_ui() -> void:
 	_ui.add_child(_title)
 	menu = MenuList.new()
 	menu.position = Vector2(26, 214)
-	menu.font_size = 10
+	menu.font_size = GameFonts.DISPLAY_SIZE
 	menu.spacing = 14.0
 	_ui.add_child(menu)
 	_refresh_menu()
 	menu.activated.connect(_on_menu)
 	var ver := Label.new()
 	ver.text = "v" + str(ProjectSettings.get_setting("application/config/version", "0"))
-	ver.position = Vector2(640 - 30, 360 - 16)
-	ver.add_theme_font_size_override("font_size", 8)
+	ver.position = Vector2(640 - 34, 360 - 18)
+	ver.add_theme_font_size_override("font_size", GameFonts.DISPLAY_SIZE)
 	ver.add_theme_color_override("font_color", Color(0.45, 0.44, 0.42, 0.8))
 	_ui.add_child(ver)
 	# The yes / no question (new shift over a save).
 	_confirm_label = Label.new()
 	_confirm_label.text = SAVE_CONFIRM
 	_confirm_label.position = Vector2(26, 196)
-	_confirm_label.add_theme_font_size_override("font_size", 10)
+	_confirm_label.add_theme_font_size_override("font_size", GameFonts.DISPLAY_SIZE)
 	_confirm_label.add_theme_color_override("font_color", COL_TITLE)
 	_confirm_label.visible = false
 	_ui.add_child(_confirm_label)
 	_confirm = MenuList.new()
 	_confirm.position = Vector2(26, 216)
-	_confirm.font_size = 10
+	_confirm.font_size = GameFonts.DISPLAY_SIZE
 	_confirm.spacing = 14.0
 	_confirm.set_items([{"id": "yes", "text": "yes"}, {"id": "no", "text": "no"}])
 	_confirm.selected = 1
@@ -444,7 +444,7 @@ func _build_ui() -> void:
 	_ui.add_child(settings_menu)
 	_controls = Label.new()
 	_controls.position = Vector2(26, 40)
-	_controls.add_theme_font_size_override("font_size", 10)
+	_controls.add_theme_font_size_override("font_size", GameFonts.DISPLAY_SIZE)
 	_controls.add_theme_constant_override("line_spacing", 2)
 	_controls.add_theme_color_override("font_color", Color(0.78, 0.76, 0.72))
 	_controls.visible = false
@@ -463,14 +463,14 @@ func _refresh_menu() -> void:
 
 
 func _draw_title() -> void:
-	var font := _title.get_theme_default_font()
+	var font := GameFonts.display()           # Pixelify Sans: the cover's font
 	var text := "it's warm down here"
-	var fs := 16
-	_title.draw_string(font, Vector2(0, 16), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, COL_TITLE)
+	var fs := GameFonts.DISPLAY_BIG
+	_title.draw_string(font, Vector2(0, 18), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, COL_TITLE)
 	# The block cursor, blinking.
 	if fmod(_t, 1.06) < 0.53:
-		var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-		_title.draw_rect(Rect2(w + 3.0, 4.0, 7.0, 13.0), COL_TITLE)
+		var w := roundf(font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x)
+		_title.draw_rect(Rect2(w + 4.0, 4.0, 8.0, 14.0), COL_TITLE)
 
 
 func _show_menu(on: bool) -> void:
@@ -536,7 +536,7 @@ func _back_to_menu() -> void:
 func _fade_out() -> void:
 	var fade := ColorRect.new()
 	fade.color = Color(0, 0, 0, 0)
-	fade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	fade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_ui.add_child(fade)
 	var tw := create_tween().set_parallel()

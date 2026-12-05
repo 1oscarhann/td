@@ -38,5 +38,4 @@ func _draw() -> void:
 		draw_texture(DOOR_TEX, Vector2(-12, -52))
 	# EXIT sign above it.
 	draw_rect(Rect2(-12, -64, 24, 10), Color(0.85, 0.18, 0.15))
-	draw_string(ThemeDB.fallback_font, Vector2(-12, -56), "EXIT", HORIZONTAL_ALIGNMENT_CENTER, 24, 8,
-			Color(1, 0.92, 0.9))
+	TinyFont.draw_centered(self, 0.0, -62.0, "EXIT", Color(1, 0.92, 0.9))

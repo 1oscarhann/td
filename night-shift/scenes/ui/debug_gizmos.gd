@@ -38,13 +38,13 @@ func _draw_water_creature() -> void:
 	var col := Color(0.3, 0.9, 1.0) if wc.state != WaterCreature.State.HUNTING else Color(1.0, 0.35, 0.3)
 	draw_arc(at, 7.0, 0.0, TAU, 16, col, 1.0)
 	draw_line(at + Vector2(-10, 0), at + Vector2(10, 0), col, 1.0)
-	draw_string(font, at + Vector2(-30, 16), ["drifting", "suspicious", "HUNTING", "STRIKE", "losing"][wc.state], HORIZONTAL_ALIGNMENT_LEFT, -1, 8, col)
+	draw_string(font, at + Vector2(-30, 16), ["drifting", "suspicious", "HUNTING", "STRIKE", "losing"][wc.state], HORIZONTAL_ALIGNMENT_LEFT, -1, 11, col)
 	if wc.state == WaterCreature.State.HUNTING or wc.state == WaterCreature.State.SUSPICIOUS:
 		var tg := to_local(Vector2(wc.target, wc.global_position.y))
 		draw_line(at, tg, Color(col.r, col.g, col.b, 0.5), 1.0)
 	for r in fl.rings:
 		var c := to_local(Vector2(float(r.x), float(fl.bodies[r.body].surface)))
-		draw_string(font, c + Vector2(float(r.radius) - 6.0, -4.0), "%d" % int(r.radius), HORIZONTAL_ALIGNMENT_LEFT, -1, 7, Color(0.8, 0.9, 1.0, 0.6))
+		draw_string(font, c + Vector2(float(r.radius) - 6.0, -4.0), "%d" % int(r.radius), HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(0.8, 0.9, 1.0, 0.6))
 
 
 func _process(_delta: float) -> void:
@@ -66,10 +66,10 @@ func _draw() -> void:
 	var sight: float = info.sight
 	if hearing > 0.0:
 		draw_arc(ear, hearing, 0.0, TAU, 96, HEAR, 1.0)
-		draw_string(font, ear + Vector2(hearing + 2.0, 0), "hear %d" % int(hearing), HORIZONTAL_ALIGNMENT_LEFT, -1, 8, HEAR)
+		draw_string(font, ear + Vector2(hearing + 2.0, 0), "hear %d" % int(hearing), HORIZONTAL_ALIGNMENT_LEFT, -1, 11, HEAR)
 	if sight > 0.0:
 		draw_arc(eye, sight, 0.0, TAU, 128, SIGHT, 1.0)
-		draw_string(font, eye + Vector2(-sight - 2.0, -2.0), "see %d" % int(sight), HORIZONTAL_ALIGNMENT_RIGHT, -1, 8, SIGHT)
+		draw_string(font, eye + Vector2(-sight - 2.0, -2.0), "see %d" % int(sight), HORIZONTAL_ALIGNMENT_RIGHT, -1, 11, SIGHT)
 	var p = GameState.player
 	if bool(info.can_see) and p != null:
 		draw_line(eye, to_local(p.global_position + Vector2(0, -24)), SEEN, 1.0)
@@ -77,4 +77,4 @@ func _draw() -> void:
 		var lk := to_local(info.last_known as Vector2) + Vector2(0, -12)
 		draw_line(lk + Vector2(-4, -4), lk + Vector2(4, 4), LAST, 1.0)
 		draw_line(lk + Vector2(-4, 4), lk + Vector2(4, -4), LAST, 1.0)
-		draw_string(font, lk + Vector2(-20, -7), "last known", HORIZONTAL_ALIGNMENT_LEFT, -1, 8, LAST)
+		draw_string(font, lk + Vector2(-20, -7), "last known", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, LAST)

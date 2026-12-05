@@ -90,7 +90,7 @@ func _ready() -> void:
 	_warp_layer.visible = false
 	add_child(_warp_layer)
 	_warp = ColorRect.new()
-	_warp.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_warp.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_warp.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var wm := ShaderMaterial.new()
 	wm.shader = preload("res://scenes/zone4/zone4_warp.gdshader")
@@ -668,7 +668,7 @@ func _draw_things() -> void:
 		_things.draw_rect(Rect2(c + Vector2(-11, -14), Vector2(22, 28)), Color(0.42, 0.43, 0.44))   # the fuse box
 		_things.draw_rect(Rect2(c + Vector2(-9, -12), Vector2(18, 24)), Color(0.34, 0.35, 0.36))
 		_things.draw_rect(Rect2(c + Vector2(-7, -9), Vector2(14, 3)), Color(0.75, 0.7, 0.2))
-		_things.draw_string(ThemeDB.fallback_font, c + Vector2(-8, -1), "FUSES", HORIZONTAL_ALIGNMENT_LEFT, -1, 5, Color(0.1, 0.1, 0.1)), tissue, rim, Vector2(12, 10))
+		TinyFont.draw_centered(_things, c.x, c.y - 5.0, "FUSES", Color(0.1, 0.1, 0.1)), tissue, rim, Vector2(12, 10))
 
 
 ## Something sinking into a room's wall at (fx of its width, y above the

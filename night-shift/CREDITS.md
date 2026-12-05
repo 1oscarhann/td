@@ -31,7 +31,17 @@ the floor.
 
 ## fonts
 
-open sans semibold (godot's built-in default font; the only font in the game)
+pixelify sans: the title, the menus, the credits
+copyright 2021 the pixelify sans project authors
+(github.com/eifetx/pixelify-sans)
+sil open font license 1.1: fonts/PixelifySans-OFL.txt
+
+vt323: the words at the bottom of the screen, the checklist, the cameras
+copyright 2011 the vt323 project authors (peter hull)
+sil open font license 1.1: fonts/VT323-OFL.txt
+
+open sans is still inside the engine (godot's built-in default font), but
+nothing in the game draws with it.
 copyright 2020 the open sans project authors
 sil open font license 1.1: licenses/OFL.txt
 github.com/googlefonts/opensans

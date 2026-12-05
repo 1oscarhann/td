@@ -42,12 +42,12 @@ func _ready() -> void:
 
 
 func _draw() -> void:
-	var font := ThemeDB.fallback_font
-	var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x + 5.0
+	# The hand-drawn 3x5 letters (TinyFont): a sign painted in whole pixels.
+	var w := TinyFont.width(text) + 6.0
 	# Palette colours (tools/gen_tiles.py): pale paper, or old ochre for wrong signs.
 	var paper := Color8(107, 90, 58) if wrong else Color8(180, 194, 184)
-	draw_rect(Rect2(-w * 0.5, -6, w, 12), paper)
+	draw_rect(Rect2(-roundf(w * 0.5), -6, w, 11), paper)
 	# Tape at the top.
 	draw_rect(Rect2(-4, -7, 8, 2), Color8(142, 161, 155, 190))
 	var ink := Color8(19, 28, 32) if wrong else Color8(11, 16, 19)
-	draw_string(font, Vector2(-w * 0.5 + 2.5, 3), text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, ink)
+	TinyFont.draw(self, Vector2(-roundf(w * 0.5) + 3.0, -2.0), text, ink)

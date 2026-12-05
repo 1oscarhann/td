@@ -57,6 +57,9 @@ var _gamma_mat: ShaderMaterial
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	# Nothing ever falls back to Godot's smooth default font (art pass 2).
+	ThemeDB.fallback_font = load("res://fonts/PixelifySans.ttf")
+	ThemeDB.fallback_font_size = 11
 	for a: String in REBINDABLE:
 		if InputMap.has_action(a):
 			_default_keys[a] = InputMap.action_get_events(a).duplicate()
@@ -260,7 +263,7 @@ func _build_gamma() -> void:
 	_gamma_layer.name = "Brightness"
 	add_child(_gamma_layer)
 	var rect := ColorRect.new()
-	rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_gamma_mat = ShaderMaterial.new()
 	_gamma_mat.shader = preload("res://scenes/ui/brightness.gdshader")

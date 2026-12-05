@@ -37,12 +37,12 @@ func _ready() -> void:
 ##        [{"label": String, "texture": Texture2D}] for a still picture.
 func setup(feeds: Array) -> void:
 	_root = Control.new()
-	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_root)
 	var bg := ColorRect.new()
 	bg.color = Color(0, 0, 0, 1)
-	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(bg)
 	var mat := ShaderMaterial.new()
@@ -76,7 +76,7 @@ func setup(feeds: Array) -> void:
 		var label := Label.new()
 		label.text = "%s\n02:%02d" % [feed.label, 14 + i * 3]
 		label.position = rect.position + Vector2(6, 4)
-		label.add_theme_font_size_override("font_size", 12)
+		GameFonts.use_text(label, GameFonts.TEXT_SIZE)       # the camera OSD: VT323
 		label.add_theme_color_override("font_color", Color(0.85, 0.95, 0.88, 0.8))
 		label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_root.add_child(label)

@@ -14,8 +14,114 @@ It lives in project.godot (`application/config/version`).
 | 0.4 | Identity + front end: "it's warm down here", boot, title, save/continue, settings, temperature, credits |
 | 0.4a | The water is fair: tells, visible rings, 0.6 s warning, first find isn't death, safe spots, 70%+ wading, checkpoints, the rat |
 | 0.5 | Zone 4 rebuilt (six rooms inside something alive), the torch takeover, the ending ("it takes the torch"), the credits, after the credits |
+| 0.6 | Art pass 2 (in progress): pixel fonts everywhere; next, zone 4 fills the frame, zone 4 real art, the ending close-up redrawn at 1x |
 
-## Test this first: Build 0.5, zone 4, the ending, the credits
+## Test this first: Build 0.6, art pass 2 (parts 0-1 of 5 done)
+
+The systems are untouched; this round is only how it looks. Parts 0-1 are in
+(the drop-ins and the fonts). Parts 2-5 (zone 4 fills the frame, zone 4 real
+art, the ending at 1x, the before/after report) come next, one commit each.
+
+### Part 0: your drop-ins are NOT in the repo (read this first)
+You said you'd added them; they aren't anywhere. I checked every branch on
+the remote, the session's uploads and the whole filesystem:
+- `audio/creature/scream_*.ogg`: **missing**. F4 lists all six as missing
+  files (scream_distant_1-3, scream_wall_1-2, scream_warped_1). The code
+  already loads exactly those names (ScreamDirector), so pushing the files is
+  the whole fix: nothing to wire.
+- `art/icon/icon.png` + `icon.ico`: **not your real ones**. The files there are
+  the placeholder icons from Build 0.4. project.godot and the Windows export
+  already point at those exact paths, so overwrite them and push.
+- `SOURCES.txt`: **missing**, so the pixabay IDs can't be moved into
+  CREDITS.md yet. CREDITS.md still credits the screams to pixabay / jusatti890
+  without IDs. Push it and the move is 2 minutes.
+- The fonts: missing too, so I fetched the same two from Fontsource (the
+  official Google Fonts builds, OFL 1.1): `fonts/PixelifySans.ttf`,
+  `fonts/VT323-Regular.ttf` and their OFL files. If yours differ, overwrite
+  them: the paths and the import settings stay.
+
+### Part 1: pixel fonts, everywhere (what to look at)
+1. **Boot:** the content card (VT323, 3 lines now, the long one wraps after
+   "sounds,"), the brightness screen (VT323).
+2. **Title:** "it's warm down here" in Pixelify Sans 22, the menu, controls,
+   settings and the new-shift question in Pixelify 11.
+3. **In game, the bottom text** (VT323 20, large is 25):
+   - W's typos ("dwon") and flickered letters read as clearly as before.
+   - T is 1 px wider-spaced and brighter: still reads as perfect typing.
+   - The strike-through sits across the middle of the letters.
+   - In zone 4, T's letters drift by whole pixels (blend).
+4. **The checklist by the till** (VT323, a wider sheet so the long lines fit).
+5. **Pause, controls, settings, keys** (Pixelify). **The dim behind them
+   works now** (see the bug below).
+6. **F3 / F4** (Pixelify 11). **The CCTV labels** (VT323, like a camera OSD).
+7. **Credits** (Pixelify 11, the licence wall too).
+8. **The tiny words painted on things** (the EXIT sign, the fuse box signs, the
+   gauges, the W over the back doors, the FUSES on the swallowed fuse box):
+   a hand-drawn 3x5 pixel alphabet (`scenes/ui/tiny_font.gd`). No TTF reads at
+   5-8 px.
+
+### How the fonts are set up
+- **Nothing can fall back to Open Sans:** the project theme (`ui/theme.tres`,
+  set as gui/theme/custom) has Pixelify Sans as its default font, and
+  Settings sets `ThemeDB.fallback_font` to it at startup.
+- **Both fonts import with antialiasing, hinting and subpixel positioning
+  off and no system fallback**, and the project's default font settings say
+  the same.
+- **Ligatures and fractions are off** in both imports: Pixelify's "fi"
+  ligature turned "fits" into "Ats" on the controls screen, and `frac` would
+  turn "1/2" into one glyph.
+- **The sizes come off the fonts' own grids** (read from the outlines with
+  fontTools, then checked in renders):
+  - Pixelify Sans draws on a 1000/11-unit grid, so 11 px (1:1) and 22 px
+    (2:1) are its only clean sizes. Anything else (10, 12, 20...) rounds some
+    font pixels to 2 game pixels and some to 1. Text is 11, headings 22.
+  - VT323 lands on whole pixels at 20 (8 px advance, 16 px ascent) and 25 (its
+    native size: 10 px advance). The bottom text, checklist, card and
+    brightness screen are 20; large text is 25.
+- `scenes/ui/game_fonts.gd` (GameFonts) holds the two fonts and the sizes;
+  everything goes through it.
+
+### A bug the fonts exposed: the pause, settings and checklist dims never drew
+The pause menu, the settings backdrop and the checklist were **0x0 px**.
+Calling `set_anchors_preset(FULL_RECT)` inside `_ready` keeps a Control's
+current (zero) size: Godot moves the offsets to keep the rect. (Called before
+`add_child`, it works, which is why the brightness gamma layer and zone 4's
+warp were always fine. I proved both cases in a separate project.) So the
+78-86% black behind those menus never showed, and the old smooth font
+survived over the bright tile wall. The pixel font didn't, so I found it.
+Fixed everywhere with `set_anchors_and_offsets_preset`. `fonts_test` checks
+it.
+
+### Brutal notes on part 1
+- **Pixelify Sans's B and 5 look like a G and an S at 11 px** ("Build 0.5"
+  reads "Guild 0.S" at a glance). That's the typeface: its B is open at the
+  middle-left with cut corners, and the render is pixel-exact. It's your
+  cover's font, so it stays. Look at the build tag and the settings
+  percentages and decide if you can live with it.
+- **Pixelify's © is a 2x2 dot at 11 px**, so the licence wall says "(c)".
+- **Pixelify's letter spacing is uneven by 1 px here and there:** its
+  advances (586 units = 6.45 px) aren't on its own grid, so some pairs are
+  6 px apart and some 7. The fix would be baking it to a bitmap font; not
+  worth it unless it bugs you.
+- **VT323 at 20 is a scale of its native 25:** each glyph is consistent
+  (whole-pixel pen positions), but the strokes aren't all the same width.
+  At 25 everything's perfect but it's a big subtitle on a 360 px screen. 20
+  is the better trade; large text is the true 25.
+
+### Tests (part 1)
+- New: `fonts_test` checks:
+  - the theme and fallback font;
+  - both fonts' import flags (AA, hinting, subpixel, system fallback, liga,
+    frac);
+  - that every Label / RichTextLabel / menu on the game HUD, pause, controls,
+    settings, keys, title, boot and credits draws with one of the two fonts at
+    a clean size;
+  - that the bottom text and the content card are VT323;
+  - that the three backdrops are 640x360.
+- Renders: `_smoketest/font_shots.gd` (in game) and `screens_shots.gd` (boot,
+  title, credits).
+
+## Build 0.5: what to test (zone 4, the ending, the credits)
 
 ### Fastest way in
 New shift, press **F3**, then **1** (the Threshold, zone 4's first room).

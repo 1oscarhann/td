@@ -29,18 +29,18 @@ var capturing := ""
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_dim = ColorRect.new()
 	_dim.color = Color(0, 0, 0, 0.86)
-	_dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_dim)
-	_head = _label(Vector2(26, 34), 12, COL_HEAD)
-	_hint = _label(Vector2(26, 330), 8, COL_DIM)
+	_head = _label(Vector2(26, 26), GameFonts.DISPLAY_BIG, COL_HEAD)
+	_hint = _label(Vector2(26, 328), GameFonts.DISPLAY_SIZE, COL_DIM)
 	list = MenuList.new()
 	list.position = Vector2(26, 60)
-	list.font_size = 10
+	list.font_size = GameFonts.DISPLAY_SIZE
 	list.spacing = 14.0
 	list.value_x = 150.0
 	add_child(list)
@@ -48,7 +48,7 @@ func _ready() -> void:
 	list.adjusted.connect(_on_adjusted)
 	keys = MenuList.new()
 	keys.position = Vector2(26, 60)
-	keys.font_size = 10
+	keys.font_size = GameFonts.DISPLAY_SIZE
 	keys.spacing = 14.0
 	keys.value_x = 190.0
 	keys.visible = false

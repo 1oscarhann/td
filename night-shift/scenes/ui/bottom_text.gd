@@ -33,7 +33,7 @@ const T_DELAY := 0.055
 const T_SPACING := 1.0
 const T_BRIGHT := 1.1
 const T_FLICKER_CHANCE := 0.45        # per line: one letter, one frame
-const ROW_GAP := 15.0
+const ROW_GAP := 20.0                 # VT323 at 20: a 20 px line
 
 @export_range(0.0, 1.0) var base_opacity := 0.85
 @export var fade_time := 1.0
@@ -78,7 +78,10 @@ func _ready() -> void:
 	_back.volume_db = -14.0
 	add_child(_back)
 	Narrator.register_display(self)
-	_base_font_size = get_theme_font_size("font_size")
+	# The terminal font, both voices (art pass 2). W and T differ in timing,
+	# spacing and brightness, not in the font.
+	add_theme_font_override("font", GameFonts.text())
+	_base_font_size = GameFonts.TEXT_SIZE
 	Settings.changed.connect(func(k): if k == "text_size": _apply_text_size())
 	_apply_text_size()
 
@@ -91,7 +94,7 @@ const LARGE_SCALE := 1.4
 func _apply_text_size() -> void:
 	var fs := _base_font_size
 	if Settings.text_size == "large":
-		fs = int(round(_base_font_size * LARGE_SCALE))
+		fs = GameFonts.TEXT_LARGE              # (25: VT323's own pixel size, still crisp)
 	add_theme_font_size_override("font_size", fs)
 	queue_redraw()
 

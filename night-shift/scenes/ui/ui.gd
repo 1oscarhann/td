@@ -37,7 +37,7 @@ func _make_build_tag() -> void:
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	l.position = Vector2(640 - 4 - 120, 360 - 14)
 	l.size = Vector2(120, 12)
-	l.add_theme_font_size_override("font_size", 9)
+	l.add_theme_font_size_override("font_size", GameFonts.DISPLAY_SIZE)
 	l.add_theme_color_override("font_color", Color(0.86, 0.86, 0.8, 0.5))
 	l.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.8))
 	l.add_theme_constant_override("shadow_offset_x", 1)
@@ -59,8 +59,8 @@ func _make_overlay(pos: Vector2, width: float) -> RichTextLabel:
 	r.position = pos
 	r.custom_minimum_size = Vector2(width, 0)
 	r.size = Vector2(width, 10)
-	r.add_theme_font_size_override("normal_font_size", 9)
-	r.add_theme_font_size_override("bold_font_size", 9)
+	r.add_theme_font_size_override("normal_font_size", GameFonts.DISPLAY_SIZE)
+	r.add_theme_font_size_override("bold_font_size", GameFonts.DISPLAY_SIZE)
 	r.add_theme_color_override("default_color", Color(0.86, 0.9, 0.86))
 	r.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 1))
 	r.add_theme_constant_override("shadow_offset_x", 1)

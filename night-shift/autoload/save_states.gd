@@ -74,7 +74,7 @@ func _ready() -> void:
 	layer.layer = 120
 	add_child(layer)
 	_toast = Label.new()
-	_toast.add_theme_font_size_override("font_size", 9)
+	_toast.add_theme_font_size_override("font_size", 11)        # Pixelify Sans (the theme font)
 	_toast.add_theme_color_override("font_color", Color(0.85, 0.95, 0.85))
 	_toast.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.9))
 	# Bottom right: clear of F3 (top left), F4 (top right) and the voice

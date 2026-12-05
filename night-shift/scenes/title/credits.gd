@@ -12,7 +12,7 @@ extends Control
 
 const SOURCE := "res://CREDITS.md"
 const SPEED := 14.0              # px per second
-const SPEED_LEGAL := 300.0       # the licence wall (~53k px: ~3 min; skippable by then)
+const SPEED_LEGAL := 300.0       # the licence wall (~37k px in Pixelify 11: ~2 min; skippable by then)
 const TITLE_SCENE := "res://scenes/title/title.tscn"
 
 var text_label: Label
@@ -31,17 +31,17 @@ func _ready() -> void:
 	if GameState.has_meta("credits_from_ending"):
 		GameState.remove_meta("credits_from_ending")
 	_locked = not Settings.credits_seen
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var bg := ColorRect.new()
 	bg.color = Color.BLACK
-	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(bg)
 	text_label = Label.new()
 	text_label.text = credits_text() + "\n\n\n" + godot_text()
 	text_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	text_label.position = Vector2(0, 370)
 	text_label.size = Vector2(640, 10)
-	text_label.add_theme_font_size_override("font_size", 10)
+	text_label.add_theme_font_size_override("font_size", GameFonts.DISPLAY_SIZE)
 	text_label.add_theme_constant_override("line_spacing", 3)
 	text_label.add_theme_color_override("font_color", Color(0.74, 0.72, 0.68))
 	add_child(text_label)
@@ -50,7 +50,7 @@ func _ready() -> void:
 	legal_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	legal_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	legal_label.size = Vector2(600, 10)
-	legal_label.add_theme_font_size_override("font_size", 8)
+	legal_label.add_theme_font_size_override("font_size", GameFonts.DISPLAY_SIZE)
 	legal_label.add_theme_constant_override("line_spacing", 1)
 	legal_label.add_theme_color_override("font_color", Color(0.5, 0.48, 0.46))
 	add_child(legal_label)
@@ -107,7 +107,7 @@ static func legal_text() -> String:
 		out.append(String(c.name))
 		for p in c.parts:
 			for who in p.copyright:
-				out.append("© " + String(who))
+				out.append("(c) " + String(who))       # (Pixelify's © is a 2 px dot at 11 px)
 			out.append(String(p.license))
 		out.append("")
 	out.append("")

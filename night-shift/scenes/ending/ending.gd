@@ -164,7 +164,7 @@ func _show_cctv() -> void:
 	layer.layer = 20
 	var rect := TextureRect.new()
 	rect.texture = vp.get_texture()
-	rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	rect.stretch_mode = TextureRect.STRETCH_SCALE
 	rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	var mat := ShaderMaterial.new()
@@ -175,7 +175,7 @@ func _show_cctv() -> void:
 	var label := Label.new()
 	label.text = "CAM1 SHOP FLOOR\n02:14"
 	label.position = Vector2(8, 6)
-	label.add_theme_font_size_override("font_size", 14)
+	GameFonts.use_text(label, GameFonts.TEXT_SIZE)
 	label.add_theme_color_override("font_color", Color(0.85, 0.95, 0.88, 0.8))
 	layer.add_child(label)
 	add_child(layer)

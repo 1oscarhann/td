@@ -25,7 +25,7 @@ var _dragging := false
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	focus_mode = Control.FOCUS_ALL
 
@@ -99,7 +99,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _done_rect() -> Rect2:
-	return Rect2(300, 300, 40, 16)
+	return Rect2(294, 296, 52, 22)
 
 
 func _draw() -> void:
@@ -107,19 +107,20 @@ func _draw() -> void:
 	draw_rect(Rect2(0, 0, 640, 360), Color.BLACK)
 	_draw_symbol(Vector2(250, 150), Color(LEFT_LEVEL, LEFT_LEVEL, LEFT_LEVEL))
 	_draw_symbol(Vector2(390, 150), Color(RIGHT_LEVEL, RIGHT_LEVEL, RIGHT_LEVEL))
-	var font := get_theme_default_font()
-	draw_string(font, Vector2(0, 236), "turn it down until the left one is barely visible.",
-			HORIZONTAL_ALIGNMENT_CENTER, w, 10, COL_TEXT)
+	var font := GameFonts.text()            # VT323 (art pass 2)
+	var fs := GameFonts.TEXT_SIZE
+	draw_string(font, Vector2(0, 238), "turn it down until the left one is barely visible.",
+			HORIZONTAL_ALIGNMENT_CENTER, w, fs, COL_TEXT)
 	# The slider: a thin line and a small block.
 	draw_line(Vector2(SLIDER_X0, SLIDER_Y), Vector2(SLIDER_X1, SLIDER_Y), COL_DIM, 1.0)
 	var hx := lerpf(SLIDER_X0, SLIDER_X1, _frac())
 	draw_rect(Rect2(roundf(hx) - 2.0, SLIDER_Y - 5.0, 4.0, 10.0), COL_TEXT)
-	draw_string(font, Vector2(SLIDER_X0 - 22, SLIDER_Y + 4), "-", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, COL_DIM)
-	draw_string(font, Vector2(SLIDER_X1 + 16, SLIDER_Y + 4), "+", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, COL_DIM)
+	draw_string(font, Vector2(SLIDER_X0 - 22, SLIDER_Y + 6), "-", HORIZONTAL_ALIGNMENT_LEFT, -1, fs, COL_DIM)
+	draw_string(font, Vector2(SLIDER_X1 + 16, SLIDER_Y + 6), "+", HORIZONTAL_ALIGNMENT_LEFT, -1, fs, COL_DIM)
 	var hover := _done_rect().has_point(get_local_mouse_position())
-	draw_string(font, Vector2(0, 312), "done", HORIZONTAL_ALIGNMENT_CENTER, w, 10, COL_WARM if hover else COL_TEXT)
+	draw_string(font, Vector2(0, 313), "done", HORIZONTAL_ALIGNMENT_CENTER, w, fs, COL_WARM if hover else COL_TEXT)
 	draw_string(font, Vector2(0, 340), "[%s / %s] or drag      [enter] done" % [Controls.keys_text(["move_left"]).get_slice(" / ", 0),
-			Controls.keys_text(["move_right"]).get_slice(" / ", 0)], HORIZONTAL_ALIGNMENT_CENTER, w, 8, COL_DIM)
+			Controls.keys_text(["move_right"]).get_slice(" / ", 0)], HORIZONTAL_ALIGNMENT_CENTER, w, fs, COL_DIM)
 
 
 ## The symbol: the crack from the title, a jagged split in the rock.
