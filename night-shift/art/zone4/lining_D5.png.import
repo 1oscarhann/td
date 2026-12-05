@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c0y0fn43ll5ix"
-path="res://.godot/imported/mid_folds_s.png-9b89f0f2659ca35ecdd9fbcf3ad7e712.ctex"
+uid="uid://crmkucnlaxdu8"
+path="res://.godot/imported/lining_D5.png-09a2dea2f53f3cbf04136ac4a94b3abe.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/zone4/mid_folds_s.png"
-dest_files=["res://.godot/imported/mid_folds_s.png-9b89f0f2659ca35ecdd9fbcf3ad7e712.ctex"]
+source_file="res://art/zone4/lining_D5.png"
+dest_files=["res://.godot/imported/lining_D5.png-09a2dea2f53f3cbf04136ac4a94b3abe.ctex"]
 
 [params]
 

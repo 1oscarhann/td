@@ -311,8 +311,10 @@ func _measure_room() -> void:
 	var from := global_position + Vector2(0, -8)
 	var down := space.intersect_ray(PhysicsRayQueryParameters2D.create(
 			from, from + Vector2(0, 64), GameState.LAYER_WORLD))
+	# (360: zone 4's tallest rooms are 256 px; a shorter ray missed their
+	# ceiling and framed them off-centre.)
 	var up := space.intersect_ray(PhysicsRayQueryParameters2D.create(
-			from, from + Vector2(0, -240), GameState.LAYER_WORLD))
+			from, from + Vector2(0, -360), GameState.LAYER_WORLD))
 	var floor_y := global_position.y
 	var ceil_y := global_position.y - 120.0
 	if not down.is_empty():

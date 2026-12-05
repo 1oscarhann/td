@@ -166,7 +166,10 @@ func _process(delta: float) -> void:
 	var br := breath()
 	var mat := _warp.material as ShaderMaterial
 	mat.set_shader_parameter("breath", br)
-	p.zoom_mods["breath"] = 1.0 + 0.01 * (br * 2.0 - 1.0)
+	# (Art pass 2: no breathing camera zoom any more. 1 +- 0.01 meant every
+	# frame in here was at an in-between zoom, the pixels swimming; the warp
+	# shader still breathes the whole view.)
+	p.zoom_mods.erase("breath")
 	var phase := 0 if breath_t < BREATH_TIME * 0.5 else 1
 	if phase != _breath_phase:
 		_breath_phase = phase
@@ -254,7 +257,9 @@ func _build_folds() -> void:
 		# The fold: the Ribs' lining (a different tissue to the wall behind it,
 		# so it reads as a mass hanging in front), darker and redder, lit.
 		var poly := Polygon2D.new()
-		poly.texture = load("res://art/zone4/room_D3.tres")
+		# (Art pass 2: a small tiling lining; the room art is one big canvas now.)
+		poly.texture = load("res://art/zone4/lining_D5.tres")
+		poly.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
 		poly.color = Color(0.78, 0.5, 0.56)
 		poly.z_index = 1
 		add_child(poly)
@@ -331,7 +336,7 @@ func _apply_fold(f: Dictionary) -> void:
 		var sag := sin(u * PI) * 6.0 + sin(u * 11.0 + f.ph + breath_t) * 2.0
 		pts.append(Vector2(x, bottom + sag * clampf(h / 20.0, 0.0, 1.0)))
 	for pt in pts:
-		uvs.append(Vector2(fposmod(pt.x - f.x0 + 120.0, 700.0), 260.0 + (pt.y - f.ceil_y) * 1.6))
+		uvs.append(Vector2(pt.x - f.x0 + 40.0, (pt.y - f.ceil_y) * 1.6))
 	f.poly.polygon = pts
 	f.poly.uv = uvs
 	var under := pts.slice(2)
@@ -925,4 +930,16 @@ func debug_line() -> String:
 	return "ZONE 4: %s  breath %.2f  beat %d  recoil %.2f  takeover %.2f  folds (clearance px, * lit) %s  waves %d  push %.0f  strands snapped %d/%d  prints %d  drags %d" % [
 			zone4.room_at(p.global_position), breath(), beats, recoil, takeover, ", ".join(folds), _waves.size(), p.ext_push,
 			_strands.filter(func(s): return s.snapped).size(), _strands.size(), _prints.size(), _drags.size()] \
+			+ "  ART: beam %dpx %d deg, edge occluders %d, canvas %s" % [int(p.torch.cone_length), int(p.torch.cone_angle_deg),
+					zone4.occluders.size(), _canvas_debug()] \
 			+ ("  TORCH: " + takeover_debug if takeover_debug != "" else "")
+
+
+## F3: the room's canvas slice (where it sits, how big) and its room height.
+func _canvas_debug() -> String:
+	var id: String = zone4.room_at(GameState.player.global_position)
+	if id == "" or not zone4.rooms[id].has("mural"):
+		return "-"
+	var m: Sprite2D = zone4.rooms[id].mural
+	return "%s %dx%d at %d,%d, room %dpx tall" % [id, m.texture.get_width(), m.texture.get_height(),
+			int(m.position.x), int(m.position.y), int(zone4.room_rect(id).size.y)]

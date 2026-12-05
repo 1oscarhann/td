@@ -42,7 +42,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import gen_flesh as gf  # noqa: E402  (noise, vessels, tissue, the writer)
+import flesh_v1 as gf  # noqa: E402  (noise, vessels, tissue, the writer: Build 0.5's zone 4 library)
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(HERE, "art", "ending")

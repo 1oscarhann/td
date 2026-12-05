@@ -382,11 +382,15 @@ d('checkpoint', X(F3, 2), 20)
 # (sphincters on the breathing), the Squeeze (it closes in when unlit, the
 # Thing behind you), the Warm Room (the end). Checkpoints: rooms 1, 3 and 5.
 # The zone 4 painter (scenes/zone4) dresses each room by its id.
-D1 = section('D1', 4, 26, 15, back=',')                       # brick, being swallowed
+# Art pass 2: the rooms fill the frame (360 px tall screen). The Threshold is
+# 144 px, the Throat, the Valves 224, the Ribs and the Warm Room 256. The
+# Squeeze stays 80 on purpose: the folds and the Thing wedging in behind you
+# need a tight passage, and the deep tissue around it fills the frame.
+D1 = section('D1', 4, 26, 11, back=',')                       # brick, being swallowed
 d('arrival', X(D1, 3), 19, trip=3, zone=4, thing=(0, 19), thing_active=False)
 d('checkpoint', X(D1, 4), 19)
 d('swallow_door', X(D1, 1), 19)                                # it closes behind you
-D2 = section_next('D2', 4, 84, 16, D1)
+D2 = section_next('D2', 4, 84, 6, D1)
 d('squeeze', X(D2, 20), 19, to_x=X(D2, 56))                    # The Tunnel lives here
 D3 = section_next('D3', 4, 76, 5, D2, floor=20)
 d('checkpoint', X(D3, 3), 20)
@@ -394,7 +398,7 @@ d('arm', X(D3, 17), 20, floor=True)                            # the rule break:
 d('lure', X(D3, 27), 5, mode='bite', cord=200)
 d('arm', X(D3, 38), 20, floor=True)
 d('arm', X(D3, 58), 20, floor=True)
-D4 = section_next('D4', 4, 66, 14, D3)
+D4 = section_next('D4', 4, 66, 6, D3)
 d('valve', X(D4, 10), 19, phase=0.0)
 d('valve', X(D4, 21), 19, phase=0.33)
 d('valve', X(D4, 32), 19, phase=0.66)
@@ -409,7 +413,7 @@ d('closing', X(D5, 38), 19, to_x=X(D5, 47))
 d('closing', X(D5, 52), 19, to_x=X(D5, 61))
 d('closing', X(D5, 67), 19, to_x=X(D5, 76))
 d('line', X(D5, 50), 19, id='follow_the_signs_last')          # T: the last sign
-D6 = section_next('D6', 4, 46, 9, D5)
+D6 = section_next('D6', 4, 46, 4, D5)
 d('trigger', X(D6, 1), 19, event='last_stretch')
 d('sign', X(D6, 7), 17, text='fuse box <')
 d('trigger', X(D6, 9), 19, event='never_was', line='there_isnt')

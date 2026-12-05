@@ -82,7 +82,7 @@ func _ready() -> void:
 	GameState.torch = self
 	# The visible beam: a dirty torch (hot spot ~24 deg inside a dim spill a bit
 	# wider than the gameplay cone).
-	light.texture = LightTextures.torch_beam(cone_length * 1.08, cone_angle_deg + 6.0, 24.0)
+	light.texture = LightTextures.torch_beam(cone_length * 1.08, cone_angle_deg + 6.0, _hot_deg())
 	light.color = light_color
 	light.energy = energy
 	# The visibility rule: the torch lights the environment AND the creature layer.
@@ -374,6 +374,22 @@ func _update_hold_still(delta: float) -> void:
 	else:
 		_still_time = 0.0
 		_last_rot = global_rotation
+
+
+## Change the beam's reach (zone 4 makes it longer and wider): the visible
+## light and the gameplay cone together, so what looks lit is lit.
+func set_reach(length: float, angle_deg: float) -> void:
+	if is_equal_approx(length, cone_length) and is_equal_approx(angle_deg, cone_angle_deg):
+		return
+	cone_length = length
+	cone_angle_deg = angle_deg
+	light.texture = LightTextures.torch_beam(cone_length * 1.08, cone_angle_deg + 6.0, _hot_deg())
+	cone_shape.polygon = _cone_polygon()
+
+
+## The hot spot: 24 deg in the normal 40 deg beam, widening with it.
+func _hot_deg() -> float:
+	return 24.0 * cone_angle_deg / 40.0
 
 
 func _cone_polygon() -> PackedVector2Array:

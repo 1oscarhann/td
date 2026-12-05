@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bo7vknel1eetk"
-path="res://.godot/imported/far_folds_n.png-2149dcba6ee525e32df6ac787e97cf55.ctex"
+uid="uid://d2diy3rdmvakb"
+path="res://.godot/imported/lining_D2_n.png-7c793e3d25ad14c06e9a4c445e40c597.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/zone4/far_folds_n.png"
-dest_files=["res://.godot/imported/far_folds_n.png-2149dcba6ee525e32df6ac787e97cf55.ctex"]
+source_file="res://art/zone4/lining_D2_n.png"
+dest_files=["res://.godot/imported/lining_D2_n.png-7c793e3d25ad14c06e9a4c445e40c597.ctex"]
 
 [params]
 

@@ -14,13 +14,124 @@ It lives in project.godot (`application/config/version`).
 | 0.4 | Identity + front end: "it's warm down here", boot, title, save/continue, settings, temperature, credits |
 | 0.4a | The water is fair: tells, visible rings, 0.6 s warning, first find isn't death, safe spots, 70%+ wading, checkpoints, the rat |
 | 0.5 | Zone 4 rebuilt (six rooms inside something alive), the torch takeover, the ending ("it takes the torch"), the credits, after the credits |
-| 0.6 | Art pass 2 (in progress): pixel fonts everywhere; next, zone 4 fills the frame, zone 4 real art, the ending close-up redrawn at 1x |
+| 0.6 | Art pass 2 (in progress): pixel fonts everywhere, zone 4 fills the frame; next, zone 4 real art, the ending close-up redrawn at 1x |
 
-## Test this first: Build 0.6, art pass 2 (parts 0-1 of 5 done)
+## Test this first: Build 0.6, art pass 2 (parts 0-2 of 5 done)
 
-The systems are untouched; this round is only how it looks. Parts 0-1 are in
-(the drop-ins and the fonts). Parts 2-5 (zone 4 fills the frame, zone 4 real
+The systems are untouched; this round is only how it looks. Parts 0-2 are in
+(the drop-ins, the fonts, zone 4 fills the frame). Parts 3-5 (zone 4 real
 art, the ending at 1x, the before/after report) come next, one commit each.
+
+### Part 2: zone 4 fills the frame (what to look at)
+F3, then 1-6 jumps to each zone 4 room. In each one:
+- **The room fills the screen.** The Throat and the Valves are 224 px tall
+  (were 64 and 96), the Warm Room 256 (was 176), the Threshold 144 (was 80).
+  The Ribs were already 256. The Squeeze stays 80, see below.
+- **No rock, no black slab.** Everything that isn't room is deep tissue:
+  dark wine folds layered round the hollows (an organ's wall is layered
+  round its hollow), bent about so they don't read as contour lines, thin
+  near-black creases, bruise purple in broad patches, a few faint vessels
+  sinking in and out of it.
+- **No rectangles.** Ceilings sag in lobes, corners are rounded, the floor
+  line sinks 0-2 px under your feet in places, the cut edge has a wet rolled
+  lip, and the back wall goes dark towards the edge in ragged bands instead
+  of stopping at a line.
+- **The Threshold is the one place with straight lines left**, on purpose:
+  its brick and the rock left of it are the real tiles (copied into the
+  painting tile for tile), and the flesh grows over them from the right with
+  a rolled edge. Walk back to F3's far end and look right: the rock is the
+  same rock, no seam.
+- **The torch beam is bigger in zone 4**: 200 px and 48 degrees (was 120 and
+  40), hot spot widened with it. Point it at a ceiling: it lights the wet lip
+  and a few px in, then stops, along the curve. (Before, it stopped at the
+  tile grid: a lit stair-step inside the tissue.)
+- **No breathing zoom.** The camera used to zoom 1 +- 0.01 with the breath:
+  every frame in zone 4 at an in-between zoom, the pixels swimming. Gone; the
+  warp shader still breathes the view. (The Tunnel's squeeze and the Warm
+  Room's takeover still zoom in: those are systems.)
+- F3's zone 4 line now ends with `ART: beam 200px 48 deg, edge occluders 9,
+  canvas D2 1344x368 at 20416,0, room 224px tall`.
+
+### Part 2: my call, taller rooms, not a 2x zoom
+You gave me the choice. **Taller rooms.** Why:
+- A 2x zoom in the narrow rooms makes the Throat 128 px of a 360 px screen:
+  still a slot, just a fatter one. It doesn't fill anything.
+- 2x means two pixel densities in one zone (1 px = 2 px in some rooms, 1 in
+  the others) and a cut every time you cross a room join. Mixed pixel density
+  is exactly what you hated about the old ending close-up. I'm not putting it
+  in the corridor too.
+- A 2x camera sees 320x180 of the world: half the warning distance for the
+  Thing in the Squeeze, the arms in the Ribs, the folds ahead. That's a
+  gameplay change wearing an art costume.
+- Taller rooms are only a ceiling change: floors, x positions, the bot route,
+  every trigger, checkpoint and valve stay where they were. The level
+  generator's diff touches zone 4's columns and nothing else.
+
+**The Squeeze stays 80 px tall. That's a decision, not a miss.** The folds
+pressing down to your head, the crawl under them and the Thing wedging in
+behind you all need a tight passage, and the name says it. The deep tissue
+round it fills the other three quarters of the screen instead. If you want
+it taller anyway, it's one number in tools/gen_network.py; the folds size
+themselves off the ceiling.
+
+### Part 2: how it's built
+- **One canvas.** tools/gen_flesh.py (new) reads the level's own MAP and
+  SECTIONS and paints all of zone 4, rock margins included (6816x368 px), as
+  one picture, then cuts it into one slice per room (room_D1..D6), each
+  placed at its own spot (room_Dn.json `cx, cy`). The tissue runs on across
+  the room joins.
+- **The zone 4 tiles are invisible** (collision only). Every solid cell from
+  10 columns left of the Threshold on is an invisible tile; the canvas draws
+  everything. The 12 columns of rock F3 can see keep their real tiles, and
+  the canvas paints the identical tiles (same atlas, same variant per cell)
+  under them, so there's no seam either way.
+- **The light occluders are traced along the painted edge** (grown 5 px into
+  the tissue), simplified, cut into short polylines: zone4_occluders.json,
+  9 LightOccluder2Ds. The old square tile occluders shadowed everything past
+  the first tile, so the torch lit a 16 px stair-step band inside the
+  tissue. Square occluders under organic edges would have given the grid
+  away. Now the light follows the curve.
+- **Why the deep tissue is painted ~2.5x brighter than it reads**: zone 4's
+  darkness multiplies everything by ~0.34, then the vignette. The old deep
+  tissue rendered at R 11 median: black. Now R ~15-50: dark, but you can
+  see folds.
+- The Tunnel's sagging mass and the Squeeze's folds used to sample a corner
+  of the old room paintings; they use small tiling linings now (lining_D2,
+  lining_D5).
+- The parallax fold layers and the torch-only capillary layer are gone (the
+  canvas fills that space, and the capillaries read as noise). The old
+  generator lives on as tools/flesh_v1.py: gen_ending.py uses its helpers,
+  and part 2 borrows its room interiors until part 3 repaints them.
+- The camera's ceiling ray was 240 px; the 256 px rooms are taller than that
+  and framed off-centre. It's 360 now.
+
+### Part 2: what changes in play (read this)
+- **A bigger beam means the light-reactive stuff answers from further
+  away.** The folds open, the Thing freezes and the lit checks fire out to
+  200 px instead of 120, so zone 4 is easier. I kept the gameplay cone equal
+  to the visible beam on purpose: a beam that looks like it's on the Thing
+  but doesn't count is a lie, and you'd notice. If the Squeeze plays too
+  easy, tune FOLD_CLOSE_SPEED or the Thing, not the beam.
+- **The Tunnel's mass falls further**: about 200 px in the 224 px Throat
+  (was ~42). Same timing (6 s standing still to crush you), so it comes down
+  about 5x faster and you can see it coming from much higher up.
+
+### Brutal notes on part 2
+- **The room interiors are still Build 0.5's paintings**, stretched to the
+  new sizes: noisy, the old bright palette, the Throat's rings as straight
+  vertical stripes. That's part 3. Judge the frame, the deep tissue and the
+  edges now, not the wallpaper.
+- **The valves are now 224 px tall slits** and look like giant vertical
+  eyes. They're vector overlays sized floor to ceiling; part 3 redraws them.
+- The deep tissue is better (folds, not mush, not black), but it reads a bit
+  like stacked strata in the Squeeze, where it's the whole screen. It needs
+  the big-forms-first pass part 3 gives the rooms.
+- The Threshold's flesh boundary over the black rock makes a big lumpy
+  silhouette in the top right of the frame. I like it (it's swallowing the
+  last of the world), but it's a big shape, and it's the first thing you see
+  in zone 4.
+- The mucus strands still hang top to bottom of each room, so in the tall
+  rooms they're 200+ px long. They read, but they're long.
 
 ### Part 0: your drop-ins are NOT in the repo (read this first)
 You said you'd added them; they aren't anywhere. I checked every branch on
@@ -120,6 +231,28 @@ it.
   - that the three backdrops are 640x360.
 - Renders: `_smoketest/font_shots.gd` (in game) and `screens_shots.gd` (boot,
   title, credits).
+
+### Tests (part 2)
+- New: `zone4_art_test` checks:
+  - each room's height (the Squeeze stays 80);
+  - the canvas: six slices side by side, no gaps, the level's full height,
+    from the rock margin to the end of zone 4;
+  - the zone 4 atlas is invisible; every solid cell from the canvas start is
+    a collision tile with no square occluder; open cells draw nothing; the
+    rock F3 sees keeps its real tiles;
+  - the traced occluders close into loops, every place the torch can be
+    (hand height standing, crouched, mid-jump, every 32 px of every room) is
+    inside them and the deep tissue is outside;
+  - the beam is 200 px / 48 deg in zone 4 (and the gameplay cone matches),
+    back to 120 / 40 outside;
+  - no breathing zoom; the camera's at 1x in every room bar the Tunnel and
+    takeover systems; every room's floor and ceiling are on screen;
+  - F3 shows the beam and the canvas.
+- The whole suite (36 tests + the zone 4 bot) passes. `zone2_fair` failed
+  once on its z24_z26 line-of-sight check (1 ray of 54, the spot's eye height
+  wobbles 58-69 px) and passed 3 of 3 reruns: flaky, older than this round,
+  nothing in zone 2 changed.
+- Renders: `_smoketest/zone4_shots.gd` (every zone 4 room, lit and unlit).
 
 ## Build 0.5: what to test (zone 4, the ending, the credits)
 

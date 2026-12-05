@@ -102,9 +102,12 @@ static func build() -> TileSet:
 	return ts
 
 
-## Zone 4 (Build 0.5): the wet flesh atlas, source 1. Columns: 0 wall, 1 floor,
-## 2 ceiling, 3 side, 4 low edge, 5 high edge, 6 deep tissue. Its CanvasTexture
-## carries normal + specular maps: the torch makes it glisten.
+## Zone 4 (Build 0.5): the flesh atlas, source 1. Columns: 0 wall, 1 floor,
+## 2 ceiling, 3 side, 4 low edge, 5 high edge, 6 deep tissue.
+## Art pass 2: it's invisible. Zone 4 is one painted canvas (art/zone4/room_*,
+## tools/gen_flesh.py) with organic edges, so these tiles are collision only.
+## No occluders either: square ones would shadow the tissue in a grid of
+## steps; zone4.gd adds occluders traced along the painted edge instead.
 const ZONE4_ATLAS := "res://art/zone4/flesh_tiles.tres"
 const Z4_WALL := 0
 const Z4_FLOOR := 1
@@ -132,10 +135,6 @@ static func _add_zone4(ts: TileSet, square: PackedVector2Array) -> void:
 				var td := src.get_tile_data(Vector2i(x, y), 0)
 				td.add_collision_polygon(0)
 				td.set_collision_polygon_points(0, 0, square)
-				var occ := OccluderPolygon2D.new()
-				occ.polygon = square
-				occ.cull_mode = OCCLUDER_CULL
-				_set_occluder(td, occ)
 				td.set_custom_data("surface", "flesh")
 
 

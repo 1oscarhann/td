@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b0byc53wqtv7m"
-path="res://.godot/imported/room_D6_cap.png-1b397e88e0e310376fe40d56d1210791.ctex"
+uid="uid://c5asfdwv4eq25"
+path="res://.godot/imported/lining_D2_s.png-40496d430e325e4d764b816edfdc25ee.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/zone4/room_D6_cap.png"
-dest_files=["res://.godot/imported/room_D6_cap.png-1b397e88e0e310376fe40d56d1210791.ctex"]
+source_file="res://art/zone4/lining_D2_s.png"
+dest_files=["res://.godot/imported/lining_D2_s.png-40496d430e325e4d764b816edfdc25ee.ctex"]
 
 [params]
 

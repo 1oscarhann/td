@@ -123,13 +123,15 @@ func _draw() -> void:
 	for u in under:
 		poly.append(u)
 	poly.append(Vector2(length, -room - 4.0))
-	if _lining == null and ResourceLoader.exists("res://art/zone4/room_D2.tres"):
-		_lining = load("res://art/zone4/room_D2.tres")
-	# (draw_colored_polygon takes UVs in 0..1 of the texture.)
-	var tsz := Vector2(1024.0, 256.0) if _lining == null else _lining.get_size()
+	# (Art pass 2: a small tiling lining; the room art is one big canvas now.)
+	if _lining == null and ResourceLoader.exists("res://art/zone4/lining_D2.tres"):
+		_lining = load("res://art/zone4/lining_D2.tres")
+		texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+	# (draw_colored_polygon takes UVs in texture sizes: 1.0 = one repeat.)
+	var tsz := Vector2(128.0, 128.0) if _lining == null else _lining.get_size()
 	var uvs := PackedVector2Array()
 	for q in poly:
-		uvs.append(Vector2((q.x + 200.0) / tsz.x, (q.y + room + 8.0) / tsz.y))
+		uvs.append(Vector2(q.x / tsz.x, (q.y + room + 8.0) / tsz.y))
 	if _lining != null:
 		draw_colored_polygon(poly, Color(0.8, 0.6, 0.65), uvs, _lining)
 	else:

@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://chdx28bt7o8kx"
-path="res://.godot/imported/flesh_tiles_n.png-77c1430eb3184304866b0499471acf6b.ctex"
+uid="uid://cmx5qlserf7vq"
+path="res://.godot/imported/lining_D2.png-93bf749f862f327f25c5e93f36bd5f20.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/zone4/flesh_tiles_n.png"
-dest_files=["res://.godot/imported/flesh_tiles_n.png-77c1430eb3184304866b0499471acf6b.ctex"]
+source_file="res://art/zone4/lining_D2.png"
+dest_files=["res://.godot/imported/lining_D2.png-93bf749f862f327f25c5e93f36bd5f20.ctex"]
 
 [params]
 

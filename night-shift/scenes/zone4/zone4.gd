@@ -9,15 +9,23 @@ extends Node2D
 ## This node paints them (art from tools/gen_flesh.py: every surface has a
 ## normal + specular map, so the torch drags wet highlights across it) and runs
 ## the living systems (zone4_life.gd).
+##
+## Art pass 2: the whole zone is one painted canvas (rock margins and the deep
+## tissue between the rooms included), cut into one slice per room, each
+## placed where the generator says (room_Dn.json cx, cy). The zone's tiles are
+## invisible collision; the light occluders are traced along the painted edge
+## (zone4_occluders.json), so the torch lights the wet lip and stops there,
+## following the curves instead of the tile grid.
 
 const ROOM_IDS := ["D1", "D2", "D3", "D4", "D5", "D6"]
 const ART := "res://art/zone4/"
 const LIFE_SCRIPT := preload("res://scenes/zone4/zone4_life.gd")
 
 var level = null
-## id -> {"sec": Dictionary, "rect": Rect2 (px, the open area), "mural", "cap", "data"}
+## id -> {"sec": Dictionary, "rect": Rect2 (px, the open area), "mural", "data"}
 var rooms := {}
 var life: Node2D = null
+var occluders: Array = []
 var _parallax: Array = []
 var _curtains: Array = []
 var _x_range := Vector2(1e9, -1e9)
@@ -44,7 +52,7 @@ func _setup() -> void:
 		level.flesh_back.material = null
 		level.flesh_walls.material = null
 	_paint_rooms()
-	_build_parallax()
+	_build_occluders()
 	_build_curtains()
 	life = LIFE_SCRIPT.new()
 	life.name = "Life"
@@ -82,52 +90,45 @@ func _paint_rooms() -> void:
 		var tex_path := ART + "room_%s.tres" % id
 		if not ResourceLoader.exists(tex_path):
 			continue
-		# The painted wall: diffuse + normal + specular.
+		var jpath := ART + "room_%s.json" % id
+		var d = {}
+		if FileAccess.file_exists(jpath):
+			d = JSON.parse_string(FileAccess.get_file_as_string(jpath))
+			if d is Dictionary:
+				rooms[id]["data"] = d
+		# This room's slice of the canvas: diffuse + normal + specular.
 		var mural := Sprite2D.new()
 		mural.texture = load(tex_path)
 		mural.centered = false
-		mural.position = r.position
+		mural.position = Vector2(float(d.get("cx", r.position.x)), float(d.get("cy", r.position.y))) if d is Dictionary else r.position
 		mural.z_index = -9
 		add_child(mural)
 		rooms[id]["mural"] = mural
-		# The fine capillaries: only the torch shows them (Light Only, and only
-		# the torch lights the creature mask: the same trick as the creatures).
-		var cap := Sprite2D.new()
-		cap.texture = load(ART + "room_%s_cap.png" % id)
-		cap.centered = false
-		cap.position = r.position
-		cap.z_index = -8
-		var m := CanvasItemMaterial.new()
-		m.light_mode = CanvasItemMaterial.LIGHT_MODE_LIGHT_ONLY
-		cap.material = m
-		cap.light_mask = GameState.LIGHT_CREATURES
-		add_child(cap)
-		rooms[id]["cap"] = cap
-		var jpath := "res://art/zone4/room_%s.json" % id
-		if FileAccess.file_exists(jpath):
-			var d = JSON.parse_string(FileAccess.get_file_as_string(jpath))
-			if d is Dictionary:
-				rooms[id]["data"] = d
 
 
-## Far dark folds and a nearer layer, behind everything (seen where the walls
-## open up: the Ribs' vault, the Warm Room's ceiling).
-func _build_parallax() -> void:
-	for spec in [["far_folds", Vector2(0.25, 0.5), -30, Color(0.55, 0.5, 0.6)], ["mid_folds", Vector2(0.55, 0.75), -25, Color(0.75, 0.7, 0.75)]]:
-		var px := Parallax2D.new()
-		px.scroll_scale = spec[1]
-		px.repeat_size = Vector2(512, 0)
-		px.repeat_times = 4
-		px.z_index = spec[2]
-		px.visible = false
-		var sp := Sprite2D.new()
-		sp.texture = load(ART + "%s.tres" % spec[0])
-		sp.centered = false
-		sp.modulate = spec[3]
-		sp.position = Vector2(_x_range.x * spec[1].x, 0.0)
-		px.add_child(sp)
-		add_child(px)
-		_parallax.append(px)
+## The edge the torch stops at: polylines traced a few px into the tissue
+## along the painted edge (the wet lip catches the light, the body behind it
+## stays dark). Short pieces, so each light only works on the bits near it.
+func _build_occluders() -> void:
+	var path := ART + "zone4_occluders.json"
+	if not FileAccess.file_exists(path):
+		return
+	var d = JSON.parse_string(FileAccess.get_file_as_string(path))
+	if not d is Dictionary:
+		return
+	for chunk in d.get("chunks", []):
+		var pts := PackedVector2Array()
+		for i in range(0, chunk.size() - 1, 2):
+			pts.append(Vector2(float(chunk[i]), float(chunk[i + 1])))
+		var poly := OccluderPolygon2D.new()
+		poly.closed = false
+		poly.cull_mode = OccluderPolygon2D.CULL_DISABLED
+		poly.polygon = pts
+		var occ := LightOccluder2D.new()
+		occ.occluder = poly
+		occ.occluder_light_mask = GameState.LIGHT_ENV
+		add_child(occ)
+		occluders.append(occ)
 
 
 ## Near-foreground flesh curtains: hanging in front of the camera, drifting
@@ -158,8 +159,14 @@ func _build_curtains() -> void:
 ## In here the torch is cold white and held a little higher (its light comes at
 ## the walls from in front, so the wet highlights show), against the warm
 ## walls. Everywhere else it's the old warm torch.
+## Art pass 2: and it reaches further and wider (the rooms fill the screen
+## now; at 120 px the beam was a stub and the gloss never showed). The
+## gameplay cone grows with it (what you see lit IS lit): the folds and the
+## Thing answer to the beam from 1.5x further.
 const TORCH_COLD := Color(0.86, 0.93, 1.0)
 const TORCH_HEIGHT := 34.0
+const TORCH_REACH := 200.0
+const TORCH_ANGLE := 48.0
 var _torch_was := {}
 
 
@@ -168,12 +175,15 @@ func _set_torch_zone4(on: bool) -> void:
 	if t == null or not is_instance_valid(t) or t.get("light") == null:
 		return
 	if on and _torch_was.is_empty():
-		_torch_was = {"color": t.light.color, "height": t.light.height}
+		_torch_was = {"color": t.light.color, "height": t.light.height,
+				"reach": t.cone_length, "angle": t.cone_angle_deg}
 		t.light.color = TORCH_COLD
 		t.light.height = TORCH_HEIGHT
+		t.set_reach(TORCH_REACH, TORCH_ANGLE)
 	elif not on and not _torch_was.is_empty():
 		t.light.color = _torch_was.color
 		t.light.height = _torch_was.height
+		t.set_reach(float(_torch_was.reach), float(_torch_was.angle))
 		_torch_was = {}
 
 
