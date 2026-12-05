@@ -14,13 +14,106 @@ It lives in project.godot (`application/config/version`).
 | 0.4 | Identity + front end: "it's warm down here", boot, title, save/continue, settings, temperature, credits |
 | 0.4a | The water is fair: tells, visible rings, 0.6 s warning, first find isn't death, safe spots, 70%+ wading, checkpoints, the rat |
 | 0.5 | Zone 4 rebuilt (six rooms inside something alive), the torch takeover, the ending ("it takes the torch"), the credits, after the credits |
-| 0.6 | Art pass 2 (in progress): pixel fonts everywhere, zone 4 fills the frame, zone 4 real art (forms, anatomy, focal features, lit valve and door sprites), the ending close-up redrawn at 1x (five drawings, cuts, banded light); next, the before/after report |
+| 0.6 | Art pass 2: pixel fonts everywhere, zone 4 fills the frame, zone 4 real art (forms, anatomy, focal features, lit valve and door sprites), the ending close-up redrawn at 1x (five drawings, cuts, banded light), before/after side-by-sides |
 
-## Test this first: Build 0.6, art pass 2 (parts 0-4 of 5 done)
+## Test this first: Build 0.6, art pass 2 (all 5 parts done)
 
-The systems are untouched; this round is only how it looks. Parts 0-4 are in
-(the drop-ins, the fonts, zone 4 fills the frame, zone 4 real art, the ending
-at 1x). Part 5 (the before/after report) is the last one.
+The systems are untouched; this round is only how it looks. All five parts
+are in:
+- 0-1: the drop-ins and the fonts;
+- 2: zone 4 fills the frame;
+- 3: zone 4 real art;
+- 4: the ending at 1x;
+- 5: the before/after and the critique, right below. **Start there.**
+
+### Part 5: before / after (where to look)
+- **screenshots/artpass2/side_by_side/**: one image per shot, before on the
+  left and after on the right, both at the game's native 640x360 (no
+  scaling). `all.png` stacks all 23.
+  - The rooms come first (D1-D6, lit; D3 and D6 twice), then the ending,
+    start to finish.
+  - "Before" is the state the pass started from (zone 4 from before part 2,
+    the Build 0.5 ending). "After" is Build 0.6.
+  - `10c_at_rest` is new (no before); `13_title_after` didn't change (no
+    after).
+  - Rebuild them with `python3 tools/artpass2_compare.py`.
+- The raw frames are still in `before/` and `after/`.
+
+### Part 5: the brutal critique (the whole pass)
+**What actually got better:**
+- **The ending, by a mile.** Before:
+  - a 4x smear: at 8x the badge was ten texels of mush, and there was no
+    name on it to read;
+  - the face was a blur with two red dots.
+
+  Now it's five drawings at 1x:
+  - a face with an expression and wet eyes;
+  - legs swallowed at the boots;
+  - all of him grown into the wall;
+  - a badge you can read before it goes.
+
+  The light is flat bands off real normals, not dither. That's the biggest
+  win of the round.
+- **Zone 4 fills the frame (part 2).** Before, every room was a strip of
+  flesh with black over it. Now the walls run up out of the frame.
+- **Zone 4 has forms (part 3).** The rings, ribs, valves and vessels read as
+  anatomy, not as a red noise texture with lines on it.
+- **The fonts (part 1).** Crisp pixel text everywhere; the subtitles stopped
+  being blurry.
+
+**What's still shit, worst first:**
+1. **It's too fucking dark.** Zone 4's post FX sit over everything I
+   painted, the ending included, and roughly halve the contrast:
+   - vignette 0.78;
+   - grain 0.10;
+   - desaturate 0.40.
+
+   In the side-by-sides, half of every "after" is near-black and grainy.
+   It's one line (`ZONE_FX[4]` in scenes/ui/post_fx.gd). I flagged it in
+   parts 3 and 4 and didn't touch it because it's a global system, not art.
+   **Fix this before you judge the art.** Grain ~0.04, desaturate ~0.2,
+   vignette ~0.6.
+2. **Zone 4 is better, but it's not good.** The rooms read as flesh
+   wallpaper with a feature stuck on.
+   - Every wall uses the same pillow vocabulary at the same scale.
+   - The Throat's rings are pale pillars.
+   - The valves are brown tree trunks.
+   - The Squeeze barely exists on screen.
+   - The Ribs room is the only one that's actually good.
+3. **The ending's body shot is the weak drawing in the strongest sequence.**
+   - He's a thin column in a 640 px frame.
+   - The wall's ribs are thorny branches.
+   - His torch arm disappears on his dark polo.
+   - At 13 s, with the torch under his chin, it reads as campfire-story
+     lighting. That's good, by accident.
+4. **The style jumps at the dissolve.** The world is a tiny chunky sprite at
+   3x; the close-up is a 300 px illustration at 1x. That's what you asked
+   for (native res, more drawings) and it's the right call for readability,
+   but it's a jump in style, not a zoom. The dissolve and the black hide it.
+   They don't fix it.
+5. **It looks generated, because it is.** Everything is numpy:
+   - slabs, tubes, domes;
+   - the same rim lights;
+   - outlines that are too even;
+   - ribs that come out as sticks unless I fight them.
+
+   The generators get it to a decent base. A human pixel artist painting
+   over the five ending drawings (the albedo PNGs; keep the normal maps)
+   would get it to "shipped" in a day or two. I can't do that part as well
+   as a person can.
+6. **The spill is a flashlight disc on flat surfaces** (the badge shot's
+   polo). On flesh the relief breaks it up; on cloth it doesn't.
+7. **The badge's last cover frames look pasted on.**
+8. **The name is a placeholder (SAM).**
+
+**What I'd do next, in order:**
+1. Turn zone 4's post FX down (one line, above).
+2. Repaint the ending's body shot: a bigger figure, waist-up, and leave the
+   legs to the legs shot.
+3. Break up zone 4's pillow scale: a few huge masses, more small detail,
+   fewer medium lumps.
+4. Name him.
+
 
 ### Part 4: the ending at native res (what to look at)
 F3, 7 (or play to the end). The first 6 s, in the game's own view, are
@@ -507,8 +600,9 @@ it.
   - the badge is ~120 px wide (124);
   - the flesh covers it by 24 s (the last frame, 4).
   33 checks, all pass.
-- The full suite (39 lines) was still running when this part was committed:
-  the first 10 passed. Its result goes in with part 5.
+- The whole suite (38 tests + the zone 4 bot, 39 lines) passes with the new
+  ending. (It finished just after part 4's commit; the result's recorded
+  here in part 5.)
 - Renders: screenshots/artpass2/after/01-12 (the ending in the real game,
   with the zone's post FX on, via `_smoketest/ending_after.gd`), named like
   the befores; `10c_at_rest` is new.
