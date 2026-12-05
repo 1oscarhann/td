@@ -266,6 +266,46 @@ optional reaction delay, `Z4_REACT`; `Z4_NOGLANCE` never looks back).
 **Screenshots:** `screenshots/zone4/room_*.png` and `sys_*.png`, re-rendered at
 the new widths.
 
+### 4. The torch takeover
+**The Squeeze (D5): the beam lags.** It goes where you aimed a moment ago,
+0.05 s at the door, growing to 0.3 s at the far end (the far end is where
+the Thing is on you, so you feel it when it counts).
+- How it works: a delay line on the aim (`torch.gd _taken`).
+- Measured: the beam swings halfway 0.15 s after the mouse near the door,
+  0.35 s at the far end.
+
+**The Warm Room (D6): it stops being yours.** From the door to the ending
+trigger, the takeover goes 0% to 100%:
+- **The mouse counts for less.** Measured: 95% at the door, 49% halfway,
+  15% near the end (0% at the trigger, where the ending takes the arm).
+- **The beam drifts to the walls on its own.** It picks a spot (above,
+  behind, the floor) every 1-2.4 s, gets there slowly, and twitches like a
+  puppet on the way (jerks up to 0.35 rad, sharper the more it has you).
+- **The walls stop flinching.** The recoil from the light fades out by 60%,
+  and the walls close in instead: the warp bulges the edges inwards and the
+  view tightens up to 1.2x, on the heartbeat.
+- **The floor grips his feet.** Walk speed drops to 40% at the end. Every
+  step gets a wet sucking sound, with a mucus snap more and more often. It
+  slows you; it never stops you.
+- **W fights it**, at 20%, 50% and 80%: "torch", "its not me", "cant".
+  They're "struggle" lines: always a typo, every letter about 2x slower,
+  random stalls, as if the hand won't do it.
+
+**F3:** the ZONE 4 line ends with `TORCH: lag 0.30 s  takeover 83%  grip 50%`.
+
+**Tests:** `takeover_test` (22 checks, all pass): the lag at both ends of
+D5, the mouse influence at three points, the drift with the mouse held
+still, recoil off near the end and on at the door, the warp and zoom, grip
+and real walk speed (36 to 19 px/s from a standstill), the F3 line, the
+three W lines in order, struggle typing (40/40 typo'd, 40/40 slow), and
+everything back to normal in D4. The bot still gets to the ending (129 s;
+the Warm Room takes 20 s now, was 13 s). The dark walk still passes.
+
+**Screenshots:** `screenshots/zone4/sys_7_takeover_half.png` (halfway, the
+mouse aims right, the beam's on the ceiling, "its not me") and
+`sys_8_takeover_gone.png` (near the end, the beam on the wall behind him).
+You can't see the lag in a still; play it.
+
 ## Test this first: Build 0.4a, the water is fair now
 
 ### What to test (about 10 minutes)
