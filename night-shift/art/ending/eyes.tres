@@ -8,5 +8,6 @@
 diffuse_texture = ExtResource("1_d")
 normal_texture = ExtResource("2_n")
 specular_texture = ExtResource("3_s")
-specular_color = Color(1.00, 0.95, 0.95, 1)
-specular_shininess = 0.70
+specular_color = Color(1.00, 0.96, 0.94, 1)
+specular_shininess = 0.80
+texture_filter = 1

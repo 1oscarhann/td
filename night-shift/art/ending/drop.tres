@@ -10,3 +10,4 @@ normal_texture = ExtResource("2_n")
 specular_texture = ExtResource("3_s")
 specular_color = Color(1.00, 0.90, 0.90, 1)
 specular_shininess = 0.95
+texture_filter = 1

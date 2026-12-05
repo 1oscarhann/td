@@ -1,98 +1,198 @@
 {
+ "screen": [
+  640,
+  360
+ ],
+ "px": 1,
+ "shots": {
+  "legs": {
+   "feet": [
+    322,
+    266
+   ],
+   "knees": [
+    322,
+    70
+   ],
+   "floor": 296,
+   "drips": [
+    [
+     242,
+     182,
+     2,
+     1,
+     4
+    ],
+    [
+     268,
+     182,
+     2,
+     1,
+     3
+    ],
+    [
+     372,
+     212,
+     2,
+     1,
+     4
+    ],
+    [
+     398,
+     192,
+     2,
+     1,
+     3
+    ]
+   ]
+  },
+  "body": {
+   "shoulder": [
+    289.0,
+    104.0
+   ],
+   "upper": 40.0,
+   "fore": 38.0,
+   "grip": 7.0,
+   "lens": 24.0,
+   "face": [
+    329.0,
+    63.0
+   ],
+   "badge": [
+    346.0,
+    128.0
+   ],
+   "belt": [
+    320,
+    184
+   ],
+   "feet": [
+    322,
+    326
+   ],
+   "floor": 334,
+   "drips": [
+    [
+     321,
+     194,
+     12,
+     1,
+     6
+    ],
+    [
+     276,
+     176,
+     3,
+     2,
+     3
+    ],
+    [
+     368,
+     178,
+     3,
+     2,
+     3
+    ]
+   ]
+  },
+  "face": {
+   "face": [
+    316.0,
+    168.0
+   ],
+   "mouth": [
+    305.8217602274307,
+    217.55683197696203
+   ],
+   "drips": [
+    [
+     305.8217602274307,
+     221.55683197696203,
+     3,
+     1,
+     5
+    ]
+   ]
+  },
+  "badge": {
+   "card": [
+    324.0,
+    162.0
+   ],
+   "card_size": [
+    124,
+    48
+   ],
+   "drips": [
+    [
+     300,
+     292,
+     3,
+     1,
+     4
+    ],
+    [
+     398,
+     232,
+     3,
+     1,
+     3
+    ],
+    [
+     240,
+     182,
+     2,
+     1,
+     3
+    ]
+   ]
+  }
+ },
  "parts": {
-  "wall": {
+  "legs": {
    "pos": [
     0,
     0
    ],
    "size": [
     640,
-    1120
-   ],
-   "frames": 1
-  },
-  "legs": {
-   "pos": [
-    200,
-    690
-   ],
-   "size": [
-    240,
-    400
-   ],
-   "frames": 1
-  },
-  "torso": {
-   "pos": [
-    40,
-    392
-   ],
-   "size": [
-    560,
-    346
-   ],
-   "frames": 8,
-   "badge": [
-    352,
-    492
-   ],
-   "badge_breath": [
-    0.0,
-    -1.5
-   ]
-  },
-  "head": {
-   "pos": [
-    248,
-    240
-   ],
-   "size": [
-    144,
-    220
-   ],
-   "frames": 1
-  },
-  "eyes": {
-   "pos": [
-    280,
-    308
-   ],
-   "size": [
-    80,
-    32
-   ],
-   "frames": 10,
-   "names": [
-    "centre",
-    "left",
-    "right",
-    "up at the light",
-    "down",
-    "wide, terror",
-    "wide, at you",
-    "half shut",
-    "shut",
-    "rolled up"
-   ]
-  },
-  "jaw": {
-   "pos": [
-    280,
     360
    ],
-   "size": [
-    80,
-    68
+   "frames": 1
+  },
+  "pool_legs": {
+   "pos": [
+    110,
+    270
    ],
-   "frames": 6,
-   "names": [
-    "shut, trembling",
-    "lips apart",
-    "open a little",
-    "open",
-    "wide, strained",
-    "twisted, mouthing"
-   ]
+   "size": [
+    420,
+    80
+   ],
+   "frames": 4
+  },
+  "pool_body": {
+   "pos": [
+    257,
+    330
+   ],
+   "size": [
+    130,
+    20
+   ],
+   "frames": 4
+  },
+  "body": {
+   "pos": [
+    0,
+    0
+   ],
+   "size": [
+    640,
+    360
+   ],
+   "frames": 5
   },
   "arm_upper": {
    "pos": [
@@ -100,19 +200,15 @@
     0
    ],
    "size": [
-    118,
-    40
+    50,
+    18
    ],
    "frames": 1,
    "pivot": [
-    6,
-    20
+    4,
+    9
    ],
-   "bone": 102,
-   "string_at": [
-    92,
-    10
-   ]
+   "bone": 40.0
   },
   "arm_fore": {
    "pos": [
@@ -120,18 +216,33 @@
     0
    ],
    "size": [
-    108,
-    34
+    44,
+    14
    ],
    "frames": 1,
    "pivot": [
-    4,
-    17
+    3,
+    7
    ],
-   "bone": 100,
-   "string_at": [
-    88,
-    8
+   "bone": 38.0
+  },
+  "torch": {
+   "pos": [
+    0,
+    0
+   ],
+   "size": [
+    36,
+    12
+   ],
+   "frames": 1,
+   "pivot": [
+    10,
+    6
+   ],
+   "lens": [
+    34,
+    6
    ]
   },
   "hand": {
@@ -140,133 +251,99 @@
     0
    ],
    "size": [
-    58,
-    50
-   ],
-   "frames": 8,
-   "pivot": [
-    4,
-    25
-   ],
-   "grip": [
     24,
-    25
-   ],
-   "names": [
-    "grip, white knuckles",
-    "shaking a",
-    "shaking b",
-    "the index lets go",
-    "two fingers",
-    "three, the thumb slipping",
-    "falling out of it",
-    "open"
-   ]
-  },
-  "torch": {
-   "pos": [
-    0,
-    0
-   ],
-   "size": [
-    86,
     22
    ],
-   "frames": 1,
+   "frames": 6,
    "pivot": [
-    30,
+    2,
     11
    ],
-   "lens": [
-    84,
+   "grip": [
+    9.0,
     11
    ]
   },
-  "badge": {
+  "body_cap": {
    "pos": [
-    328,
-    476
+    267,
+    89
    ],
    "size": [
-    48,
-    32
-   ],
-   "frames": 6
-  },
-  "pool": {
-   "pos": [
-    0,
-    0
-   ],
-   "size": [
-    140,
-    40
+    40,
+    30
    ],
    "frames": 1
   },
-  "splat_0": {
+  "face": {
    "pos": [
     0,
     0
    ],
    "size": [
-    56,
-    56
+    640,
+    360
    ],
    "frames": 1
   },
-  "splat_1": {
+  "eyes": {
    "pos": [
-    0,
-    0
+    251,
+    114
    ],
    "size": [
-    56,
-    56
+    134,
+    82
    ],
-   "frames": 1
-  },
-  "splat_2": {
-   "pos": [
-    0,
-    0
-   ],
-   "size": [
-    56,
-    56
-   ],
-   "frames": 1
-  },
-  "drop": {
-   "pos": [
-    0,
-    0
-   ],
-   "size": [
-    8,
-    12
-   ],
-   "frames": 1
-  },
-  "beam": {
-   "pos": [
-    0,
-    0
-   ],
-   "size": [
-    512,
-    256
-   ],
-   "frames": 1,
-   "pivot": [
-    0,
-    128
+   "frames": 6,
+   "names": [
+    "centre",
+    "at the light",
+    "looking for a way out",
+    "wide",
+    "half shut",
+    "shut"
    ]
+  },
+  "jaw": {
+   "pos": [
+    226,
+    181
+   ],
+   "size": [
+    141,
+    141
+   ],
+   "frames": 4,
+   "names": [
+    "shut",
+    "lips apart",
+    "open",
+    "wide"
+   ]
+  },
+  "badge_shot": {
+   "pos": [
+    0,
+    0
+   ],
+   "size": [
+    640,
+    360
+   ],
+   "frames": 1
+  },
+  "badge_cover": {
+   "pos": [
+    232,
+    108
+   ],
+   "size": [
+    184,
+    108
+   ],
+   "frames": 5,
+   "badge_name": "SAM"
   }
- },
- "stage": [
-  640,
-  1120
- ],
- "px": 4
+ }
 }

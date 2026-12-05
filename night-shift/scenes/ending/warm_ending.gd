@@ -1,32 +1,33 @@
 class_name WarmEnding
 extends Node
-## The ending, "it takes the torch" (Build 0.5). About 25 s, then a hard cut
-## to the credits. Started by descent.gd at the ending trigger (F3 key 7).
+## The ending, "it takes the torch" (Build 0.5; redrawn in art pass 2). About
+## 25 s, then a hard cut to the credits. Started by descent.gd at the ending
+## trigger (F3 key 7).
 ##
-##   0      he stops. Your input does nothing. His heartbeat and his breathing,
-##          loud.
-##   0-6    the torch arm moves on its own, in jerks, like a puppet's; the beam
-##          drags down the wall to his feet; the camera pushes in, and at 5 s
-##          it dissolves into the close-up.
-##   6-14   the beam climbs him. The floor's grown over his boots; he's grown
-##          into the wall; his back's open and his ribs are locked into the
-##          wall's; his uniform's torn; his badge is half sunk in his chest,
-##          which breathes with the wall.
-##   14-20  his face, alive: wet eyes moving, the jaw working. W types "its",
-##          slowly, gets it wrong, puts it right; T finishes it all at once:
-##          "warm down here".
-##   20-24  his hand shakes, the fingers open, the torch drops, clatters and
-##          rolls; the beam spins and settles on his chest, where the flesh
-##          closes over the badge.
-##   24     the heartbeat stops. 1 s of nothing. HARD CUT to the credits.
+##   0        he stops. Your input does nothing. His heartbeat and his
+##            breathing, loud.
+##   0-6      the torch arm moves on its own, in jerks; the beam drags down the
+##            wall to his feet; the camera pushes in, and at 5 s it dissolves
+##            into the close-up.
+##   6-9.8    LEGS. The floor's grown up over his boots; blood runs down his
+##            shins into a pool that spreads. The light climbs him.
+##   9.8-14   BODY. All of him, grown into the wall: flesh over his shoulders
+##            and sides, his chest opened, the ribs splayed, the badge. The
+##            light climbs to his face. His own arm is holding it.
+##   14-20    FACE. Alive: wet eyes moving, the jaw working. W types "its",
+##            slowly, gets it wrong, puts it right; T finishes it all at once:
+##            "warm down here".
+##   20-22.5  BODY. His hand shakes, the fingers open, the torch drops,
+##            clatters, rolls up against his boot and lies pointing at his
+##            chest.
+##   22.5-25  BADGE. His name. The flesh closes over it.
+##   24       the heartbeat stops. 1 s of nothing. HARD CUT to the credits.
 ##
-## The close-up is pixel art, the same chunky pixels as the game, just closer:
-## its own low-res canvas (a SubViewport, 1 texel = 1 pixel there) shown at a
-## whole-number zoom (4x, then cut to 5x on his face, then 8x on the badge;
-## never in between, so no smeared pixels), on canvas layer 4 (under the film
-## grain, over the world). Lit by nothing but the torch: PointLight2Ds through
-## the normal and specular maps (art/ending, tools/gen_ending.py), banded and
-## dithered per pixel, so it's wet where the light is and black where it isn't.
+## The close-up is drawn at the game's own resolution: a 640x360 canvas, 1
+## texel = 1 screen pixel, never scaled. It CUTS between drawings framed
+## differently (tools/gen_ending.py), it never zooms. Lit by nothing but the
+## torch: Light2Ds through the normal and specular maps, quantised by a light()
+## shader into 4 flat bands (no dither, no gradient) and a hard wet highlight.
 
 signal finished
 
@@ -36,33 +37,35 @@ const LENGTH := 25.0
 const HEART_STOP := 24.0
 const CUT_AT := 25.0
 const DISSOLVE := Vector2(4.9, 5.9)
-const SHOULDER := Vector2(232, 452)         # his right shoulder (stage px)
-const UPPER_LEN := 102.0
-const FORE_LEN := 100.0
-const LENS_FROM_WRIST := 74.0               # wrist -> grip 20, grip -> lens 54
-const FLOOR_Y := 1022.0                     # where the dropped torch lands
+## The shot list: [name, from]. Cuts, never zooms.
+const SHOTS := [["legs", 0.0], ["body", 9.8], ["face", 14.0], ["body", 20.0], ["badge", 22.5]]
+const BADGE_READ := 0.6                     # s on the badge before the flesh moves
 const BEAM_COLOR := Color(0.86, 0.93, 1.0)  # cold white (the flesh is warm)
-const PX := 4                               # stage px per texel (the art is baked at this)
-const ZOOM_FACE := 14.0                     # cut to 5x
-const ZOOM_BADGE := 22.5                    # cut to 8x (the torch has come to rest by then)
-const BADGE_AT := Vector2(352, 492)         # the badge's middle (stage px)
-const AMBIENT := Color(0.11, 0.05, 0.056)   # the close-up's dark (CanvasModulate)
-const POSTERIZE := """
+const AMBIENT := Color(0.15, 0.065, 0.075)  # the close-up's dark (CanvasModulate)
+const GRAVITY := 1300.0                     # px/s^2 at body-shot scale (~170 px a metre)
+## The close-up's light. Each light: its texture (the cone, the spill) x its
+## energy x N.L off the normal map, stepped into flat bands. A hard wet
+## highlight where the specular map says wet, only where it's already lit.
+const LIGHT_SHADER := """
 shader_type canvas_item;
-// The close-up's light, banded like pixel art: brightness in steps, dithered
-// with a 4x4 ordered pattern per texel (never per screen pixel).
-uniform vec2 texels = vec2(160.0, 90.0);
-uniform float levels = 9.0;
-const float B[16] = float[](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
-void fragment() {
-	vec4 c = texture(TEXTURE, UV);
-	ivec2 p = ivec2(floor(UV * texels)) % 4;
-	float d = (B[p.y * 4 + p.x] + 0.5) / 16.0 - 0.5;
-	float v = max(c.r, max(c.g, c.b));
-	float g = sqrt(v);
-	float q = clamp(floor(g * levels + 0.5 + d * 0.7) / levels, 0.0, 1.0);
-	c.rgb *= v > 0.0005 ? (q * q) / v : 0.0;
-	COLOR = c;
+uniform vec3 steps = vec3(0.10, 0.32, 0.62);
+uniform vec4 bands = vec4(0.0, 0.34, 0.68, 1.0);
+uniform float gain = 1.3;
+uniform float wet = 0.75;
+void light() {
+	vec3 l = normalize(LIGHT_POSITION - LIGHT_VERTEX);
+	float ndl = max(dot(NORMAL, l), 0.0);
+	float fall = max(LIGHT_COLOR.r, max(LIGHT_COLOR.g, LIGHT_COLOR.b)) * LIGHT_COLOR.a;
+	float v = fall * LIGHT_ENERGY * ndl;
+	float b = v < steps.x ? bands.x : (v < steps.y ? bands.y : (v < steps.z ? bands.z : bands.w));
+	vec3 tint = LIGHT_COLOR.rgb / max(max(LIGHT_COLOR.r, max(LIGHT_COLOR.g, LIGHT_COLOR.b)), 0.0001);
+	vec3 c = COLOR.rgb * tint * b * gain;
+	vec3 h = normalize(l + vec3(0.0, 0.0, 1.0));
+	float s = pow(max(dot(NORMAL, h), 0.0), 4.0 + SPECULAR_SHININESS.a * 90.0);
+	if (b >= bands.z && s > 0.5) {
+		c += SPECULAR_SHININESS.rgb * tint * wet;
+	}
+	LIGHT = vec4(c, 1.0);
 }
 """
 
@@ -72,27 +75,24 @@ var player
 var life
 var cut_done := false
 var _layer: CanvasLayer
-var _vp: SubViewport             # the close-up's own pixel canvas
-var _view: TextureRect           # ...shown at a whole-number zoom
-var _zoom := 4
-var _stage: Node2D
+var _vp: SubViewport             # the close-up: 640x360, 1 texel = 1 px
+var _view: TextureRect           # ...shown 1:1
 var _black: ColorRect
+var _root: Node2D                # all the shots (moved a whole px on a heartbeat)
+var _lit: ShaderMaterial         # the banded light, on everything in the close-up
 var _layout: Dictionary
-var _parts := {}
-var _skel: Skeleton2D
-var _upper: Bone2D
-var _fore: Bone2D
-var _hand: Bone2D
+var _shots := {}                 # name -> Node2D
+var _shot := ""
+var _parts := {}                 # name -> Sprite2D
+var _upper: Sprite2D
+var _fore: Sprite2D
+var _hand: Sprite2D
 var _torch: Sprite2D
-var _beam: PointLight2D
-var _bounce: PointLight2D
+var _beam: PointLight2D          # the cone, from the lens
 var _spot: PointLight2D          # the spill: lit from the lens, landing where it's aimed
-var _hand_drips: GPUParticles2D
 var _glow: Sprite2D
-var _strings: Array[Line2D] = []
-var _drips: Array[GPUParticles2D] = []
+var _drips := {}                 # shot -> Array[GPUParticles2D]
 var _splash: GPUParticles2D
-var _pools: Array[Sprite2D] = []
 var _rng := RandomNumberGenerator.new()
 var _world_a0 := 0.0
 var _jerk := 0.0
@@ -101,13 +101,13 @@ var _jerk_t := 0.0
 var _beat_t := 0.0
 var _beats := 0
 var _breath_phase := -1
-var _focus := Vector2(320, 985)
-var _aim := 0.0                 # the beam's angle in the close-up
-var _wrist := Vector2(205, 640)
-var _hit := Vector2(320, 1000)
-# The dropped torch (stage space): falling, bouncing, rolling, resting.
+var _aim := 0.0                  # the beam's angle
+var _lens := Vector2.ZERO        # where the light comes from (shot px)
+var _hit := Vector2.ZERO         # where it lands (shot px)
+var _light_h := 60.0
+# The dropped torch (body-shot px): falling, bouncing, rolling, resting.
 var _drop := {"on": false, "pos": Vector2.ZERO, "vel": Vector2.ZERO, "rot": 0.0, "spin": 0.0, "bounces": 0, "rest": false}
-var _frames_used := {}          # part -> {frame: true} (the test counts them)
+var _frames_used := {}           # part -> {frame: true} (the test counts them)
 var _said := false
 var _jaw_hold := -1.0
 var _last_jaw := -1
@@ -149,21 +149,23 @@ func _part(name: String) -> Dictionary:
 	return _layout.parts.get(name, {})
 
 
-func _sprite(name: String, parent: Node, at := Vector2.INF) -> Sprite2D:
+func _sv(name: String, key: String) -> Vector2:
+	var a: Array = _layout.shots[name][key]
+	return Vector2(a[0], a[1])
+
+
+func _sprite(name: String, parent: Node) -> Sprite2D:
 	var d := _part(name)
 	var s := Sprite2D.new()
 	s.name = name
 	s.texture = load(ART + name + ".tres")
 	s.centered = false
 	s.hframes = int(d.get("frames", 1))
-	s.scale = Vector2.ONE * PX
-	if at == Vector2.INF:
-		s.position = Vector2(d.pos[0], d.pos[1])
-	else:
-		s.position = at
+	s.position = Vector2(d.pos[0], d.pos[1])
 	if d.has("pivot"):
-		s.offset = -Vector2(d.pivot[0], d.pivot[1]) / PX
+		s.offset = -Vector2(d.pivot[0], d.pivot[1])
 	s.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	s.material = _lit
 	parent.add_child(s)
 	_parts[name] = s
 	return s
@@ -179,6 +181,7 @@ func _build_closeup() -> void:
 	_layer.add_child(_black)
 	_vp = SubViewport.new()
 	_vp.name = "CloseUp"
+	_vp.size = Vector2i(640, 360)
 	_vp.disable_3d = true
 	_vp.transparent_bg = false
 	_vp.canvas_item_default_texture_filter = Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_NEAREST
@@ -189,122 +192,103 @@ func _build_closeup() -> void:
 	_view = TextureRect.new()
 	_view.texture = _vp.get_texture()
 	_view.size = Vector2(640, 360)
-	_view.stretch_mode = TextureRect.STRETCH_SCALE
+	_view.stretch_mode = TextureRect.STRETCH_KEEP
 	_view.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_view.modulate.a = 0.0
-	var sh := Shader.new()
-	sh.code = POSTERIZE
-	var shm := ShaderMaterial.new()
-	shm.shader = sh
-	_view.material = shm
 	_layer.add_child(_view)
-	_set_zoom(4)
-	_stage = Node2D.new()
-	_stage.scale = Vector2.ONE / PX
-	_vp.add_child(_stage)
+	var sh := Shader.new()
+	sh.code = LIGHT_SHADER
+	_lit = ShaderMaterial.new()
+	_lit.shader = sh
+	# Black behind everything (the heartbeat moves the picture a pixel).
+	var back := ColorRect.new()
+	back.color = Color.BLACK
+	back.position = Vector2(-8, -8)
+	back.size = Vector2(656, 376)
+	var um := CanvasItemMaterial.new()
+	um.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
+	back.material = um
+	_vp.add_child(back)
 	# Nothing but the torch: a near-black, blood-dark ambient.
 	var cm := CanvasModulate.new()
 	cm.color = AMBIENT
 	_vp.add_child(cm)
-	_sprite("wall", _stage)
-	# Old pools on the floor, the splats up the wall.
-	for p in [[Vector2(320, 1034), 1.0], [Vector2(150, 1046), 0.7], [Vector2(500, 1052), 0.55]]:
-		var pool := _sprite("pool", _stage, Vector2.ZERO)
-		pool.centered = true
-		pool.position = p[0]
-		pool.scale = Vector2.ONE * float(p[1]) * PX
-		_pools.append(pool)
-	for sp in [["splat_0", Vector2(160, 640), 0.4], ["splat_1", Vector2(492, 700), 2.1], ["splat_2", Vector2(214, 876), 1.2], ["splat_1", Vector2(430, 930), 3.0]]:
-		var s := _sprite(sp[0], _stage, Vector2.ZERO)
-		s.centered = true
-		s.position = sp[1]
-		s.rotation = sp[2]
-	_sprite("head", _stage)
-	_sprite("eyes", _stage)
-	_sprite("jaw", _stage)
-	_sprite("torso", _stage)
-	_sprite("legs", _stage)
-	_sprite("badge", _stage)
-	# Blood: it never stops. Drips from his opened flanks, off the rib tips,
-	# from his mouth; a splash when the torch lands in it.
-	_drips.append(_drip_emitter(Vector2(238, 590), Vector2(5, 110), 10))
-	_drips.append(_drip_emitter(Vector2(402, 590), Vector2(5, 110), 10))
-	_drips.append(_drip_emitter(Vector2(110, 610), Vector2(40, 90), 8))
-	_drips.append(_drip_emitter(Vector2(532, 610), Vector2(40, 90), 8))
-	var mouth := _drip_emitter(Vector2(306, 402), Vector2(3, 2), 5, 1.2)
-	mouth.emitting = false
-	mouth.name = "mouth_drips"
-	_drips.append(mouth)
-	# The torch arm: a Skeleton2D, three bones, lifted on strings.
-	_skel = Skeleton2D.new()
-	_stage.add_child(_skel)
-	_upper = _bone("upper", _skel, SHOULDER, UPPER_LEN)
-	_sprite("arm_upper", _upper, Vector2.ZERO)
-	_fore = _bone("fore", _upper, Vector2(UPPER_LEN, 0), FORE_LEN)
-	_sprite("arm_fore", _fore, Vector2.ZERO)
-	_hand = _bone("hand", _fore, Vector2(FORE_LEN, 0), 30.0)
-	_torch = _sprite("torch", _hand, Vector2(20, 0))        # under the fingers
-	_sprite("hand", _hand, Vector2.ZERO)
-	_hand_drips = _drip_emitter(Vector2.ZERO, Vector2(10, 3), 4, 1.4)
-	_hand_drips.name = "hand_drips"
-	_drips.append(_hand_drips)
-	for i in 3:
-		var l := Line2D.new()
-		l.width = PX                                  # one texel
-		l.default_color = Color(0.3, 0.07, 0.08)     # sinew, not wire
-		l.joint_mode = Line2D.LINE_JOINT_ROUND
-		_stage.add_child(l)
-		_strings.append(l)
-	# The beam, its bounce off the flesh, the glow at the lens.
+	_root = Node2D.new()
+	_root.name = "Shots"
+	_vp.add_child(_root)
+	for n in ["legs", "body", "face", "badge"]:
+		var s := Node2D.new()
+		s.name = n
+		s.visible = false
+		_root.add_child(s)
+		_shots[n] = s
+		_drips[n] = []
+	# LEGS: the floor up over his boots, the pool spreading.
+	_sprite("legs", _shots.legs)
+	_sprite("pool_legs", _shots.legs)
+	# BODY: him; the pool; his arm, out of the flesh over his shoulder.
+	_sprite("body", _shots.body)
+	_sprite("pool_body", _shots.body)
+	_upper = _sprite("arm_upper", _shots.body)
+	_sprite("body_cap", _shots.body)
+	_fore = _sprite("arm_fore", _shots.body)
+	_torch = _sprite("torch", _shots.body)      # under the fingers
+	_hand = _sprite("hand", _shots.body)
+	# FACE: the eyes and the jaw are crops of the face, laid over it.
+	_sprite("face", _shots.face)
+	_sprite("eyes", _shots.face)
+	_sprite("jaw", _shots.face)
+	# BADGE.
+	_sprite("badge_shot", _shots.badge)
+	_sprite("badge_cover", _shots.badge)
+	# Blood: it never stops. Drips where the painted runs end.
+	var floors := {"legs": 284.0, "body": 334.0, "face": 380.0, "badge": 380.0}
+	for n in _shots:
+		for d in _layout.shots[n].get("drips", []):
+			var life_s := sqrt(2.0 * maxf(20.0, float(floors[n]) - float(d[1])) / 600.0)
+			_drips[n].append(_drip_emitter(Vector2(d[0], d[1]), Vector2(d[2], d[3]), int(d[4]), minf(life_s, 1.1), _shots[n]))
+	_splash = _drip_emitter(Vector2.ZERO, Vector2(5, 1), 22, 0.55, _shots.body)
+	_splash.one_shot = true
+	_splash.explosiveness = 1.0
+	_splash.emitting = false
+	var sm: ParticleProcessMaterial = _splash.process_material
+	sm.direction = Vector3(0, -1, 0)
+	sm.spread = 70.0
+	sm.initial_velocity_min = 60.0
+	sm.initial_velocity_max = 150.0
+	sm.gravity = Vector3(0, 900, 0)
+	_splash.name = "splash"
+	# The light: the cone from the lens, and the spill where it lands.
 	_beam = PointLight2D.new()
+	_beam.name = "beam"
 	_beam.texture = load(ART + "beam.png")
-	_beam.texture_scale = 1.7
-	_beam.offset = Vector2(256 * 1.7, 0)        # the cone's tip at the lens (offset isn't scaled)
 	_beam.color = BEAM_COLOR
-	_beam.energy = 1.8
-	_beam.height = 46.0 / PX                     # canvas px: the stage is scaled 1/PX
-	_stage.add_child(_beam)
-	# The spill. His torch is a foot from what it's pointed at, so a 2D wedge
-	# from the lens lights a sliver; the spill is a broad soft disc where the
-	# beam lands, but the light itself sits at the lens (the offset moves the
-	# texture, not the light), so the wet relief is still raked from the torch.
+	_beam.energy = 0.9
+	_root.add_child(_beam)
 	_spot = PointLight2D.new()
+	_spot.name = "spot"
 	var sg := GradientTexture2D.new()
 	sg.fill = GradientTexture2D.FILL_RADIAL
 	sg.fill_from = Vector2(0.5, 0.5)
 	sg.fill_to = Vector2(1.0, 0.5)
 	sg.width = 256
-	sg.height = 256
+	sg.height = 200                             # longer along the beam: it lands at a slant
+	# A hot core and a long dim tail: the core is where it's aimed, the tail
+	# finds the rest of him (the bands step it, the relief breaks the rings).
 	var sgr := Gradient.new()
 	sgr.set_color(0, Color.WHITE)
-	sgr.add_point(0.45, Color(0.78, 0.78, 0.78))
-	sgr.add_point(0.75, Color(0.28, 0.28, 0.28))
+	for st in [[0.08, 0.95], [0.16, 0.55], [0.3, 0.3], [0.55, 0.16], [0.85, 0.07]]:
+		sgr.add_point(st[0], Color(st[1], st[1], st[1]))
 	sgr.set_color(sgr.get_point_count() - 1, Color(0, 0, 0))
 	sg.gradient = sgr
 	_spot.texture = sg
 	_spot.color = BEAM_COLOR
-	_spot.energy = 1.5
-	_spot.height = 40.0 / PX
-	_stage.add_child(_spot)
-	_bounce = PointLight2D.new()
-	var g := GradientTexture2D.new()
-	g.fill = GradientTexture2D.FILL_RADIAL
-	g.fill_from = Vector2(0.5, 0.5)
-	g.fill_to = Vector2(1.0, 0.5)
-	g.width = 128
-	g.height = 128
-	var gr := Gradient.new()
-	gr.set_color(0, Color.WHITE)
-	gr.set_color(1, Color(1, 1, 1, 0))
-	g.gradient = gr
-	_bounce.texture = g
-	_bounce.texture_scale = 2.6
-	_bounce.color = Color(1.0, 0.36, 0.32)
-	_bounce.energy = 0.45
-	_bounce.height = 30.0 / PX
-	_stage.add_child(_bounce)
+	_spot.energy = 2.4
+	_root.add_child(_spot)
 	_glow = Sprite2D.new()
+	_glow.name = "lens_glow"
 	_glow.texture = load(ART + "lens_glow.png")
+	_glow.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	var gm := CanvasItemMaterial.new()
 	gm.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
 	gm.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
@@ -312,69 +296,40 @@ func _build_closeup() -> void:
 	# CanvasModulate darkens even unshaded sprites: undo it, so the lens is the
 	# brightest thing on screen (what you follow when it falls).
 	_glow.modulate = Color(BEAM_COLOR.r / AMBIENT.r, BEAM_COLOR.g / AMBIENT.g, BEAM_COLOR.b / AMBIENT.b, 0.9)
-	_stage.add_child(_glow)
-	# The splash (one shot, when the torch lands).
-	_splash = _drip_emitter(Vector2.ZERO, Vector2(6, 1), 26, 0.9)
-	_splash.one_shot = true
-	_splash.explosiveness = 1.0
-	_splash.emitting = false
-	var sm: ParticleProcessMaterial = _splash.process_material
-	sm.direction = Vector3(0, -1, 0)
-	sm.spread = 70.0
-	sm.initial_velocity_min = 90.0
-	sm.initial_velocity_max = 210.0
-	sm.gravity = Vector3(0, 700, 0)
-	_splash.name = "splash"
+	_shots.body.add_child(_glow)
 	_update_closeup(0.0)
 
 
-## The close-up's pixel canvas: 640x360 / z texels, shown at z x.
-func _set_zoom(z: int) -> void:
-	_zoom = z
-	_vp.size = Vector2i(640 / z, 360 / z)
-	(_view.material as ShaderMaterial).set_shader_parameter("texels", Vector2(_vp.size))
-
-
-func _bone(n: String, parent: Node, at: Vector2, length: float) -> Bone2D:
-	var b := Bone2D.new()
-	b.name = n
-	b.position = at
-	b.set_autocalculate_length_and_angle(false)
-	b.set_length(length)
-	b.set_bone_angle(0.0)
-	parent.add_child(b)
-	b.rest = b.transform
-	return b
-
-
-func _drip_emitter(pos: Vector2, extents: Vector2, amount: int, lifetime := 1.7, parent: Node = null) -> GPUParticles2D:
+func _drip_emitter(pos: Vector2, extents: Vector2, amount: int, lifetime: float, parent: Node) -> GPUParticles2D:
 	var gp := GPUParticles2D.new()
 	gp.position = pos
-	gp.amount = amount
+	gp.amount = maxi(1, amount)
 	gp.lifetime = lifetime
 	gp.texture = load(ART + "drop.tres")
-	gp.visibility_rect = Rect2(-500, -700, 1000, 1600)
-	gp.local_coords = true                         # they live on the stage (it pans)
+	gp.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	gp.material = _lit
+	gp.visibility_rect = Rect2(-200, -200, 400, 600)
+	gp.local_coords = true
 	gp.randomness = 0.6
 	var m := ParticleProcessMaterial.new()
 	m.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
 	m.emission_box_extents = Vector3(extents.x, extents.y, 0)
 	m.direction = Vector3(0, 1, 0)
-	m.spread = 6.0
-	m.gravity = Vector3(0, 340, 0)
+	m.spread = 4.0
+	m.gravity = Vector3(0, 600, 0)
 	m.initial_velocity_min = 0.0
-	m.initial_velocity_max = 18.0
-	m.scale_min = 0.5 * PX                         # 1-2 texels
-	m.scale_max = 1.0 * PX
+	m.initial_velocity_max = 20.0
+	m.scale_min = 1.0                              # 1 texel = 1 px: never scaled
+	m.scale_max = 1.0
 	var ramp := Gradient.new()
 	ramp.set_color(0, Color(1, 1, 1, 1))
-	ramp.add_point(0.8, Color(1, 1, 1, 1))
+	ramp.add_point(0.85, Color(1, 1, 1, 1))
 	ramp.set_color(ramp.get_point_count() - 1, Color(1, 1, 1, 0))
 	var rt := GradientTexture1D.new()
 	rt.gradient = ramp
 	m.color_ramp = rt
 	gp.process_material = m
-	(parent if parent != null else _stage).add_child(gp)
+	parent.add_child(gp)
 	return gp
 
 
@@ -408,7 +363,7 @@ func _update_world(delta: float) -> void:
 	var a := _keyed_angle(keys, t)
 	torch.takeover = 1.0
 	torch.takeover_lag = 0.0
-	torch.takeover_dir = Vector2.from_angle(a + _puppet(delta))
+	torch.takeover_dir = Vector2.from_angle(a + _puppet(delta) * 0.6)
 	# Pushed in in whole steps (2x, then 3x), snapped, not slid: no smeared pixels.
 	player.zoom_mods["snap"] = 1.0 if t < 1.9 else (2.0 if t < 3.9 else 3.0)
 
@@ -424,129 +379,166 @@ func _keyed_angle(keys: Array, at: float) -> float:
 	return float(keys[-1][1])
 
 
-## A puppet's arm: still for a moment, then yanked, overshooting, settling;
-## and a tremor all the time.
+## Not his arm any more: still for a moment, then yanked, overshooting,
+## settling; and a tremor all the time.
 func _puppet(delta: float) -> float:
-	_jerk_t -= delta
-	if _jerk_t <= 0.0:
-		_jerk_t = _rng.randf_range(0.14, 0.5)
-		_jerk_v += _rng.randf_range(-2.6, 2.6)
-	_jerk_v += (-_jerk * 140.0 - _jerk_v * 9.0) * delta
-	_jerk += _jerk_v * delta
-	return _jerk * 0.6 + sin(t * 41.0) * 0.012 + sin(t * 23.0 + 1.0) * 0.01
+	if delta > 0.0:
+		_jerk_t -= delta
+		if _jerk_t <= 0.0:
+			_jerk_t = _rng.randf_range(0.14, 0.5)
+			_jerk_v += _rng.randf_range(-2.6, 2.6)
+		_jerk_v += (-_jerk * 140.0 - _jerk_v * 9.0) * delta
+		_jerk += _jerk_v * delta
+	return _jerk + sin(t * 41.0) * 0.02 + sin(t * 23.0 + 1.0) * 0.016
 
 
 # ------------------------------------------------------------------ the close-up
 
+func _shot_at(at: float) -> String:
+	var s := "legs"
+	for sh in SHOTS:
+		if at >= float(sh[1]):
+			s = sh[0]
+	return s
+
+
 func _update_closeup(delta: float) -> void:
-	var br := _breath()
-	var jit := _puppet(0.0) if delta == 0.0 else _jerk * 0.6 + sin(t * 41.0) * 0.012
-	# --- where the camera is and where the beam points
-	var aim_target: Vector2
-	var wrist: Vector2
-	if t < 14.0:
-		var k := smoothstep(6.0, 14.0, t)
-		aim_target = Vector2(320.0 + sin(t * 1.3) * 26.0 * (1.0 - k), lerpf(1000.0, 332.0, k))
-		wrist = Vector2(lerpf(204.0, 214.0, k), lerpf(642.0, 572.0, k))
-		_focus = Vector2(320, lerpf(960.0, 345.0, smoothstep(5.6, 14.0, t)))
-		_focus.y = minf(_focus.y, aim_target.y + 60.0)
-	elif t < 20.0:
-		# The face. The light shakes on it.
-		aim_target = Vector2(320.0 + sin(t * 2.1) * 6.0, 336.0 + sin(t * 1.7) * 5.0)
-		wrist = Vector2(214.0 + sin(t * 3.0) * 2.0, 572.0)
-		_focus = Vector2(320, 338)
-	else:
-		# The hand shakes; the light slides off his face down to his chest.
-		var k1 := smoothstep(20.0, 20.8, t)
-		aim_target = Vector2(320, 336).lerp(Vector2(352, 494), k1)
-		wrist = Vector2(214.0 + sin(t * 9.0) * (2.0 + 4.0 * k1), 572.0 + sin(t * 7.0) * 3.0)
-		if t < ZOOM_BADGE:
-			# Wide again (4x): his face, the hand opening; then the camera goes
-			# down after the torch, a texel at a time, to the floor.
-			# (Tight enough to keep it in frame at full speed: it's what you watch.)
-			# Locked to the lens: the light is what you follow down.
-			_focus = Vector2(320, 470)
-			if _drop.on:
-				_focus.y = clampf(_beam.position.y + 30.0, 470.0, 940.0)
-		else:
-			_focus = BADGE_AT
-	wrist += Vector2(_jerk * 14.0, _jerk * -9.0)
-	_wrist = wrist
-	_solve_arm(wrist)
-	if not _drop.on:
-		# The torch is in his hand: point it.
-		var dir := (aim_target - wrist).normalized()
-		for i in 3:
-			var lens := wrist + dir * LENS_FROM_WRIST
-			dir = (aim_target - lens).normalized()
-		_aim = dir.angle() + jit * 0.5
-		_hand.global_rotation = _aim
-		_beam.global_position = _hand.to_global(Vector2(20 + 54, 0))     # the lens
-		_beam.rotation = _aim
-		_hit = aim_target
-	else:
-		_update_drop(delta)
-	_place_spot()
-	_glow.global_position = _beam.global_position
-	_glow.scale = Vector2.ONE * (0.8 + randf() * 0.06)
-	_bounce.position = _hit                     # (stage space: the stage is scaled 1/PX)
-	_hand_drips.position = _stage.to_local(_hand.to_global(Vector2(20, 12)))
-	# --- the camera: whole-number zooms, hard cuts between them
-	var z := 4 if t < ZOOM_FACE else (5 if t < 20.0 else (4 if t < ZOOM_BADGE else 8))
-	if z != _zoom:
-		_set_zoom(z)
-	var half := Vector2(_vp.size) * PX * 0.5
-	var fc := Vector2(clampf(_focus.x, half.x, 640.0 - half.x), clampf(_focus.y, half.y, 1120.0 - half.y))
+	var jit := _puppet(delta if t >= DISSOLVE.y + 0.2 else 0.0)
+	var shot := _shot_at(t)
+	if shot != _shot:
+		if _shot != "":
+			_shots[_shot].visible = false
+			for d in _drips[_shot]:
+				d.emitting = false
+		_shot = shot
+		_shots[shot].visible = true
+		for d in _drips[shot]:
+			d.emitting = t < HEART_STOP + 0.5
+	# On the beat: the picture jumps a whole pixel (never a fraction).
 	var shake := Vector2.ZERO
 	if _beat_t < 0.1 and t < HEART_STOP and _beats > 0:
-		shake = Vector2(_rng.randi_range(-1, 1), _rng.randi_range(-1, 1))     # a whole texel, on the beat
-	_stage.position = (Vector2(_vp.size) * 0.5 - fc / PX).round() + shake
-	# --- him: breathing with the wall, the face working, the hand
-	var tf := clampi(int(round(br * 7.0)), 0, 7) if t < HEART_STOP else 0
-	_set_frame("torso", tf)
-	_parts.wall.scale = Vector2(1.0, 1.0 + 0.004 * br) * PX
-	var bd: Dictionary = _part("badge")
-	_parts.badge.position = Vector2(bd.pos[0], bd.pos[1]) + Vector2(0, -PX if br > 0.5 else 0.0)
+		shake = Vector2(_rng.randi_range(-1, 1), _rng.randi_range(-1, 1))
+	_root.position = shake
+	_beam.visible = true
+	_glow.visible = false
+	match shot:
+		"legs":
+			_legs_shot(jit)
+		"body":
+			_body_shot(delta, jit)
+		"face":
+			_face_shot(jit)
+		"badge":
+			_badge_shot()
+	_place_light()
+	if t >= HEART_STOP + 0.3:
+		for d in _drips[_shot]:
+			d.emitting = false
+
+
+## The torch is up out of frame in his hand; the light climbs his legs.
+func _legs_shot(jit: float) -> void:
+	var k := smoothstep(5.9, 9.8, t)
+	var feet := _sv("legs", "feet")
+	var knees := _sv("legs", "knees")
+	_hit = feet.lerp(knees, k) + Vector2(sin(t * 1.3) * 22.0 * (1.0 - k) + jit * 30.0, 0.0)
+	_lens = Vector2(248.0 + jit * 20.0, -150.0)
+	_light_h = 170.0
+	_spot.energy = 2.4
+	_spot.texture_scale = 420.0 / 128.0
+	_beam.energy = 0.6
+	_set_frame("pool_legs", clampi(int((t - 6.0) / 0.95), 0, 3))
+
+
+## All of him; his own arm holds the light. 9.8-14 it climbs to his face;
+## 20-22.5 the hand opens.
+func _body_shot(delta: float, jit: float) -> void:
+	var sh: Dictionary = _layout.shots.body
+	var face := _sv("body", "face")
+	var badge := _sv("body", "badge")
+	var wrist: Vector2
+	var aim_target: Vector2
+	if t < 20.0:
+		var k := smoothstep(9.8, 14.0, t)
+		aim_target = Vector2(322, 250).lerp(face + Vector2(0, 4), k) + Vector2(sin(t * 1.7) * 6.0 * (1.0 - k), 0)
+		wrist = Vector2(298.0, lerpf(166.0, 158.0, k))
+	else:
+		var k1 := smoothstep(20.0, 20.8, t)
+		aim_target = (face + Vector2(0, 4)).lerp(badge, k1)
+		wrist = Vector2(297.0 + sin(t * 9.0) * (1.0 + 1.5 * k1), 166.0 + sin(t * 7.0) * 1.2)
+	wrist += Vector2(_jerk * 4.0, _jerk * -3.0)
+	_solve_arm(wrist, Vector2(sh.shoulder[0], sh.shoulder[1]), float(sh.upper), float(sh.fore))
+	var grip := float(sh.grip)
+	var lens_d := float(sh.lens)
+	if not _drop.on:
+		var dir := (aim_target - wrist).normalized()
+		_aim = dir.angle() + jit * 0.12
+		_hand.position = wrist
+		_hand.rotation = _aim
+		_torch.position = wrist + Vector2.from_angle(_aim) * grip
+		_torch.rotation = _aim
+		_lens = _torch.position + Vector2.from_angle(_aim) * lens_d
+		_hit = aim_target
+	else:
+		_hand.position = wrist
+		_hand.rotation = lerp_angle(_hand.rotation, 1.2, 1.0 - exp(-3.0 * delta))   # the empty hand sags
+		_update_drop(delta, lens_d)
+	_light_h = maxf(34.0, (_hit - _lens).length() * 0.55)
+	_spot.energy = 2.3 if not _drop.on else (2.6 if _drop.rest else 1.5)
+	_spot.texture_scale = 380.0 / 128.0
+	_beam.energy = 0.6
+	_glow.visible = true
+	_glow.position = _lens
+	_glow.scale = Vector2.ONE
+	_glow.modulate.a = 0.75 + 0.15 * float(_rng.randi_range(0, 1))
+	var br := _breath()
+	_set_frame("body", clampi(int(round(br * 4.0)), 0, 4) if t < HEART_STOP else 0)
+	_set_frame("pool_body", 0 if t < 11.9 else (1 if t < 14.0 else (2 if t < 21.2 else 3)))
+	_set_frame("hand", _hand_frame())
+
+
+## His head: the torch is below him, out of frame; the light shakes on it.
+func _face_shot(jit: float) -> void:
+	var c := _sv("face", "face")
+	_hit = c + Vector2(sin(t * 2.1) * 7.0 + jit * 24.0, sin(t * 1.7) * 6.0 - 6.0)
+	_lens = Vector2(250.0, 410.0)
+	_light_h = 220.0
+	_spot.energy = 2.5
+	_spot.texture_scale = 400.0 / 128.0
+	_beam.energy = 0.0
+	_beam.visible = false
 	_set_frame("eyes", _eye_frame())
 	_set_frame("jaw", _jaw_frame())
-	_set_frame("hand", _hand_frame())
-	_set_frame("badge", _badge_frame())
-	var head_twitch := 0.0
-	if t > 6.0 and t < HEART_STOP:
-		# Whole texels: a tremor that catches every so often, a jerk every 2.3 s.
-		head_twitch = (signf(sin(t * 17.0)) if absf(sin(t * 17.0)) > 0.93 else 0.0) + (1.0 if fmod(t, 2.3) < 0.08 else 0.0)
-		head_twitch *= PX
-	for n in ["head", "eyes", "jaw"]:
-		var hd: Dictionary = _part(n)
-		_parts[n].position = Vector2(hd.pos[0], hd.pos[1]) + Vector2(head_twitch, -PX if br > 0.5 else 0.0)
-	if fmod(t, 0.7) < 0.05:                                                        # never quite still
-		_parts.eyes.position += Vector2(_rng.randi_range(-1, 1), 0) * PX
-	(_drips[4] as GPUParticles2D).emitting = t > 14.0 and t < HEART_STOP
-	for p in _pools.size():
-		_pools[p].scale = Vector2.ONE * PX * ([1.0, 0.7, 0.55][p] + clampf((t - 6.0) / 18.0, 0.0, 1.0) * [0.6, 0.3, 0.25][p])
-	# --- the strings: from the dark above, to the arm, and his crown
-	var su: Dictionary = _part("arm_upper")
-	var sf: Dictionary = _part("arm_fore")
-	var a_up := _stage.to_local(_upper.to_global(Vector2(su.string_at[0] - su.pivot[0], su.string_at[1] - su.pivot[1])))
-	var a_fo := _stage.to_local(_fore.to_global(Vector2(sf.string_at[0] - sf.pivot[0], sf.string_at[1] - sf.pivot[1])))
-	var sway := sin(t * 0.9) * 6.0
-	_strings[0].points = PackedVector2Array([Vector2(196 + sway, -60), Vector2(a_up.x - 4, (a_up.y - 60) * 0.5), a_up])
-	_strings[1].points = PackedVector2Array([Vector2(246 + sway, -60), Vector2(a_fo.x + 6, (a_fo.y - 60) * 0.55), a_fo]) if not _drop.on or t < 21.0 else PackedVector2Array([Vector2(246 + sway, -60), a_fo])
-	_strings[2].points = PackedVector2Array([Vector2(330 + sway * 0.3, -60), Vector2(326 + head_twitch, 258)])
+	var mouth_on: bool = t > 14.3 and t < HEART_STOP
+	for d in _drips.face:
+		d.emitting = mouth_on
 
 
-## The spill: centred on where the beam lands, wider the further it goes.
-func _place_spot() -> void:
-	var lens := _beam.position
-	var d := maxf(1.0, (_hit - lens).length())
-	var radius := 95.0 + d * 0.32 if t < 14.0 or t >= 20.0 else 88.0 + d * 0.2
-	if _drop.on and _drop.rest:
-		radius = 80.0                            # at rest: a tight pool on the badge
-	_spot.position = lens
-	_spot.rotation = (_hit - lens).angle()
-	_spot.texture_scale = radius / 128.0
-	_spot.offset = Vector2(d, 0.0)        # (Godot doesn't scale a light's offset by texture_scale: measured)
-	_spot.energy = 1.5 if not _drop.on else (2.2 if _drop.rest else 1.2)
+## The torch lies against his boot, below the frame, pointing up at it.
+func _badge_shot() -> void:
+	_hit = _sv("badge", "card") + Vector2(0, 6)
+	_lens = Vector2(300.0, 600.0)
+	_light_h = 190.0
+	_spot.energy = 2.6
+	_spot.texture_scale = 400.0 / 128.0
+	_beam.energy = 0.5
+	_set_frame("badge_cover", _badge_frame())
+
+
+## The spill: the light sits at the lens (so the relief is raked from the
+## torch), its texture where the beam lands. The cone: from the lens to it.
+func _place_light() -> void:
+	var d := maxf(1.0, (_hit - _lens).length())
+	var ang := (_hit - _lens).angle()
+	_spot.position = _lens
+	_spot.rotation = ang
+	_spot.offset = Vector2(d, 0.0)              # (Godot doesn't scale a light's offset by texture_scale)
+	_spot.height = _light_h
+	_beam.position = _lens
+	_beam.rotation = ang
+	_beam.texture_scale = d * 1.15 / 512.0
+	_beam.offset = Vector2(256.0 * _beam.texture_scale, 0.0)   # the cone's tip at the lens
+	_beam.height = _light_h * 0.6
 
 
 func _breath() -> float:
@@ -566,36 +558,38 @@ func _set_frame(n: String, f: int) -> void:
 	_frames_used[n][f] = true
 
 
-func _solve_arm(wrist: Vector2) -> void:
-	var to := wrist - SHOULDER
-	var d := clampf(to.length(), 20.0, UPPER_LEN + FORE_LEN - 0.5)
-	var c := clampf((UPPER_LEN * UPPER_LEN + d * d - FORE_LEN * FORE_LEN) / (2.0 * UPPER_LEN * d), -1.0, 1.0)
+## Two bones, the elbow out to his side (screen left), the way a lifted arm
+## hangs.
+func _solve_arm(wrist: Vector2, shoulder: Vector2, upper: float, fore: float) -> void:
+	var to := wrist - shoulder
+	var d := clampf(to.length(), 8.0, upper + fore - 0.5)
+	var c := clampf((upper * upper + d * d - fore * fore) / (2.0 * upper * d), -1.0, 1.0)
 	var b := acos(c)
-	# The elbow out to his side (screen left), the way a lifted arm hangs.
 	var a1 := to.angle() + b
-	var e1 := SHOULDER + Vector2.from_angle(a1) * UPPER_LEN
 	var a2 := to.angle() - b
-	var e2 := SHOULDER + Vector2.from_angle(a2) * UPPER_LEN
+	var e1 := shoulder + Vector2.from_angle(a1) * upper
+	var e2 := shoulder + Vector2.from_angle(a2) * upper
 	var use := a1 if e1.x < e2.x else a2
-	_upper.global_rotation = use
-	var elbow := SHOULDER + Vector2.from_angle(use) * UPPER_LEN
-	_fore.global_rotation = (wrist - elbow).angle()
+	var elbow := shoulder + Vector2.from_angle(use) * upper
+	_upper.position = shoulder
+	_upper.rotation = use
+	_fore.position = elbow
+	_fore.rotation = (wrist - elbow).angle()
 
 
 # ------------------------------------------------------------------ keyed frames
 
-## Eyes: up at the light, a blink, terror, looking for a way, at you.
+## Eyes (centre, at the light, looking for a way out, wide, half shut, shut):
+## dazzled, a blink, wide, looking for a way, at you, at the light.
 func _eye_frame() -> int:
-	var keys := [[0.0, 7], [6.0, 4], [9.5, 7], [11.0, 4], [13.2, 3], [14.3, 8], [14.42, 5], [15.4, 1], [15.9, 2],
-			[16.5, 5], [17.0, 6], [18.3, 8], [18.4, 6], [19.2, 0], [19.6, 6], [20.6, 3], [21.4, 4], [22.4, 9], [23.0, 6]]
+	var keys := [[14.0, 4], [14.3, 5], [14.42, 3], [15.4, 2], [15.9, 0], [16.5, 3], [17.0, 1], [18.3, 5], [18.4, 3],
+			[19.2, 0], [19.6, 3]]
 	return _keyed_frame(keys)
 
 
-## The jaw: shut and trembling, then working at the word, then wide when T
-## says it for him; trembling after.
+## The jaw (shut, lips apart, open, wide): trembling, then working at the
+## word, then wide when T says it for him; trembling after.
 func _jaw_frame() -> int:
-	if t < 14.0:
-		return 0 if fmod(t, 0.5) < 0.38 else 1
 	var bt = Narrator._display if Narrator.get("_display") != null else null
 	var w_text := ""
 	var tail := ""
@@ -606,16 +600,14 @@ func _jaw_frame() -> int:
 	if tail != "":
 		if _jaw_hold < 0.0:
 			_jaw_hold = t
-		f = 4 if t - _jaw_hold < 1.6 else (3 if t - _jaw_hold < 2.4 else (1 if fmod(t, 0.3) < 0.15 else 0))
+		f = 3 if t - _jaw_hold < 1.6 else (2 if t - _jaw_hold < 2.4 else (1 if fmod(t, 0.3) < 0.15 else 0))
 	elif w_text != "":
-		f = [5, 2, 5, 3][int(t * 7.0) % 4]
+		f = [2, 1, 2, 0][int(t * 7.0) % 4]
 	else:
-		f = [0, 1, 0, 2, 1][int(t * 5.0) % 5]
-	if t > 20.0:
-		f = 1 if fmod(t, 0.24) < 0.12 else 0
+		f = [0, 1, 0, 0, 1][int(t * 5.0) % 5]
 	if f != _last_jaw and t < HEART_STOP:
 		_last_jaw = f
-		if f >= 3:
+		if f >= 2:
 			AudioDirector.play_ui("wet_click", -14.0)
 	return f
 
@@ -623,19 +615,19 @@ func _jaw_frame() -> int:
 ## The hand: shaking on the torch; at 20 s the fingers open, one by one.
 func _hand_frame() -> int:
 	if t < 20.0:
-		return [0, 1, 0, 2][int(t * 14.0) % 4]
-	var keys := [[20.0, 3], [20.3, 4], [20.55, 5], [20.8, 6], [21.05, 7]]
-	var f := _keyed_frame(keys)
-	if f >= 6 and not _drop.on:
+		return [0, 1, 0, 0, 1, 0][int(t * 11.0) % 6]
+	var f := _keyed_frame([[20.0, 2], [20.3, 3], [20.55, 4], [20.8, 5]])
+	if f >= 5 and not _drop.on:
 		_let_go()
 	return f
 
 
-## The badge: half sunk; then the flesh closes over it while the light's on it.
+## The badge: you get to read it; then the flesh closes over it.
 func _badge_frame() -> int:
-	if t < ZOOM_BADGE + 0.5:
-		return 0                                  # you get to read it first
-	return clampi(1 + int((t - ZOOM_BADGE - 0.5) / 0.2), 1, 5)
+	var at := float(SHOTS[4][1]) + BADGE_READ
+	if t < at:
+		return 0
+	return clampi(1 + int((t - at) / 0.25), 1, 4)
 
 
 func _keyed_frame(keys: Array) -> int:
@@ -650,49 +642,41 @@ func _keyed_frame(keys: Array) -> int:
 
 func _let_go() -> void:
 	_drop.on = true
-	var lens := _stage.to_local(_hand.to_global(Vector2(20, 0)))      # stage space from here on
-	_drop.pos = lens
+	_drop.pos = _torch.position
 	_drop.rot = _aim
-	_drop.vel = Vector2(-30, 10)
-	_drop.spin = -7.5
+	_drop.vel = Vector2(-24, 6)
+	_drop.spin = -6.5
 	_drop.bounces = 0
 	_drop.rest = false
-	# Out of the hand: the torch is in the stage now.
-	_torch.reparent(_stage)
-	_torch.position = lens
-	_torch.rotation = _aim
 	AudioDirector.play_ui("mucus_snap", -8.0)
 
 
-func _update_drop(delta: float) -> void:
-	var rest_at := Vector2(296, FLOOR_Y - 6.0)
-	var rest_rot := (BADGE_AT - rest_at).angle()
-	if t >= ZOOM_BADGE and not _drop.rest:
+func _update_drop(delta: float, lens_d: float) -> void:
+	var floor_y := float(_layout.shots.body.floor) - 5.0
+	var rest_at := Vector2(272.0, floor_y - 1.0)
+	var badge := _sv("body", "badge")
+	var rest_rot := (badge - rest_at).angle()
+	if t >= float(SHOTS[4][1]) and not _drop.rest:
 		# (a cut: by the time we're on the badge it has come to rest)
 		_drop.rest = true
 		_drop.bounces = maxi(_drop.bounces, 3)
 		_drop.pos = rest_at
 		_drop.rot = rest_rot
 	if not _drop.rest:
-		_drop.vel.y += 1500.0 * delta
+		_drop.vel.y += GRAVITY * delta
 		_drop.pos += _drop.vel * delta
 		_drop.rot += _drop.spin * delta
-		if _drop.pos.y >= FLOOR_Y and _drop.vel.y > 0.0:
-			_drop.pos.y = FLOOR_Y
+		if _drop.pos.y >= floor_y and _drop.vel.y > 0.0:
+			_drop.pos.y = floor_y
 			_drop.bounces += 1
 			AudioDirector.play_ui("torch_clatter", -2.0 - _drop.bounces * 5.0)
 			if _drop.bounces == 1:
 				AudioDirector.play_ui("splash", -6.0)
-				_splash.position = _drop.pos
+				_splash.position = _drop.pos + Vector2(0, 3)
 				_splash.restart()
 				_splash.emitting = true
-				var s := _sprite("splat_%d" % (2 - _drop.bounces % 3), _stage, Vector2.ZERO)
-				s.centered = true
-				s.position = _drop.pos + Vector2(0, 6)
-				s.scale = Vector2(1.6, 0.7) * PX
-				_stage.move_child(s, 6)
 				AudioDirector.play_ui("torch_roll", -8.0)
-			_drop.vel = Vector2(_drop.vel.x * 0.5 + 40.0, -_drop.vel.y * 0.32)
+			_drop.vel = Vector2(_drop.vel.x * 0.5 - 20.0, -_drop.vel.y * 0.32)
 			_drop.spin *= 0.6
 			if _drop.bounces >= 3:
 				_drop.rest = true
@@ -705,11 +689,10 @@ func _update_drop(delta: float) -> void:
 	_torch.position = _drop.pos
 	_torch.rotation = _drop.rot
 	_aim = _drop.rot
-	_beam.position = _stage.to_local(_torch.to_global(Vector2(54, 0) / PX))   # the lens (sprite space is texels)
-	_beam.rotation = _drop.rot
+	_lens = _drop.pos + Vector2.from_angle(_drop.rot) * lens_d
 	# Where it lands: spinning, wherever it points; at rest, on him (the badge).
-	var reach := (BADGE_AT - _beam.position).length() if _drop.rest else 260.0
-	_hit = _beam.position + Vector2.from_angle(_drop.rot) * reach
+	var reach := (badge - _lens).length() if _drop.rest else 120.0
+	_hit = _lens + Vector2.from_angle(_drop.rot) * reach
 
 
 # ------------------------------------------------------------------ sound
@@ -756,9 +739,9 @@ func _cut() -> void:
 ## F3: where it's up to.
 func debug_line() -> String:
 	var phase := "stops" if t < 0.5 else ("the arm, push in" if t < 6.0 else ("the climb" if t < 14.0 else ("the face" if t < 20.0 else ("the drop" if t < HEART_STOP else "silence"))))
-	return "ENDING: %.1f s (%s)  zoom %dx  beam %.0f°  eyes %d jaw %d hand %d badge %d breath %d  torch %s  beats %d  frames used %d" % [
-			t, phase, _zoom, rad_to_deg(_aim), _parts.eyes.frame, _parts.jaw.frame, _parts.hand.frame, _parts.badge.frame,
-			_parts.torso.frame, "dropped" if _drop.on else "held", _beats, frames_used()]
+	return "ENDING: %.1f s (%s)  shot %s  1x 640x360 (1 texel = 1 px)  light: 4 bands, spot %.0f px h %.0f  beam %.0f°  eyes %d jaw %d hand %d badge %d breath %d  torch %s  beats %d  frames used %d" % [
+			t, phase, _shot, _spot.texture_scale * 128.0, _light_h, rad_to_deg(_aim), _parts.eyes.frame, _parts.jaw.frame,
+			_parts.hand.frame, _parts.badge_cover.frame, _parts.body.frame, "dropped" if _drop.on else "held", _beats, frames_used()]
 
 
 func frames_used() -> int:

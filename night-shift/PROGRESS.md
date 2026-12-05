@@ -14,13 +14,121 @@ It lives in project.godot (`application/config/version`).
 | 0.4 | Identity + front end: "it's warm down here", boot, title, save/continue, settings, temperature, credits |
 | 0.4a | The water is fair: tells, visible rings, 0.6 s warning, first find isn't death, safe spots, 70%+ wading, checkpoints, the rat |
 | 0.5 | Zone 4 rebuilt (six rooms inside something alive), the torch takeover, the ending ("it takes the torch"), the credits, after the credits |
-| 0.6 | Art pass 2 (in progress): pixel fonts everywhere, zone 4 fills the frame, zone 4 real art (forms, anatomy, focal features, lit valve and door sprites); next, the ending close-up redrawn at 1x |
+| 0.6 | Art pass 2 (in progress): pixel fonts everywhere, zone 4 fills the frame, zone 4 real art (forms, anatomy, focal features, lit valve and door sprites), the ending close-up redrawn at 1x (five drawings, cuts, banded light); next, the before/after report |
 
-## Test this first: Build 0.6, art pass 2 (parts 0-3 of 5 done)
+## Test this first: Build 0.6, art pass 2 (parts 0-4 of 5 done)
 
-The systems are untouched; this round is only how it looks. Parts 0-3 are in
-(the drop-ins, the fonts, zone 4 fills the frame, zone 4 real art). Parts 4-5
-(the ending at 1x, the before/after report) come next, one commit each.
+The systems are untouched; this round is only how it looks. Parts 0-4 are in
+(the drop-ins, the fonts, zone 4 fills the frame, zone 4 real art, the ending
+at 1x). Part 5 (the before/after report) is the last one.
+
+### Part 4: the ending at native res (what to look at)
+F3, 7 (or play to the end). The first 6 s, in the game's own view, are
+unchanged. From the dissolve on:
+- **1x, never zoomed.** The close-up is a 640x360 canvas shown 1:1: one
+  texel is one screen pixel, the same density as the game. It doesn't zoom;
+  it **cuts** between five drawings framed differently:
+  - **Legs (6-9.8 s):**
+    - his trouser legs and boots, the floor grown up over them with a wet
+      lip and tendrils;
+    - blood running down his shins into a pool that spreads (4 frames);
+    - the light climbs from his boots to his knees.
+  - **Body (9.8-14 s):** all of him (~300 px), grown into the wall.
+    - Flesh over his shoulders (his left one in deeper than his right), down
+      his sides and over his legs. His head is tilted and sagging.
+    - His chest is opened, the ribs splayed out of it, the wall's tissue
+      knitting in.
+    - The wall's own ribs arch out of it into his flanks, with flesh grown
+      back over them.
+    - His arm comes out of the flesh over his right shoulder and holds the
+      torch on himself; the light climbs to his face.
+  - **Face (14-20 s):** his head (~200 px).
+    - Asymmetric: his left eye lower, a swollen bruise, a cut. Wet eyes with
+      a 2 px highlight.
+    - 6 eye frames and 4 jaw frames, cut from the same painting, so there
+      are no seams.
+    - "its" / "warm down here" are unchanged; blood drips from his mouth.
+  - **Body again (20-22.5 s):**
+    - his hand shakes and opens finger by finger (6 frames);
+    - the torch drops and spins (the light goes everywhere, mostly into the
+      dark), clatters, then rolls up against his boot and lies pointing up
+      at his chest.
+  - **Badge (22.5-25 s):** his chest, the badge ~124 px wide.
+    - NIGHT SHIFT / NAME: SAM, readable for 0.6 s;
+    - then the flesh closes over it from the corner (5 frames), bulging,
+      with blood in it.
+- **The light.** A `light()` shader on every sprite:
+  - N.L off the normal map, times the light's texture, times its energy,
+    stepped into 4 flat bands (0, 0.34, 0.68, 1);
+  - no 4x4 dither, no gradients;
+  - a hard wet highlight where the specular map says wet, only in the top
+    two bands.
+  The spill has a hot core and a long dim tail: the core is where it's
+  aimed, the tail finds the rest of him in the lowest band, and the relief
+  breaks up the rings.
+- **No puppet strings.** The arm still jerks (it's not his arm any more), from
+  the jerk noise, not from wires.
+- **Kept:**
+  - the shot list and the timing (the cut at 25.0 s);
+  - "its" + "warm down here";
+  - the drop (let go at 20.8 s, lands at 21.3 s);
+  - the heart stops at 24, the silence, the hard cut to the credits.
+- **F3:** the ENDING line now reads `shot <name>  1x 640x360 (1 texel = 1
+  px)  light: 4 bands, spot <r> px h <height>`, plus the frames in use.
+
+### Part 4: my calls
+- **The name on the badge is SAM, a placeholder.** He's never named in the
+  game. The card has to say something for "name readable" to mean anything.
+  Tell me the name: it's one constant (`BADGE_NAME` in tools/gen_ending.py).
+- **Fewer frames, more drawings.** Breath 5, eyes 6, jaw 4, hand 6, badge 5
+  (your counts). A run uses 34 distinct frames.
+- **The torch lands pointing up at his chest.** A rolling torch wouldn't stop
+  like that; this one does, on purpose (it wants him to see). It's ~0.5 s on
+  screen before the cut, then it's the light on the badge.
+
+### Part 4: how it's built
+- **`tools/ending_paint.py` (new): the painter.**
+  - Each shot is a layer of height and material per pixel, built from slabs,
+    tubes, domes, folds and ragged blobs.
+  - The albedo is flat per material, in three tones (creases dark, rims
+    light). The normal map comes from the height; specular is per material.
+  - Writes png + _n + _s + a CanvasTexture .tres.
+- **`tools/gen_ending.py` (rewritten).** It builds:
+  - the five shots, the arm and the pools;
+  - the badge card (a 5x7 pixel font for the name), the drop, the lens glow;
+  - `layout.json`: positions, pivots, frame counts, the light targets, where
+    the drips start.
+  It takes ~20 s and is deterministic.
+- **`scenes/ending/warm_ending.gd`: the close-up, rebuilt.**
+  - One 640x360 SubViewport, a Node2D per shot (one visible at a time).
+  - The band shader on every sprite and on the drips.
+  - Two lights: the cone from the lens, and the spill where it lands.
+  - The arm is a two-bone IK at body scale; the drop is simulated at body
+    scale (gravity 1300 px/s^2).
+- **Removed art:** badge, head, pool, splat_0-2, torso and wall (Build 0.5's
+  4x parts).
+
+### Brutal notes on part 4
+- **The body shot is the weakest drawing.** At ~300 px tall in a 640 frame
+  he's a thin column in a wall of flesh. The wall's ribs read more like
+  thorny branches than ribs. His torch arm is dark on his dark polo and hard
+  to follow until it drops. The face and badge shots are much stronger.
+- **The spill draws clean ovals on flat cloth.** On flesh the relief breaks
+  the bands up; on the badge shot's polo, which is mostly flat, it doesn't.
+- **The wall's lobes catch the bands as pointed leaves** in the body shot.
+  I rounded them, but it still shows in the dark tail.
+- **The face is too clean.** It reads, it's asymmetric and the eyes are wet,
+  but the skin is very even and the hair is a bowl. It's closer to a comic
+  than to the flesh round it.
+- **The badge's last cover frames look pasted on**: a pink blob over the card
+  rather than flesh growing in from the polo.
+- **In the game, the post FX darken it and grey it.** Zone 4's grain,
+  desaturate and vignette still sit over the close-up. Same advice as part 3:
+  turn them down, one line.
+- **An engine error prints when you F3-jump into zone 4**
+  (`texture_remove_from_decal_atlas: Parameter "t" is null`). It's Godot
+  freeing a light texture as the level swaps zones, before the ending exists.
+  It doesn't break anything, but it's there.
 
 ### Part 3: zone 4 real art (what to look at)
 F3, then 1-6. Look at the walls with the torch off first (the forms should
@@ -383,6 +491,28 @@ it.
 - Renders: screenshots/artpass2/after/ (every zone 4 room, lit and unlit,
   via `_smoketest/zone4_shots.gd`). Part 5 puts them next to the befores.
 
+### Tests (part 4)
+- `ending_test` rewritten for the 1x close-up. On top of everything it
+  checked before (input locked, the beam at his feet, the whole-step push-in,
+  "its" with its typo, "warm down here" in one frame, the drop at 20-21.6 s,
+  the landing, the silence, the cut at 25 s, never still, F3, the credits),
+  it now checks:
+  - no Line2D anywhere in the ending (no strings);
+  - no 4x4 dither in any shader;
+  - every close-up sprite at scale 1 and lit by the `light()` band shader;
+  - the canvas is 640x360 and shown 1:1;
+  - the shots come in order: legs, body, face, body, badge;
+  - each shot is a whole 640x360 drawing;
+  - the frame counts (breath 5, eyes 6, jaw 4, hand 6, badge 5);
+  - the badge is ~120 px wide (124);
+  - the flesh covers it by 24 s (the last frame, 4).
+  33 checks, all pass.
+- The full suite (39 lines) was still running when this part was committed:
+  the first 10 passed. Its result goes in with part 5.
+- Renders: screenshots/artpass2/after/01-12 (the ending in the real game,
+  with the zone's post FX on, via `_smoketest/ending_after.gd`), named like
+  the befores; `10c_at_rest` is new.
+
 ## Build 0.5: what to test (zone 4, the ending, the credits)
 
 ### Fastest way in
@@ -741,6 +871,9 @@ Starts at the ending trigger in the Warm Room (F3, key 7, jumps there).
 **F3:** `ENDING: 16.3 s (the face)  zoom 5x  beam -65°  eyes 2 jaw 1 hand 2 badge 0 breath 7  torch held  beats 21  frames used 31`.
 
 ### 6. The close-up: pixel art, the same pixels as the game, just closer
+*(Replaced in art pass 2, part 4: five drawings at 1x, cuts, banded light.
+See the top. Kept here as the history.)*
+
 **Changed after your note:** the first pass was smooth, high-res,
 normal-mapped painting, which clashed with the game. Now:
 - **The art is baked down to pixel art.** `tools/gen_ending.py` still builds
