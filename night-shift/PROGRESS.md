@@ -415,9 +415,9 @@ normal-mapped painting, which clashed with the game. Now:
 screenshot folders):
 - `ending.mp4`: the whole thing, 30 fps, from the trigger to the credits;
 - `contact.png`: one frame a second;
-- `01_he_stops.png` ... `12_swallowed.png`: twelve stills at the beats (the
-  feet, the climb, the ribs, the face, "its", "warm down here", the drop, the
-  badge).
+- `01_he_stops.png` ... `12_swallowed.png`: thirteen stills at the beats
+  (the feet, the climb, the ribs, the face, "its", "warm down here", the drop,
+  `10b_the_floor`, the badge, swallowed).
 - The raw frames aren't kept (750 PNGs). `_smoketest/ending_frames.gd` dumps
   them again.
 
@@ -538,16 +538,29 @@ round on it gets you out (part 3's rule, still true).
 - `ending_test`: 25 checks.
 - `credits_test`: 16 checks.
 - `after_test`: 17 checks.
+- **Full suite: 35/35** after the hiding fix. Known flaky under heavy load:
+  `zone2_fair`'s line-of-sight ray count (1 of 54 rays got through once with
+  5 Godots running at once, then passed on its own).
 
 **Fixed this part:**
 - **The drop was a black screen.** The camera stayed on his face while the
   torch fell out of the frame. At 20 s it now cuts wide (4x), so you see the
-  hand open, and goes down after the torch a texel at a time to the floor.
+  hand open, and the camera locks onto the lens and goes down with it a
+  texel at a time to the floor.
+- **The lens glow was never visible.** CanvasModulate darkens even unshaded
+  sprites, so the glow was at ~5% the whole time. Now it cancels the ambient
+  tint, and the falling torch is a bright tumbling point with its beam
+  sweeping.
 - **The badge shot was dark.** The torch was still bouncing when the camera
   cut to the badge, so its light wasn't on it. Now it falls faster and is at
   rest before the cut (22.5 s), and at rest its light is a tight, bright pool
   on the badge. You get 0.5 s to read it before the flesh closes (5 frames,
   done by 23.8 s).
+- **A real hiding bug (old, not from this round).** The Thing "heard" you
+  holding your breath if it stood exactly on your spot: a held breath has a
+  radius of 0, and the check was `distance <= radius`, so 0 <= 0 counted.
+  `hide_test` failed about 3 runs in 7 on it. A held breath is silent now,
+  always, and `hide_test` has a check for exactly that case (6/6 runs pass).
 - **The licence wall after the credits** took 7.5 min. It's 300 px/s now
   (~3 min), and skippable by then anyway.
 

@@ -46,6 +46,7 @@ const PX := 4                               # stage px per texel (the art is bak
 const ZOOM_FACE := 14.0                     # cut to 5x
 const ZOOM_BADGE := 22.5                    # cut to 8x (the torch has come to rest by then)
 const BADGE_AT := Vector2(352, 492)         # the badge's middle (stage px)
+const AMBIENT := Color(0.11, 0.05, 0.056)   # the close-up's dark (CanvasModulate)
 const POSTERIZE := """
 shader_type canvas_item;
 // The close-up's light, banded like pixel art: brightness in steps, dithered
@@ -203,7 +204,7 @@ func _build_closeup() -> void:
 	_vp.add_child(_stage)
 	# Nothing but the torch: a near-black, blood-dark ambient.
 	var cm := CanvasModulate.new()
-	cm.color = Color(0.11, 0.05, 0.056)
+	cm.color = AMBIENT
 	_vp.add_child(cm)
 	_sprite("wall", _stage)
 	# Old pools on the floor, the splats up the wall.
@@ -308,7 +309,9 @@ func _build_closeup() -> void:
 	gm.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
 	gm.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
 	_glow.material = gm
-	_glow.modulate = Color(BEAM_COLOR, 0.9)
+	# CanvasModulate darkens even unshaded sprites: undo it, so the lens is the
+	# brightest thing on screen (what you follow when it falls).
+	_glow.modulate = Color(BEAM_COLOR.r / AMBIENT.r, BEAM_COLOR.g / AMBIENT.g, BEAM_COLOR.b / AMBIENT.b, 0.9)
 	_stage.add_child(_glow)
 	# The splash (one shot, when the torch lands).
 	_splash = _drip_emitter(Vector2.ZERO, Vector2(6, 1), 26, 0.9)
@@ -460,10 +463,11 @@ func _update_closeup(delta: float) -> void:
 		if t < ZOOM_BADGE:
 			# Wide again (4x): his face, the hand opening; then the camera goes
 			# down after the torch, a texel at a time, to the floor.
-			var want_y := 470.0
+			# (Tight enough to keep it in frame at full speed: it's what you watch.)
+			# Locked to the lens: the light is what you follow down.
+			_focus = Vector2(320, 470)
 			if _drop.on:
-				want_y = clampf(_drop.pos.y - 60.0, 470.0, 940.0)
-			_focus = Vector2(320, 470) if not _drop.on else _focus.lerp(Vector2(320, want_y), 1.0 - exp(-8.0 * delta))
+				_focus.y = clampf(_beam.position.y + 30.0, 470.0, 940.0)
 		else:
 			_focus = BADGE_AT
 	wrist += Vector2(_jerk * 14.0, _jerk * -9.0)

@@ -1559,7 +1559,10 @@ func _noise_words(kind: String) -> String:
 func _hears(player: Player) -> bool:
 	if absf(player.global_position.y - global_position.y) > 100.0:
 		return false
-	return absf(player.global_position.x - global_position.x) <= player.hearing_radius()
+	var r := player.hearing_radius()
+	if r <= 0.0:
+		return false            # a held breath is silent, even with it standing right on you (0 <= 0)
+	return absf(player.global_position.x - global_position.x) <= r
 
 
 ## Can it see you? Barely in the dark; from far away if your torch is on.
