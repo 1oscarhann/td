@@ -14,13 +14,124 @@ It lives in project.godot (`application/config/version`).
 | 0.4 | Identity + front end: "it's warm down here", boot, title, save/continue, settings, temperature, credits |
 | 0.4a | The water is fair: tells, visible rings, 0.6 s warning, first find isn't death, safe spots, 70%+ wading, checkpoints, the rat |
 | 0.5 | Zone 4 rebuilt (six rooms inside something alive), the torch takeover, the ending ("it takes the torch"), the credits, after the credits |
-| 0.6 | Art pass 2 (in progress): pixel fonts everywhere, zone 4 fills the frame; next, zone 4 real art, the ending close-up redrawn at 1x |
+| 0.6 | Art pass 2 (in progress): pixel fonts everywhere, zone 4 fills the frame, zone 4 real art (forms, anatomy, focal features, lit valve and door sprites); next, the ending close-up redrawn at 1x |
 
-## Test this first: Build 0.6, art pass 2 (parts 0-2 of 5 done)
+## Test this first: Build 0.6, art pass 2 (parts 0-3 of 5 done)
 
-The systems are untouched; this round is only how it looks. Parts 0-2 are in
-(the drop-ins, the fonts, zone 4 fills the frame). Parts 3-5 (zone 4 real
-art, the ending at 1x, the before/after report) come next, one commit each.
+The systems are untouched; this round is only how it looks. Parts 0-3 are in
+(the drop-ins, the fonts, zone 4 fills the frame, zone 4 real art). Parts 4-5
+(the ending at 1x, the before/after report) come next, one commit each.
+
+### Part 3: zone 4 real art (what to look at)
+F3, then 1-6. Look at the walls with the torch off first (the forms should
+read from the ambient alone), then sweep the beam over them.
+- **Big forms first.** Every wall is a set of shapes with a lit side, a core
+  shadow, a sliver of reflected light on the shadow edge and a cast shadow
+  under it, in flat bands. No noise or dither on big surfaces; small lone
+  pixels are cleaned out. The normal map comes from the same shapes, so the
+  torch slides over the curve instead of lighting a flat picture.
+- **Colour:** dark wine, maroon and bruise purple. Bright pink only where
+  tissue is thin and backlit (the valve tips, a few membranes): 0.09% of the
+  canvas. The white cotton-blob spots are gone (the test counts them: 0).
+- **The Threshold (D1):** the brick room you came in by, and the flesh
+  coming over it in pillows. The doorway frame is painted with the tissue
+  growing round it; **the door you came through is a lit 8-frame sprite now
+  that swallows shut** (flat sheets of tissue closing over it, then a pucker)
+  once you're 2 tiles past it. The pipe runs into a lump; the cable sinks.
+- **The Throat (D2):** C-shaped cartilage rings, bowing with the tube,
+  irregular spacing (64-104 px) and thickness, low contrast, mucosa sagging
+  in pillows between them, muscle bundles staggered along the floor band.
+  Vessels pass under the rings. **Focal: a fire extinguisher off the shop
+  wall**, half swallowed: the wall swells round it, its lips cover its foot,
+  its hose turns into a vein.
+- **The Ribs (D3):** thick yellowish bone bands, rounded cross-section,
+  varying thickness, striated muscle between the close ones, tissue patches
+  growing over the bone, vessels in the grooves. **Focal: the rib arch**, a
+  huge one across the path, cracked at two thirds with the broken piece
+  offset, muscle knitting the crack, a sleeve of tissue swallowing its left
+  foot. The swallowed back-wall door is further on.
+- **The Valves (D4):** muscle wall, a fat sphincter band at each valve with
+  short fibre bundles across it. **The valves are a lit 6-frame sprite**
+  (lobes from the ceiling and floor meeting a bit below the middle, puckered
+  near the tips, a thin pink edge where they're thin), the frame picked from
+  how open the valve is. The ladder's going in at the far end.
+- **The Squeeze (D5):** wet rugae folds in lanes with bridges between them,
+  one vein; the crisps packet and the can half sunk.
+- **The Warm Room (D6):** half the vessels it had, and 4 big trunks (veins
+  dark blue-purple, arteries deep crimson), each with one or two fat
+  branches, sinking under the tissue and coming back up, a 1 px wet line on
+  the lit side only. **Focal: the 37 gauge, sunk** (it was already there:
+  the temperature gauges read 4, 11, 19, 28, 37 in order), with three
+  vessels converging on the swelling it's sunk in and the fuse box going
+  under a vein. Its lip is repainted in the zone's palette; the 37 still
+  reads.
+- The runtime overlays (the heartbeat swell on the big vessels) are restyled
+  to match: the swell is the vessel's own colour, not a red glow, with the
+  same one-sided wet line.
+- F3's zone 4 ART line now ends `focal: <this room's feature>, door frame
+  N/7, valve frames a,b,c,d,e`.
+
+### Part 3: my call, a sunk extinguisher in the Throat, not a gauge
+You asked for a sunk gauge as a focal feature. There's already one: the
+temperature system puts a gauge in each zone and the last one, in the Warm
+Room, reads 37 and is already sunk into the wall. Adding a second gauge in
+the Throat would break the 4 / 11 / 19 / 28 / 37 count (you'd read a gauge
+that isn't the next number, and the whole point of the count is that it only
+goes up). So the 37 gauge is the Warm Room's focal feature, and the Throat
+gets a fire extinguisher off the shop wall instead: something you walked
+past in zone 1, swallowed. Same idea, no broken system.
+
+### Part 3: how it's built
+- tools/flesh_forms.py (new): the forms engine. Every shape is a height
+  field in pixels: tubes with a real round cross-section (ribs, rings,
+  vessels), pillows (round masses, curved creases between them), the tube
+  wall's concave curve. One key light from the upper left; the N·L value is
+  cut into 4 bands per material (core shadow, shadow, mid, lit) plus a
+  hand-placed highlight; reflected light only on steep rims facing the
+  bounce; cast shadows marched along the light through the height field;
+  cavity darkening in the creases. Materials: mucosa, cartilage, bone,
+  muscle, rugae, vein, artery, deep, bruise, nerve, fat, metal, rubber.
+- tools/flesh_rooms.py (new): one painter per room (the anatomy and its
+  focal feature), and the swallowed props as small pixel sprites (the
+  extinguisher, the door frame, the ladder, the crisps, the fuse box) with
+  lips of tissue over their bottoms.
+- tools/gen_flesh.py runs them per room, paints the deep tissue with the same
+  engine (big cushions, a medium layer, faint sinking veins), writes the
+  valve and door sheets and zone4_sprites.json (their sizes), and writes
+  each room's big vessels with their kind (vein/artery) for the heartbeat.
+- The rooms are painted 1.45x brighter than the body round them: at zone 4's
+  ambient they read as hollows and the body as mass.
+- zone4_life.gd: the vector-drawn swallowed props, the valve "eyes" and the
+  grey fuse box are gone (the canvas has them); the door and the valves are
+  Sprite2Ds whose frame follows the system; the mucus strands in the tall
+  rooms are shorter (84-108 px, were floor to ceiling).
+
+### Brutal notes on part 3
+- **It's still dark, and the screen's grainy.** Zone 4's darkness (~0.34) and
+  its post FX (grain 0.10, desaturate 0.40, vignette 0.78) sit on top of the
+  pixel art: the grain puts noise back on the surfaces I just took the noise
+  off, and the desaturate greys the bone. Those are global systems, so I
+  didn't touch them in an art pass. My advice: drop zone 4's grain to ~0.04
+  and its desaturate to ~0.2. One line in post_fx.gd (ZONE_FX[4]); say the
+  word.
+- **The ribs are the brightest thing in the zone.** In the first render lit
+  bone read cream, nearly white under the desaturate; I made the bone darker
+  and yellower and they read as dirty yellow bone now, but they still pop
+  more than anything else in zone 4. It's the focal room, so I left it.
+- **The striated muscle between the close ribs reads as horizontal blinds.**
+  It's the right anatomy and the wrong read at this size.
+- **The Throat's rings read a bit like pale pillars** from the far side of
+  the room; they only bow when you're near them.
+- **The valves look like pillars of meat** when they're shut. They're a big
+  improvement on the 224 px eyes, but the lobes are too uniform: every valve
+  is the same sheet.
+- **The Valves room's wall is the weakest one**: the muscle cushions are a
+  bit too regular and read like a stone wall in places.
+- **The Squeeze barely reads** at all: an 80 px slot, mostly the deep tissue,
+  and the rugae are dark. It's the tight room on purpose, but there's not
+  much to look at.
+- The pillows everywhere are a bit samey in size. A few more really big
+  masses and fewer medium ones would read better.
 
 ### Part 2: zone 4 fills the frame (what to look at)
 F3, then 1-6 jumps to each zone 4 room. In each one:
@@ -253,6 +364,24 @@ it.
   wobbles 58-69 px) and passed 3 of 3 reruns: flaky, older than this round,
   nothing in zone 2 changed.
 - Renders: `_smoketest/zone4_shots.gd` (every zone 4 room, lit and unlit).
+
+### Tests (part 3)
+- New: `zone4_paint_test` checks:
+  - the old vector drawing is gone (no `_things` layer, no `_draw_valve`);
+  - the 5 valves are 6-frame lit sprite sheets (normal maps); shut is frame
+    0, open is frame 5, half open is in between, and the live sprite shows
+    the frame the system says;
+  - the door is an 8-frame lit sprite sheet: frame 0 before, in between
+    while it swallows, 7 once it's shut; the live sprite matches;
+  - the canvas has no white cotton blobs (no 3x3 near-white patch) and
+    bright pink is under 1% of it (0.09%);
+  - every heartbeat vessel is a vein or an artery; the Warm Room has 3-4 big
+    trunks (4);
+  - F3 names the focal feature in D2, D3 and D6 and shows the door and valve
+    frames.
+- The whole suite (37 tests + the zone 4 bot) passes, the new test included.
+- Renders: screenshots/artpass2/after/ (every zone 4 room, lit and unlit,
+  via `_smoketest/zone4_shots.gd`). Part 5 puts them next to the befores.
 
 ## Build 0.5: what to test (zone 4, the ending, the credits)
 

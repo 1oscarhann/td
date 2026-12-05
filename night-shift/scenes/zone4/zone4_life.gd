@@ -12,8 +12,10 @@ extends Node2D
 ##     stopped, and it never carries you into a death
 ##  f) mucus strands: they stretch as you walk through and snap, wet
 ##  g) swallowed things: a pipe that turns into an artery, a cable that turns
-##     into a nerve, a door, a ladder, shop stock, a fuse box, sinking into the
-##     walls; the last gauge (37) half sunk in the Warm Room's wall
+##     into a nerve, a fire extinguisher, a door, a ladder, shop stock, a fuse
+##     box, sinking into the walls; the last gauge (37) half sunk in the Warm
+##     Room's wall. (Art pass 2: all painted into the canvas by
+##     tools/gen_flesh.py; the 37 is a prop, scenes/props/gauge.gd.)
 ##  h) sound: wet steps (player.gd), the heartbeat, the breathing, gurgles,
 ##     tissue creaking, wet valves; everything muffled in here
 ##  i) the door behind you swallows shut
@@ -54,7 +56,6 @@ var _glow_layer: CanvasLayer
 var _glow: Node2D
 var _vessels: Node2D
 var _floor: Node2D
-var _things: Node2D
 var _folds: Array = []          # {x0, x1, floor_y, ceil_y, clear, full, body, shape, poly, lit}
 var _waves: Array = []          # x positions (the Throat)
 var _wave_t := 1.0
@@ -108,10 +109,6 @@ func _ready() -> void:
 	_glow.material = gm
 	_glow.draw.connect(_draw_glow)
 	_glow_layer.add_child(_glow)
-	_things = Node2D.new()
-	_things.z_index = -8
-	_things.draw.connect(_draw_things)
-	add_child(_things)
 	_vessels = Node2D.new()
 	_vessels.z_index = -7
 	_vessels.draw.connect(_draw_vessels)
@@ -209,7 +206,6 @@ func _process(delta: float) -> void:
 	_glow.queue_redraw()
 	_vessels.queue_redraw()
 	_floor.queue_redraw()
-	_things.queue_redraw()
 
 
 # ------------------------------------------------------------------ c) recoil
@@ -385,8 +381,10 @@ func _build_strands() -> void:
 			var x := r.position.x + r.size.x * float(f)
 			var top := r.position.y + 2.0
 			var bot := r.end.y
-			if id == "D3":
-				top = bot - 90.0                       # (from a low fold, not the vault)
+			if r.size.y > 120.0:
+				# (art pass 2: the tall rooms' strands hang from the back wall's
+				# folds a little over head height, not 200 px from the ceiling)
+				top = bot - 84.0 - 24.0 * float(f)
 			var pts := PackedVector2Array()
 			var n := 9
 			for i in n:
@@ -562,11 +560,20 @@ func _draw_floor() -> void:
 
 # ------------------------------------------------------------------ b) vessels, membranes
 
+## The heartbeat: a swelling runs down each big vessel, in the vessel's own
+## colour (veins dark blue-purple, arteries deep crimson), with the same one
+## wet line along its lit side the painting has. No pale blobs.
+const VEIN_SWELL := Color(0.16, 0.1, 0.24)
+const ARTERY_SWELL := Color(0.34, 0.05, 0.09)
+const SWELL_WET := Color(0.62, 0.45, 0.5)
+
+
 func _draw_vessels() -> void:
 	var sb := since_beat()
 	if sb > 0.7:
 		return
 	var k := sb / 0.7
+	var fade := sin(k * PI)
 	for id: String in zone4.rooms:
 		var d: Dictionary = zone4.room_data(id)
 		var r: Rect2 = zone4.room_rect(id)
@@ -574,16 +581,28 @@ func _draw_vessels() -> void:
 			continue
 		for v in d.get("vessels", []):
 			var pts: Array = v.pts
-			if pts.size() < 3:
+			if pts.size() < 4:
 				continue
-			# The bulge travels the vessel's length on each beat.
-			var idx := int(k * float(pts.size() - 1))
-			var a: Array = pts[idx]
-			var rad: float = float(a[2]) if a.size() > 2 else float(v.r)
-			var c := r.position + Vector2(float(a[0]), float(a[1]))
-			var fade := sin(k * PI)
-			_vessels.draw_circle(c, rad * 1.5, Color(0.62, 0.14, 0.18, 0.55 * fade))
-			_vessels.draw_circle(c + Vector2(-rad * 0.3, -rad * 0.4), rad * 0.6, Color(1.0, 0.8, 0.8, 0.35 * fade))
+			# The swell travels the vessel's length on each beat.
+			var idx := clampi(int(k * float(pts.size() - 2)), 1, pts.size() - 3)
+			var line := PackedVector2Array()
+			var rad := 0.0
+			for j in range(idx - 1, idx + 2):
+				var a: Array = pts[j]
+				line.append(r.position + Vector2(float(a[0]), float(a[1])))
+				rad = maxf(rad, float(a[2]) if a.size() > 2 else float(v.r))
+			var col: Color = ARTERY_SWELL if str(v.get("kind", "")) == "artery" else VEIN_SWELL
+			col.a = 0.7 * fade
+			_vessels.draw_polyline(line, col, rad * 2.0 + 1.0)
+			# its wet line, on the lit side (up and left)
+			var dirv := (line[2] - line[0]).normalized()
+			var nrm := Vector2(-dirv.y, dirv.x)
+			if nrm.dot(Vector2(-0.56, -0.83)) < 0.0:
+				nrm = -nrm
+			var wet := SWELL_WET
+			wet.a = 0.5 * fade
+			var off := nrm * (rad + 0.5)
+			_vessels.draw_line((line[0] + off).round(), (line[2] + off).round(), wet, 1.0)
 
 
 func _draw_glow() -> void:
@@ -610,91 +629,6 @@ func _near(r: Rect2) -> bool:
 	return p != null and p.global_position.x > r.position.x - 500.0 and p.global_position.x < r.end.x + 500.0
 
 
-# ------------------------------------------------------------------ g) swallowed things
-
-func _draw_things() -> void:
-	var tissue := Color(0.46, 0.13, 0.17)
-	var rim := Color(0.78, 0.42, 0.46)
-	# The pipe from upstairs runs along the Threshold's ceiling into the
-	# flesh, and comes out the other side as an artery.
-	var r1: Rect2 = zone4.room_rect("D1")
-	var r2: Rect2 = zone4.room_rect("D2")
-	if r1.size.x > 0.0 and _near(r1.merge(r2)):
-		var y := r1.position.y + 7.0
-		var x_turn := r1.end.x - 70.0
-		_things.draw_line(Vector2(r1.position.x + 30.0, y), Vector2(x_turn, y), Color(0.32, 0.33, 0.34), 5.0)
-		_things.draw_line(Vector2(r1.position.x + 30.0, y - 1.5), Vector2(x_turn, y - 1.5), Color(0.55, 0.56, 0.56), 1.0)
-		for k in 6:                                       # where it goes in: the lips
-			var lx := x_turn + float(k) * 3.0
-			_things.draw_line(Vector2(lx, y - 5.0 + k % 2), Vector2(lx, y + 5.0 - k % 2), tissue, 3.0)
-		var pulse := sin(clampf(since_beat() / 0.6, 0.0, 1.0) * PI)
-		var ay := y
-		var prev := Vector2(x_turn + 18.0, ay)
-		var x := prev.x
-		while x < r2.end.x - 20.0:
-			x += 12.0
-			ay = y + sin(x * 0.02) * 4.0 + (r2.position.y - r1.position.y) * clampf((x - r2.position.x) / 60.0, 0.0, 1.0)
-			var nxt := Vector2(x, ay)
-			_things.draw_line(prev, nxt, Color(0.6, 0.1, 0.13), 5.0 + pulse * 1.0)
-			_things.draw_line(prev + Vector2(0, -1.5), nxt + Vector2(0, -1.5), Color(0.85, 0.35, 0.36), 1.0)
-			prev = nxt
-		# The cable that becomes a nerve: grey and straight, then pale and knotted.
-		var cy := r1.end.y - 26.0
-		_things.draw_line(Vector2(r1.position.x + 50.0, cy), Vector2(r1.end.x - 40.0, cy), Color(0.12, 0.12, 0.13), 2.0)
-		var nx := r1.end.x - 40.0
-		var np := Vector2(nx, cy)
-		while nx < r2.position.x + r2.size.x * 0.6:
-			nx += 10.0
-			var q := Vector2(nx, cy + sin(nx * 0.05) * 3.0 - 6.0 * clampf((nx - r2.position.x) / 80.0, 0.0, 1.0))
-			_things.draw_line(np, q, Color(0.86, 0.8, 0.6, 0.9), 1.0)
-			if int(nx) % 60 < 10:
-				_things.draw_circle(q, 2.0, Color(0.9, 0.84, 0.62))
-			np = q
-	# Half-digested things sinking into the walls.
-	_sunk("D3", 0.82, 54.0, func(c: Vector2):
-		_things.draw_set_transform(c, deg_to_rad(9.0), Vector2.ONE)
-		_things.draw_rect(Rect2(-12, -22, 24, 44), Color(0.33, 0.24, 0.17))      # a door
-		_things.draw_rect(Rect2(-9, -18, 18, 14), Color(0.27, 0.19, 0.13))
-		_things.draw_rect(Rect2(6, 0, 2, 2), Color(0.6, 0.55, 0.4))
-		_things.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE), tissue, rim, Vector2(14, 6))
-	_sunk("D4", 0.88, 40.0, func(c: Vector2):
-		_things.draw_set_transform(c, deg_to_rad(-28.0), Vector2.ONE)
-		_things.draw_line(Vector2(-4, -26), Vector2(-4, 26), Color(0.4, 0.4, 0.38), 2.0)   # a ladder
-		_things.draw_line(Vector2(5, -26), Vector2(5, 26), Color(0.4, 0.4, 0.38), 2.0)
-		for k in 6:
-			_things.draw_line(Vector2(-4, -22 + k * 9), Vector2(5, -22 + k * 9), Color(0.45, 0.45, 0.42), 1.0)
-		_things.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE), tissue, rim, Vector2(10, 14))
-	_sunk("D5", 0.7, 22.0, func(c: Vector2):
-		_things.draw_rect(Rect2(c + Vector2(-10, -6), Vector2(9, 12)), Color(0.75, 0.62, 0.2))   # crisps
-		_things.draw_rect(Rect2(c + Vector2(-9, -3), Vector2(7, 3)), Color(0.8, 0.2, 0.15))
-		_things.draw_rect(Rect2(c + Vector2(3, -4), Vector2(5, 9)), Color(0.55, 0.58, 0.62))     # a can
-		_things.draw_rect(Rect2(c + Vector2(3, -4), Vector2(5, 2)), Color(0.75, 0.78, 0.8)), tissue, rim, Vector2(4, 6))
-	_sunk("D6", 0.62, 60.0, func(c: Vector2):
-		_things.draw_rect(Rect2(c + Vector2(-11, -14), Vector2(22, 28)), Color(0.42, 0.43, 0.44))   # the fuse box
-		_things.draw_rect(Rect2(c + Vector2(-9, -12), Vector2(18, 24)), Color(0.34, 0.35, 0.36))
-		_things.draw_rect(Rect2(c + Vector2(-7, -9), Vector2(14, 3)), Color(0.75, 0.7, 0.2))
-		TinyFont.draw_centered(_things, c.x, c.y - 5.0, "FUSES", Color(0.1, 0.1, 0.1)), tissue, rim, Vector2(12, 10))
-
-
-## Something sinking into a room's wall at (fx of its width, y above the
-## floor): drawn, then lips of tissue grown over its lower part.
-func _sunk(id: String, fx: float, up: float, draw_thing: Callable, tissue: Color, rim: Color, sink: Vector2) -> void:
-	var r: Rect2 = zone4.room_rect(id)
-	if r.size.x <= 0.0 or not _near(r):
-		return
-	var c := Vector2(r.position.x + r.size.x * fx, r.end.y - up)
-	draw_thing.call(c)
-	var pts := PackedVector2Array()
-	for i in 12:
-		var a := float(i) / 11.0 * PI
-		var rr := 1.0 + 0.15 * sin(float(i) * 2.3)
-		pts.append(c + Vector2(cos(a) * (sink.x + 14.0) * rr, sink.y + sin(a) * 10.0 * rr))
-	pts.append(c + Vector2(-(sink.x + 14.0), sink.y))
-	_things.draw_colored_polygon(pts, tissue)
-	for i in range(1, 6):
-		_things.draw_line(pts[i - 1], pts[i], rim, 1.0)
-
-
 # ------------------------------------------------------------------ i) the door
 
 func _build_door() -> void:
@@ -703,9 +637,16 @@ func _build_door() -> void:
 			var cell: Vector2i = d.cell
 			_door = {"x": float(cell.x) * 16.0 + 8.0, "y": level._floor_y(cell), "t": -1.0, "done": false}
 	if not _door.is_empty():
-		var n := Node2D.new()
+		# The doorway itself is painted into the canvas; this is the flesh
+		# that closes over it (art/zone4/door_swallow: 8 frames, 0 empty, 7
+		# the puckered seam it leaves).
+		var info := _sprite_info("door", {"w": 32, "h": 52, "floor": 48, "frames": 8})
+		var n := Sprite2D.new()
+		n.texture = load("res://art/zone4/door_swallow.tres")
+		n.hframes = int(info.frames)
+		n.centered = false
+		n.position = Vector2(float(_door.x) - float(info.w) * 0.5, float(_door.y) - float(info.floor))
 		n.z_index = -6
-		n.draw.connect(_draw_door.bind(n))
 		add_child(n)
 		_door["node"] = n
 
@@ -721,38 +662,27 @@ func _update_door(p, delta: float) -> void:
 		_door.t = float(_door.t) + delta
 		if _door.t >= 1.6:
 			_door.done = true
-	_door.node.queue_redraw()
+	_door.node.frame = door_frame()
 
 
-## The way you came in: a doorway in the brick. When you're through, lips of
-## flesh close over it from above and below, like a throat swallowing, and
-## leave a puckered seam.
-func _draw_door(n: Node2D) -> void:
-	var x: float = _door.x
-	var y: float = _door.y
-	var w := 18.0
-	var h := 40.0
-	n.draw_rect(Rect2(x - w * 0.5 - 3.0, y - h - 3.0, w + 6.0, h + 3.0), Color(0.3, 0.24, 0.2))    # the brick frame
-	n.draw_rect(Rect2(x - w * 0.5, y - h, w, h), Color(0.04, 0.03, 0.03))                          # the dark doorway
-	var k := 1.0 if _door.done else (clampf(float(_door.t) / 1.6, 0.0, 1.0) if _door.t >= 0.0 else 0.0)
-	if k <= 0.0:
-		return
-	# A swallow: it closes from the top first, a beat later from below, and
-	# meets two thirds of the way down.
-	var top_k := clampf(k * 1.3, 0.0, 1.0)
-	var bot_k := clampf((k - 0.2) * 1.4, 0.0, 1.0)
-	var meet := y - h * 0.34
-	var top_edge := lerpf(y - h, meet, ease(top_k, 0.4))
-	var bot_edge := lerpf(y, meet, ease(bot_k, 0.4))
-	var fl := Color(0.5, 0.15, 0.19)
-	n.draw_rect(Rect2(x - w * 0.5 - 2.0, y - h - 2.0, w + 4.0, top_edge - (y - h) + 2.0), fl)
-	n.draw_rect(Rect2(x - w * 0.5 - 2.0, bot_edge, w + 4.0, y - bot_edge), fl)
-	n.draw_line(Vector2(x - w * 0.5, top_edge), Vector2(x + w * 0.5, top_edge), Color(0.82, 0.48, 0.5), 1.0)
-	n.draw_line(Vector2(x - w * 0.5, bot_edge), Vector2(x + w * 0.5, bot_edge), Color(0.82, 0.48, 0.5), 1.0)
+## Which frame of the swallow: 0 open, 1-6 closing (from the top first, a
+## beat later from below, meeting a third of the way down), 7 shut.
+func door_frame() -> int:
+	var last: int = _door.node.hframes - 1
 	if _door.done:
-		for i in 7:                                      # the pucker
-			var a := float(i) / 7.0 * TAU
-			n.draw_line(Vector2(x, meet), Vector2(x, meet) + Vector2(cos(a), sin(a) * 0.6) * 8.0, Color(0.3, 0.06, 0.09), 1.0)
+		return last
+	if float(_door.t) < 0.0:
+		return 0
+	return clampi(1 + int(float(_door.t) / 1.6 * float(last - 1)), 1, last - 1)
+
+
+func _sprite_info(key: String, fallback: Dictionary) -> Dictionary:
+	var path := "res://art/zone4/zone4_sprites.json"
+	if FileAccess.file_exists(path):
+		var d = JSON.parse_string(FileAccess.get_file_as_string(path))
+		if d is Dictionary and d.has(key):
+			return d[key]
+	return fallback
 
 
 # ------------------------------------------------------------------ the valves (D4)
@@ -775,12 +705,18 @@ func _build_valves() -> void:
 		cs.position = Vector2(x, (floor_y + ceil_y) * 0.5)
 		body.add_child(cs)
 		add_child(body)
-		var node := Node2D.new()
+		# A sphincter seen side on (art/zone4/valve: 6 frames, shut -> open):
+		# a lobe of ring muscle from the ceiling, one from the floor.
+		var info := _sprite_info("valve", {"w": 64, "h": 272, "above": 28, "frames": 6})
+		var node := Sprite2D.new()
+		node.texture = load("res://art/zone4/valve.tres")
+		node.hframes = int(info.frames)
+		node.centered = false
+		node.position = Vector2(x - float(info.w) * 0.5, ceil_y - float(info.above))
 		node.z_index = -6
 		add_child(node)
 		var v := {"x": x, "floor_y": floor_y, "ceil_y": ceil_y, "phase": float(d.get("phase", 0.0)),
 				"open": 0.0, "body": body, "cs": cs, "node": node, "was_open": false, "open_since": -1.0, "shut_since": 0.0}
-		node.draw.connect(_draw_valve.bind(node, v))
 		_valves.append(v)
 
 
@@ -804,35 +740,13 @@ func _update_valves(p, delta: float) -> void:
 		if is_open and not v.was_open:
 			AudioDirector.play_at("wet_valve", Vector2(v.x, float(v.floor_y) - 40.0), -4.0, 0.1, 700.0)
 		v.was_open = is_open
-		v.node.queue_redraw()
+		v.node.frame = valve_frame(v)
 
 
-## A sphincter: radial folds of muscle round an opening that squeezes shut.
-func _draw_valve(n: Node2D, v: Dictionary) -> void:
-	var x: float = v.x
-	var top: float = v.ceil_y
-	var bot: float = v.floor_y
-	var c := Vector2(x, (top + bot) * 0.5)
-	var ry := (bot - top) * 0.5
-	var rx := 14.0
-	var o: float = ease(float(v.open), 0.6)
-	# The ring of muscle.
-	n.draw_set_transform(c, 0.0, Vector2(rx / ry, 1.0))
-	n.draw_circle(Vector2.ZERO, ry + 4.0, Color(0.42, 0.11, 0.15))
-	n.draw_circle(Vector2.ZERO, ry, Color(0.62, 0.2, 0.24))
-	# The opening: dark, wet-rimmed.
-	var hole := ry * o * 0.86
-	if hole > 1.0:
-		n.draw_circle(Vector2.ZERO, hole, Color(0.05, 0.01, 0.02))
-	# Radial folds, twisting as it closes.
-	for i in 16:
-		var a := float(i) / 16.0 * TAU + (1.0 - o) * 0.6
-		var r0 := maxf(hole, 2.0)
-		var p0 := Vector2(cos(a), sin(a)) * r0
-		var p1 := Vector2(cos(a + 0.25 * (1.0 - o)), sin(a + 0.25 * (1.0 - o))) * (ry + 2.0)
-		n.draw_line(p0, p1, Color(0.3, 0.05, 0.08), 2.0)
-		n.draw_line(p0 + Vector2(1, -1), p1 + Vector2(1, -1), Color(0.85, 0.5, 0.52, 0.6), 1.0)
-	n.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+## The valve's frame: how open it is, eased like the old drawing was.
+func valve_frame(v: Dictionary) -> int:
+	var last: int = v.node.hframes - 1
+	return clampi(int(round(ease(float(v.open), 0.6) * float(last))), 0, last)
 
 
 # ------------------------------------------------------------------ the torch takeover (part 4)
@@ -930,9 +844,23 @@ func debug_line() -> String:
 	return "ZONE 4: %s  breath %.2f  beat %d  recoil %.2f  takeover %.2f  folds (clearance px, * lit) %s  waves %d  push %.0f  strands snapped %d/%d  prints %d  drags %d" % [
 			zone4.room_at(p.global_position), breath(), beats, recoil, takeover, ", ".join(folds), _waves.size(), p.ext_push,
 			_strands.filter(func(s): return s.snapped).size(), _strands.size(), _prints.size(), _drags.size()] \
-			+ "  ART: beam %dpx %d deg, edge occluders %d, canvas %s" % [int(p.torch.cone_length), int(p.torch.cone_angle_deg),
-					zone4.occluders.size(), _canvas_debug()] \
+			+ "  ART: beam %dpx %d deg, edge occluders %d, canvas %s, focal: %s, %s" % [int(p.torch.cone_length), int(p.torch.cone_angle_deg),
+					zone4.occluders.size(), _canvas_debug(), FOCAL.get(zone4.room_at(p.global_position), "-"), _frames_debug()] \
 			+ ("  TORCH: " + takeover_debug if takeover_debug != "" else "")
+
+
+## Each room's hand-composed feature by the path (tools/flesh_rooms.py).
+const FOCAL := {"D1": "the doorway you came in by (it swallows shut)", "D2": "the swallowed fire extinguisher",
+		"D3": "the cracked rib arch", "D4": "the valves", "D5": "the crisps and the can", "D6": "the 37 gauge, sunk"}
+
+
+## F3: the frames the door and the valves are showing.
+func _frames_debug() -> String:
+	var vf := PackedStringArray()
+	for v: Dictionary in _valves:
+		vf.append(str(v.node.frame))
+	return "door frame %s/%d, valve frames %s" % [str(door_frame()) if not _door.is_empty() else "-",
+			(_door.node.hframes - 1) if not _door.is_empty() else 0, ",".join(vf)]
 
 
 ## F3: the room's canvas slice (where it sits, how big) and its room height.

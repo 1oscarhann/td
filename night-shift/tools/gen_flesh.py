@@ -28,9 +28,11 @@ Zone 4 is one painted body. There is no outside.
     edge (zone4_occluders.json), a few pixels into the tissue: the torch
     lights the wet lip and stops, following the curves, not the tile grid.
 
-Part 2 of the pass: the room interiors (the back walls) are still Build
-0.5's painters (tools/flesh_v1.py) at the new room sizes. Part 3 repaints
-them.
+Part 3 of the pass: the room interiors are painted as big forms first
+(tools/flesh_forms.py: height fields, one key light, banded per material,
+reflected light, cast shadows; tools/flesh_rooms.py: each room's anatomy and
+its one focal feature). The valves and the swallowing door are sprite
+sheets drawn the same way (valve.*, door_swallow.*, zone4_sprites.json).
 
 Writes art/zone4/:
   room_D1..D6.png/_n/_s/.tres   the canvas, one slice per room
@@ -40,6 +42,8 @@ Writes art/zone4/:
   flesh_tiles.*                 the zone 4 atlas: transparent (collision only)
   lining_D2/_D5.*               small tiling linings for the Tunnel's mass
                                 and the Squeeze's folds
+  valve.*, door_swallow.*       sprite sheets (6 and 8 frames), sized in
+  zone4_sprites.json            zone4_sprites.json
 Deterministic (fixed seeds). numpy + Pillow only.
 """
 import json
@@ -52,7 +56,9 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import flesh_v1 as v1  # noqa: E402  (part 2: Build 0.5's room interiors)
+import flesh_forms as ff  # noqa: E402  (part 3: forms and light)
+import flesh_rooms as fr  # noqa: E402  (part 3: the rooms' anatomy)
+import flesh_v1 as v1  # noqa: E402  (its value noise)
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(HERE, "art", "zone4")
@@ -63,14 +69,14 @@ RES_DIR = "res://art/zone4/"
 T = 16
 PAD_L, PAD_R = 22, 30      # zone 4's rock margins in tiles (test_level._in_zone4)
 LIT_BAND = 5.0             # how far the torch gets into the tissue past its edge (px)
+ROOM_GAIN = 1.45           # the rooms' walls are painted brighter than the body round them:
+                           # at zone 4's ambient they read as hollows, the body as mass
 
 # ---------------------------------------------------------------- palette
 # Texture values. On screen (x ~0.34, then the vignette) the deep tissue
 # reads R ~10-50: dark wine folds, near-black only in the creases.
 DEEP = [(26, 8, 18), (66, 20, 38), (90, 28, 48), (116, 38, 60), (138, 50, 70)]
-BRUISE = [(62, 28, 68), (80, 38, 84)]
-LIP = [(70, 18, 36), (112, 30, 50), (150, 46, 62), (186, 74, 84), (218, 124, 126)]
-DEEP_VEIN = [(40, 18, 46), (58, 30, 70), (82, 46, 92), (112, 72, 120)]
+LIP = [(60, 16, 32), (94, 26, 44), (124, 38, 54), (150, 58, 70), (176, 88, 96)]
 
 
 def C(c):
@@ -98,6 +104,7 @@ class Level:
             self.rooms[m.group(1)] = {"x0": int(m.group(2)), "x1": int(m.group(3)),
                                       "floor": int(m.group(4)), "top": int(m.group(5))}
         self.valves = [int(m.group(1)) for m in re.finditer(r'\{"type": "valve", "cell": Vector2i\((\d+), \d+\)', src)]
+        self.door_cell = int(re.search(r'\{"type": "swallow_door", "cell": Vector2i\((\d+), \d+\)', src).group(1))
 
     def is_open(self, x, y):
         if y < 0 or y >= self.H or x < 0 or x >= len(self.rows[y]):
@@ -195,27 +202,8 @@ def smoothstep(e0, e1, x):
     return t * t * (3 - 2 * t)
 
 
-def bands(v, edges):
-    out = np.zeros(v.shape, np.int32)
-    for e in edges:
-        out += (v > e)
-    return out
-
-
 def pick(stops, idx):
     return np.array(stops, np.float32)[np.clip(idx, 0, len(stops) - 1)]
-
-
-def clean(idx, passes=2):
-    """No lone pixels: one that differs from all four neighbours takes theirs."""
-    a = idx.copy()
-    for _ in range(passes):
-        p = np.pad(a, 1, mode="edge")
-        up, dn, lf, rt = p[:-2, 1:-1], p[2:, 1:-1], p[1:-1, :-2], p[1:-1, 2:]
-        lone = (a != up) & (a != dn) & (a != lf) & (a != rt)
-        cand = np.where(up == dn, up, np.where(lf == rt, lf, np.where(up == lf, up, dn)))
-        a = np.where(lone, cand, a)
-    return a
 
 
 def normals(h, strength):
@@ -224,13 +212,6 @@ def normals(h, strength):
     ny = (p[2:, 1:-1] - p[:-2, 1:-1]) * strength     # Y up (the game's convention)
     ln = np.sqrt(nx * nx + ny * ny + 1.0)
     return np.dstack([nx / ln, ny / ln, 1.0 / ln])
-
-
-def lambert(h, strength, light=(-0.35, 0.7, 0.62)):
-    n = normals(h, strength)
-    l = np.array(light, np.float32)
-    l /= np.linalg.norm(l)
-    return np.clip(n[..., 0] * l[0] + n[..., 1] * l[1] + n[..., 2] * l[2], 0, 1)
 
 
 # ---------------------------------------------------------------- writing
@@ -261,112 +242,29 @@ def write_canvas(name, rgb, nrm, spec, shininess=0.42, spec_color=(1, 0.9, 0.9))
     print("wrote art/zone4/%s %dx%d" % (name, w, h))
 
 
-# ---------------------------------------------------------------- vessels
-def vessel_path(rng, x, y, a, length, r0, r1, wiggle=0.1, step=2.0):
-    pts = []
-    turn = 0.0
-    n = int(length / step)
-    for i in range(n):
-        t = i / max(1, n - 1)
-        turn = turn * 0.9 + rng.normal(0, wiggle) * 0.3
-        a += turn
-        x += math.cos(a) * step
-        y += math.sin(a) * step
-        pts.append((x, y, r0 + (r1 - r0) * t ** 0.8))
-    return pts
-
-
-def draw_vessels(rgb, height, spec, vessels, stops, show):
-    """Tapered, flat-banded vessels: a dark wall, the body, a 1 px wet line
-    along the upper side only. `show` (0..1 per px): where it's low the
-    vessel has sunk under the tissue (only a faint trace, or nothing)."""
-    h, w = height.shape
-    body, core, hi = (Image.new("L", (w, h), 0) for _ in range(3))
-    db, dc, dh = ImageDraw.Draw(body), ImageDraw.Draw(core), ImageDraw.Draw(hi)
-    for pts in vessels:
-        for i in range(1, len(pts)):
-            x0, y0, r0 = pts[i - 1]
-            x1, y1, r1 = pts[i]
-            r = (r0 + r1) * 0.5
-            db.line((x0, y0, x1, y1), fill=255, width=max(1, int(round(r * 2))))
-            db.ellipse((x1 - r, y1 - r, x1 + r, y1 + r), fill=255)
-            if r >= 1.5:
-                dc.line((x0, y0 + r * 0.2, x1, y1 + r * 0.2), fill=255, width=max(1, int(round(r * 0.9))))
-            if r >= 1.3:
-                dh.line((x0, y0 - r * 0.6, x1, y1 - r * 0.6), fill=255, width=1)
-    m = np.asarray(body) > 127
-    c = np.asarray(core) > 127
-    g = (np.asarray(hi) > 127) & m
-    vis = m & (show > 0.45)
-    trace = m & (show <= 0.45) & (show > 0.2)
-    rgb[vis & ~c] = C(stops[0])
-    rgb[vis & c] = C(stops[1])
-    rgb[trace] = rgb[trace] * 0.82 + C(stops[0]) * 0.18
-    rgb[g & vis & (show > 0.7)] = C(stops[3])
-    rgb[g & vis & (show <= 0.7)] = C(stops[2])
-    height += vis * 0.1 + (vis & c) * 0.05
-    spec[vis] = np.maximum(spec[vis], 0.5)
-    spec[g & vis] = 0.9
-
-
 # ---------------------------------------------------------------- deep tissue
 def deep_tissue(W, H, rng, open_vis):
-    """The body where the rooms aren't: big soft folds, low contrast. The
-    fold layers wrap the cavities (an organ's wall is layered round its
-    hollow), bent about by big slow warps so they never read as contour
-    lines; rounded ridges, thin creases between."""
-    dist = gblur(distance_in(~open_vis, 200), 7.0)
-    warp_a = v1.noise(W, H, 130, rng, 2)
-    warp_b = v1.noise(W, H, 44, rng, 2)
-    spacing = 24.0 + 18.0 * v1.noise(W, H, 260, rng, 2)      # layers thicken and thin
-    phase = dist / spacing * 2.0 * math.pi + warp_a * 14.0 + warp_b * 3.0
-    s = 0.5 + 0.5 * np.sin(phase)
-    # Where a layer's height dies away it merges into the next: no two
-    # creases run parallel for long.
-    amp = smoothstep(0.15, 0.75, v1.noise(W, H, 70, rng, 3))
-    hgt = gblur((s ** 0.6) * (0.25 + 0.75 * amp), 1.2)
-    shade = lambert(hgt, 7.0)
-    crease = (s < 0.07) & (amp > 0.45)
-    idx = clean(bands(shade, [0.42, 0.6, 0.76]) + 1)        # 1..4
-    idx = np.where(crease, 0, idx)
-    idx = clean(idx)
-    rgb = pick(DEEP, idx)
-    broad = v1.noise(W, H, 220, rng, 2) > 0.58                 # bruise purple in broad regions
-    rgb[broad & (idx == 1)] = C(BRUISE[0])
-    rgb[broad & (idx == 2)] = C(BRUISE[1])
-    spec = (0.14 + 0.12 * (idx >= 3)).astype(np.float32)
-    return rgb, hgt * 0.6, spec
-
-
-# ---------------------------------------------------------------- part 2's interiors
-def _no_membranes(*_a, **_k):
-    return []
-
-
-v1.membranes = _no_membranes          # the pale "cotton" blobs are gone
-
-
-def _d1_flesh(w, h, rng, info):
-    shade, hgt = v1.tissue(w, h, rng, base=0.5)
-    vs = v1.grow_vessels(w, h, rng, [(w + 5, rng.uniform(10, h - 10), math.pi) for _ in range(3)], 2.2, branch=0.02)
-    rgb, height, spec = v1.compose(shade, hgt, rng, veins=vs[:2], arteries=vs[2:])
-    return rgb, height, spec, vs
-
-
-def _painter(fn):
-    def run(w, h, rng, info):
-        rgb, height, spec, vessels, _mems = fn(w, h, rng)
-        return rgb, height, spec, vessels
-    return run
-
-
-def interiors(level):
-    def valves(w, h, rng, info):
-        xs = [(c - info["tx"]) * T + 8.0 - info["A"] for c in level.valves]
-        rgb, height, spec, vessels, _m = v1.room_valves(w, h, rng, xs)
-        return rgb, height, spec, vessels
-    return {"D1": _d1_flesh, "D2": _painter(v1.room_throat), "D3": _painter(v1.room_ribs),
-            "D4": valves, "D5": _painter(v1.room_squeeze), "D6": _painter(v1.room_warm)}
+    """The body where the rooms aren't: big forms first. Big soft lobes
+    (stretched along the tubes: the body's layered round its hollows),
+    lit in the deep palette's low-contrast bands, with a crease round each
+    one; bruise purple a lobe at a time; a few faint vessels sinking in and
+    out. -> rgb, height (canvas scale), spec."""
+    p = ff.Paint(W, H)
+    p.mat[:] = ff.M["deep"]
+    ff.cushions(p, rng, 92.0, 16.0, 1.45, 0.82, mat=ff.M["deep"], bruised=0.2, hvar=(0.5, 1.25))
+    ff.cushions(p, rng, 46.0, 5.0, 1.3, 0.9, hvar=(0.3, 1.0), bruised=0.0)       # medium: smaller lobes on the big ones
+    p.mat[(p.mat != ff.M["bruise"])] = ff.M["deep"]
+    p.set_base()
+    for _ in range(max(3, W // 600)):
+        pts = ff.wander(rng, rng.uniform(0, W), rng.uniform(30, H - 30),
+                        rng.uniform(-0.5, 0.5) + (math.pi if rng.random() < 0.5 else 0.0),
+                        rng.uniform(200, 420), turn=0.05, ylim=(10, H - 10))
+        ff.vessel(p, rng, pts, rng.uniform(2.4, 3.4), 0.8, "vein", sink=0.5, record=False, flat=0.5)
+    rgb, spec, _n = ff.render(p, shadow_steps=30)
+    # (no wet lines this deep: they'd catch the eye where nothing happens)
+    dim = p.wet
+    rgb[dim] = rgb[dim] * 0.6
+    return rgb, p.hgt / 8.0, spec * 0.45
 
 
 # ---------------------------------------------------------------- tracing the edge
@@ -434,6 +332,13 @@ def simplify_loop(loop, eps=1.1):
     a = _dp(loop[:far + 1], eps)
     b = _dp(loop[far:] + [loop[0]], eps)
     return a[:-1] + b[:-1]
+
+
+def gauge37(level):
+    """Where temperature.gd puts the 37 gauge (zone 4's last section, 45% in,
+    30 px over the floor)."""
+    d6 = level.rooms["D6"]
+    return ((d6["x0"] + (d6["x1"] - d6["x0"]) * 0.45) * T, d6["floor"] * T - 30.0)
 
 
 # ---------------------------------------------------------------- the whole zone
@@ -513,22 +418,17 @@ def build():
             tile_rgb[j * T:(j + 1) * T, i * T:(i + 1) * T] = src[..., :3] * al
             tile_n[j * T:(j + 1) * T, i * T:(i + 1) * T] = atlas_n[v * T:(v + 1) * T, col * T:(col + 1) * T]
 
-    # 5. Deep tissue, and a few faint vessels through it, sinking and surfacing.
+    # 5. Deep tissue.
     rgb, hgt, spec = deep_tissue(W, H, rng, open_vis)
-    deepv = []
-    for _ in range(max(3, W // 420)):
-        deepv.append(vessel_path(rng, rng.uniform(0, W), rng.uniform(30, H - 30),
-                                 rng.uniform(-0.5, 0.5) + (math.pi if rng.random() < 0.5 else 0.0),
-                                 rng.uniform(160, 360), rng.uniform(2.0, 3.0), 0.7, wiggle=0.12))
-    show = v1.noise(W, H, 60, rng, 2)
-    draw_vessels(rgb, hgt, spec, deepv, DEEP_VEIN, np.clip((show - 0.25) * 2.0, 0, 1))
 
-    # 6. The rooms' back walls (part 2: Build 0.5's painters), faded into the
-    #    dark at their organic edges.
-    painters = interiors(level)
+    # 6. The rooms' back walls (tools/flesh_rooms.py), faded into the dark
+    #    at their organic edges.
+    props = fr.props_world(level)
     wall_rgb = np.zeros_like(rgb)
-    wall_h = np.zeros_like(hgt)
+    wall_n = np.zeros((H, W, 3), np.float32)
+    wall_n[...] = (0, 0, 1)
     wall_s = np.zeros_like(spec)
+    late = np.zeros((H, W), bool)
     covered = np.zeros((H, W), bool)
     room_vessels = {}
     for rid, r in rooms.items():
@@ -536,25 +436,33 @@ def build():
         top, bot = r["top"] * T, (r["floor"] + 1) * T
         m = 24
         A, B, TOP, BOT = max(0, a - m), min(W, b + m), max(0, top - m), min(H, bot + m)
-        w, h = B - A, BOT - TOP
-        prng = np.random.default_rng(ord(rid[1]) * 7919)
-        prgb, ph, ps, vessels = painters[rid](w, h, prng, {"tx": tx0, "A": A})
-        ph = (ph - ph.min()) / max(1e-6, float(ph.max() - ph.min()))
+        g = fr.G(B - A, BOT - TOP, a - A, top - TOP, b - a, bot - top, X0 + A, TOP, props=props,
+                 door_x=level.door_cell * T + 8.0, valves=[c * T + 8.0 for c in level.valves],
+                 gauge37=gauge37(level))
+        p = fr.paint(rid, g, np.random.default_rng(ord(rid[1]) * 7919))
+        prgb, ps, pn = ff.render(p, gain=ROOM_GAIN)
         sl = (slice(TOP, BOT), slice(A, B))
         take = ~covered[sl] | ((xx[sl] >= a) & (xx[sl] < b))
-        wall_rgb[sl] = np.where(take[..., None], prgb * 0.92, wall_rgb[sl])
-        wall_h[sl] = np.where(take, ph, wall_h[sl])
+        wall_rgb[sl] = np.where(take[..., None], prgb, wall_rgb[sl])
+        wall_n[sl] = np.where(take[..., None], pn, wall_n[sl])
         wall_s[sl] = np.where(take, ps, wall_s[sl])
+        late[sl] = np.where(take, p.late, late[sl])
         covered[sl] |= take
-        room_vessels[rid] = [[(p[0] + A - a, p[1] + TOP - top, p[2]) for p in pts] for pts in vessels]
+        room_vessels[rid] = [{"kind": v["kind"], "pts": [(x + A - a, y + TOP - top, rr) for (x, y, rr) in v["pts"]]}
+                             for v in p.vessels]
+    late_rgb, late_n, late_s = wall_rgb.copy(), wall_n.copy(), wall_s.copy()
     # Banded, ragged shadow where the back wall turns away into the body.
     jit = (v1.noise(W, H, 14, rng, 2) - 0.5) * 10.0
     ao = smoothstep(0.0, 30.0, d_in + jit)
     fade = 0.3 + 0.7 * (np.round(ao * 4.0) / 4.0)
     wall_rgb = wall_rgb * fade[..., None] + C(DEEP[1]) * (1.0 - fade[..., None]) * 0.7
     rgb = np.where(open_vis[..., None], wall_rgb, rgb)
-    hgt = np.where(open_vis, wall_h * (0.4 + 0.6 * ao) - (1.0 - ao) * 0.4, hgt)
+    hgt = np.where(open_vis, -(1.0 - ao) * 0.4, hgt)
     spec = np.where(open_vis, wall_s * (0.5 + 0.5 * ao), spec)
+    # (the walls' own normals, flattened a little towards the edges)
+    wn = wall_n.copy()
+    wn[..., :2] *= (0.45 + 0.4 * ao)[..., None]
+    wn /= np.linalg.norm(wn, axis=2, keepdims=True)
 
     # 7. The wet lip where the tissue's cut open: a rolled rim of lining,
     #    lit from above on floors, in shadow under ceilings.
@@ -565,14 +473,16 @@ def build():
     li = np.where(up_face, 3, np.where(dn_face, 1, 2))
     li = np.where(d_out <= 2, li + np.where(dn_face, 0, 1), li)
     rgb = np.where(lip[..., None], pick(LIP, li), rgb)
-    hgt = hgt + lip * np.sin(np.clip(d_out / 5.0, 0, 1) * math.pi) * 0.35
+    hgt = hgt + lip * np.sin(np.clip(d_out / 5.0, 0, 1) * math.pi) * 0.5
     spec = np.where(lip, 0.85, spec)
     glint = lip & up_face & (d_out == 1) & (v1.noise(W, H, 9, rng, 1) > 0.66)
     rgb[glint] = C(LIP[4])
 
     # 8. Where the flesh hasn't got to: the real tiles, darkened where the
     #    overgrowth's edge shades them, the overgrowth's own rolled edge.
-    nrm = normals(hgt, 3.0) * 0.5 + 0.5
+    nrm = normals(hgt, 3.0)
+    inner = open_vis & (d_in > 2)
+    nrm = np.where(inner[..., None], wn, nrm) * 0.5 + 0.5
     near_flesh = (~flesh) & (distance_in(~flesh, 3) <= 2)
     flesh_edge = flesh & (distance_in(flesh, 4) <= 3)
     tiles_here = ~flesh
@@ -581,6 +491,12 @@ def build():
     spec = np.where(tiles_here, 0.0, spec)
     rgb = np.where((flesh_edge & ~open_vis)[..., None], C(LIP[1]), rgb)
     rgb = np.where((flesh_edge & open_vis)[..., None], rgb * 0.7 + C(LIP[2]) * 0.3, rgb)
+    # The things drawn over the last of the brick too: the pipe, the cable,
+    # the doorway and the flesh feeling its way round it.
+    lt = late & open_vis
+    rgb = np.where(lt[..., None], late_rgb, rgb)
+    nrm = np.where(lt[..., None], late_n * 0.5 + 0.5, nrm)
+    spec = np.where(lt, late_s, spec)
 
     return {"rgb": rgb, "nrm": nrm, "s": spec, "open": open_vis, "X0": X0, "W": W, "H": H,
             "tx0": tx0, "rooms": rooms, "vessels": room_vessels}
@@ -594,10 +510,11 @@ def write_rooms(z):
         sl = (slice(None), slice(a, b))
         write_canvas("room_" + rid, z["rgb"][sl], z["nrm"][sl], z["s"][sl])
         vs = []
-        for pts in z["vessels"].get(rid, []):
-            if pts and pts[0][2] >= 1.6:
+        for v in z["vessels"].get(rid, []):
+            pts = v["pts"]
+            if len(pts) > 8 and pts[0][2] >= 1.8:
                 pp = pts[::6] + [pts[-1]]
-                vs.append({"kind": "vessel", "r": float(pts[0][2]),
+                vs.append({"kind": v["kind"], "r": float(pts[0][2]),
                            "pts": [[round(p[0], 1), round(p[1], 1), round(p[2], 2)] for p in pp]})
         data = {"w": (r["x1"] - r["x0"]) * T, "h": (r["floor"] - r["top"] + 1) * T,
                 "cx": X0 + a, "cy": 0, "vessels": vs, "membranes": []}
@@ -635,14 +552,207 @@ def build_tiles():
 
 
 def build_linings():
-    """128 px tiling patches for the masses that move (part 2: Build 0.5's
-    tissue, the same as the walls they hang in front of)."""
-    for name, base, seed in (("lining_D2", 0.55, 21), ("lining_D5", 0.46, 22)):
-        rng = np.random.default_rng(seed)
-        shade, hgt = v1.tissue(128, 128, rng, base=base, folds=0.3, fold_axis="x", fold_scale=16.0, wrap_x=True, wrap_y=True)
-        rgb, height, spec = v1.compose(shade, hgt, rng)
-        hn = (height - height.min()) / max(1e-6, float(height.max() - height.min()))
-        v1.write_canvas(name, rgb, hn, spec, shininess=0.42, wrap=True)
+    """128 px tiling patches for the masses that move: the Tunnel's sagging
+    mass (lining_D2: mucosa lobes, a vessel) and the Squeeze's closing folds
+    (lining_D5: rugae). Painted like the walls, on a 3x3 of the same tile so
+    the lobes, shadows and vessels run on across the seams."""
+    S = 128
+
+    def tiled(items):
+        return [(x + ox, y + oy) + tuple(rest) for (x, y, *rest) in items for ox in (0, S, 2 * S) for oy in (0, S, 2 * S)]
+
+    # The Tunnel's mass.
+    rng = np.random.default_rng(21)
+    p = ff.Paint(3 * S, 3 * S)
+    p.mat[:] = ff.M["mucosa"]
+    items, mats = [], []
+    for j in range(4):
+        for i in range(3):
+            k = rng.uniform(0.7, 1.3)
+            items.append((i * 43 + (j % 2) * 21 + rng.uniform(-8, 8), j * 32 + rng.uniform(-6, 6), 30 * k, 22 * k,
+                          rng.uniform(8, 13), 0.7))
+            mats.append(ff.M["bruise"] if rng.random() < 0.15 else None)
+    ff.pillows(p, tiled(items), None, [m for m in mats for _ in range(9)])
+    p.set_base()
+    for oy in (0, S, 2 * S):
+        xs = np.arange(-20.0, 3 * S + 20.0, 3.0)
+        ys = 70 + oy + 9.0 * np.sin(xs / S * 2 * math.pi) + 4.0 * np.sin(xs / S * 6 * math.pi + 1.0)
+        ff.stroke(p, np.stack([xs, ys], 1), 2.2, ff.M["vein"], 1.0, mode="add", flat=0.6)
+    rgb, sp, nn = ff.render(p, gain=ROOM_GAIN)
+    c = (slice(S, 2 * S), slice(S, 2 * S))
+    write_canvas("lining_D2", rgb[c], nn[c] * 0.5 + 0.5, sp[c])
+
+    # The Squeeze's folds: rugae running along them.
+    rng = np.random.default_rng(22)
+    p = ff.Paint(3 * S, 3 * S)
+    p.mat[:] = ff.M["rugae"]
+    p.set_base()
+    xs = np.arange(-20.0, 3 * S + 20.0, 3.0)
+    for oy in (0, S, 2 * S):
+        for k in range(4):
+            y0 = oy + (k + 0.5) * S / 4
+            ys = y0 + 5.0 * np.sin(xs / S * 2 * math.pi * (1 + k % 2) + k) + 1.0 * np.sin(xs / S * 4 * math.pi + k * 2)
+            rr = 7.0 + 1.5 * np.sin(xs / S * 4 * math.pi + k)
+            ff.stroke(p, np.stack([xs, ys], 1), rr, ff.M["rugae"], 0.95, mode="base", lift=1.0, flat=0.6)
+    rgb, sp, nn = ff.render(p, gain=ROOM_GAIN)
+    write_canvas("lining_D5", rgb[c], nn[c] * 0.5 + 0.5, sp[c])
+
+
+# ---------------------------------------------------------------- the moving parts
+def _sheet(name, frames, shininess=0.5):
+    """Frames side by side: diffuse (with alpha), normal, specular, .tres."""
+    fw, fh = frames[0][0].shape[1], frames[0][0].shape[0]
+    n = len(frames)
+    rgba = np.zeros((fh, fw * n, 4), np.uint8)
+    nrm = np.zeros((fh, fw * n, 4), np.uint8)
+    spc = np.zeros((fh, fw * n, 4), np.uint8)
+    for i, (rgb, a, nn, sp) in enumerate(frames):
+        sl = slice(i * fw, (i + 1) * fw)
+        rgba[:, sl, :3] = np.clip(rgb, 0, 255).astype(np.uint8)
+        rgba[:, sl, 3] = np.where(a, 255, 0)
+        nrm[:, sl, :3] = np.clip((nn * 0.5 + 0.5) * 255, 0, 255).astype(np.uint8)
+        nrm[:, sl, 3] = 255
+        s8 = (np.round(np.clip(sp, 0, 1) * 8) / 8 * 255).astype(np.uint8)
+        spc[:, sl, 0] = spc[:, sl, 1] = spc[:, sl, 2] = s8
+        spc[:, sl, 3] = (np.clip(0.55 + sp * 0.45, 0, 1) * 255).astype(np.uint8)
+    for suf, arr in (("", rgba), ("_n", nrm), ("_s", spc)):
+        Image.fromarray(arr, "RGBA").save(os.path.join(OUT, name + suf + ".png"), optimize=True)
+    res = RES_DIR + name
+    with open(os.path.join(OUT, name + ".tres"), "w") as f:
+        f.write('[gd_resource type="CanvasTexture" load_steps=4 format=3]\n\n'
+                '[ext_resource type="Texture2D" path="%s.png" id="1_d"]\n'
+                '[ext_resource type="Texture2D" path="%s_n.png" id="2_n"]\n'
+                '[ext_resource type="Texture2D" path="%s_s.png" id="3_s"]\n\n'
+                '[resource]\ndiffuse_texture = ExtResource("1_d")\n'
+                'normal_texture = ExtResource("2_n")\n'
+                'specular_texture = ExtResource("3_s")\n'
+                'specular_color = Color(1, 0.9, 0.9, 1)\n'
+                'specular_shininess = %.2f\n' % (res, res, res, shininess))
+    print("wrote art/zone4/%s (%d frames of %dx%d)" % (name, n, fw, fh))
+
+
+VALVE_W, VALVE_FRAMES = 64, 6
+VALVE_ABOVE, VALVE_BELOW = 28, 20       # the sprite reaches this far into the ceiling / floor
+
+
+def build_valves(level):
+    """A sphincter seen side on: a fat lobe of ring muscle hangs from the
+    ceiling, another rises from the floor; shut, they meet a little below
+    the middle and pucker; open, the top one's drawn up and the bottom one
+    flattens to a ridge you walk over. 6 frames, shut -> open
+    (zone4_life picks one by how open it is)."""
+    r = level.rooms["D4"]
+    rh = (r["floor"] - r["top"] + 1) * T
+    fh = rh + VALVE_ABOVE + VALVE_BELOW
+    ceil, floor = VALVE_ABOVE, VALVE_ABOVE + rh
+    meet = floor - rh * 0.42
+    cx = VALVE_W / 2.0
+    frames = []
+    for i in range(VALVE_FRAMES):
+        o = i / (VALVE_FRAMES - 1)
+        oe = o * o * (3 - 2 * o)
+        rng = np.random.default_rng(700 + i)
+        p = ff.Paint(VALVE_W, fh)
+        top_edge = meet - 1.0 + (ceil + 26.0 - meet) * oe
+        bot_edge = meet + 1.0 + (floor - 3.0 - meet) * oe
+        alpha = np.zeros((fh, VALVE_W), bool)
+        # the lobes: a fat tongue each, wider where it grows out of the wall
+        n = 24
+        ys = np.linspace(-6.0, top_edge - 9.0, n)
+        rr = 13.0 + 11.0 * (1 - np.linspace(0, 1, n)) ** 2
+        alpha |= ff.stroke(p, np.stack([np.full(n, cx) + np.sin(np.linspace(0, 3, n)) * 1.5, ys], 1), rr,
+                           ff.M["muscle"], 1.0, mode="max", flat=0.75)
+        tip = ff.pillows(p, [(cx, top_edge - 9.0, 15.0, 9.5, 11.0, 0.5)], ff.M["muscle"]) > 0.3
+        alpha |= tip
+        ys2 = np.linspace(fh + 6.0, bot_edge + 8.0, n)
+        rr2 = (13.0 + 11.0 * (1 - np.linspace(0, 1, n)) ** 2) * (1.0 - 0.55 * oe)
+        alpha |= ff.stroke(p, np.stack([np.full(n, cx), ys2], 1), rr2, ff.M["muscle"], 1.0 - 0.6 * oe, mode="max", flat=0.75)
+        alpha |= ff.pillows(p, [(cx, bot_edge + 8.0, 15.0 - 3 * oe, 9.0 - 5 * oe, 10.0 * (1 - 0.7 * oe), -0.4)], ff.M["muscle"]) > 0.3
+        # a few soft creases round the lobes near their tips (the ring
+        # muscle bunching), not stripes all the way up
+        for (ey, sgn) in ((top_edge, -1), (bot_edge, 1)):
+            for j in range(3):
+                y = ey + sgn * (9.0 + j * rng.uniform(6.0, 9.0))
+                if not (0 <= y < fh) or alpha[int(y)].sum() < 10:
+                    continue
+                xs = np.nonzero(alpha[int(y)])[0]
+                cr = np.array([(xs[0] + 4, y - sgn * 1.5), (cx + rng.uniform(-2, 2), y), (xs[-1] - 4, y - sgn * 1.5)])
+                p.ao[ff.stroke(p, cr, 1.1, ff.M["muscle"], 0.25, mode="add")] = 0.22
+        # the lip: wet mucosa rolled round each tip, puckered when shut
+        for (ey, sgn) in ((top_edge, -1), (bot_edge, 1)):
+            arc = np.array([(cx + (k - 4) * 3.2, ey + sgn * (abs(k - 4) ** 1.6) * 0.55) for k in range(9)])
+            alpha |= ff.stroke(p, arc, 3.2, ff.M["mucosa"], 1.0, mode="add")
+            if oe < 0.5:
+                for k in range(5):
+                    a = (k - 2) * 0.35 + (math.pi / 2 if sgn < 0 else -math.pi / 2)
+                    crease = np.array([(cx + math.cos(a) * rr_, ey - math.sin(a) * rr_ * 1.4) for rr_ in (14.0, 4.0)])
+                    ff.stroke(p, crease, 1.0, ff.M["muscle"], 1.0, mode="add")
+                    p.ao[ff.stroke(p, crease, 0.8, ff.M["muscle"], 0.2, mode="add")] = 0.25
+        # thin where it's stretched over the opening, and the light comes
+        # through it from the other side: the only pink
+        p.thin[:] = 0
+        for ey in (top_edge, bot_edge):
+            band = (np.abs(p.yy + 0.5 - ey) < 2.5) & alpha & (np.abs(p.xx + 0.5 - cx) < 9)
+            p.thin[band] = 0.45 if oe < 0.5 else 0.7
+        # (nothing past the floor line: you walk on the canvas's floor; and
+        # it grows out of the ceiling's tissue a little way up)
+        alpha[: max(0, ceil - 10)] = False
+        alpha[floor + 2:] = False
+        rgb, sp, nn = ff.render(p, gain=ROOM_GAIN, shadow_steps=20)
+        frames.append((rgb, alpha, nn, sp))
+    _sheet("valve", frames, shininess=0.45)
+    return {"w": VALVE_W, "h": fh, "above": VALVE_ABOVE, "frames": VALVE_FRAMES}
+
+
+DOOR_W, DOOR_H, DOOR_FRAMES = 32, 52, 8
+
+
+def build_door():
+    """The doorway you came in by, swallowed: lips of flesh close over it from
+    above, a beat later from below, and meet a third of the way down; the
+    last frame is the puckered seam they leave. Frame 0 is empty (the open
+    doorway is painted into the canvas). Matches zone4_life's timing."""
+    w, h = 18.0, 40.0
+    x = DOOR_W / 2.0
+    y = DOOR_H - 4.0                    # the floor line in the frame
+    meet = y - h * 0.34
+    frames = []
+    for i in range(DOOR_FRAMES):
+        p = ff.Paint(DOOR_W, DOOR_H)
+        alpha = np.zeros((DOOR_H, DOOR_W), bool)
+        if i > 0:
+            k = 1.0 if i == DOOR_FRAMES - 1 else (i / (DOOR_FRAMES - 2))
+            tk = min(1.0, k * 1.3)
+            bk = min(1.0, max(0.0, (k - 0.2) * 1.4))
+            ease = lambda t: 1 - (1 - t) ** 2.5
+            te = (y - h) + (meet - (y - h)) * ease(tk)
+            be = y + (meet - y) * ease(bk)
+            rng = np.random.default_rng(800 + i)
+            inx = np.abs(p.xx + 0.5 - x) < w / 2 + 2
+            if te > y - h:
+                sheet = inx & (p.yy >= y - h - 2) & (p.yy < te)
+                p.hgt[sheet] = 2.0 + 2.0 * np.clip((p.yy[sheet] - (y - h - 2)) / max(1.0, te - (y - h - 2)), 0, 1)
+                p.mat[sheet] = ff.M["mucosa"]
+                alpha |= sheet
+                lip = np.array([(x - w / 2 - 2, te - 1.5), (x - 3, te + rng.uniform(-0.5, 0.8)), (x + 4, te), (x + w / 2 + 2, te - 1.5)])
+                alpha |= ff.stroke(p, lip, 2.4, ff.M["mucosa"], 1.0, mode="max", lift=2.5)
+            if be < y:
+                sheet = inx & (p.yy >= be) & (p.yy < y)
+                p.hgt[sheet] = 2.0 + 2.0 * np.clip((y - p.yy[sheet]) / max(1.0, y - be), 0, 1)
+                p.mat[sheet] = ff.M["mucosa"]
+                alpha |= sheet
+                lip = np.array([(x - w / 2 - 2, be + 1.5), (x - 2, be + rng.uniform(-0.8, 0.5)), (x + 3, be), (x + w / 2 + 2, be + 1.5)])
+                alpha |= ff.stroke(p, lip, 2.4, ff.M["mucosa"], 1.0, mode="max", lift=2.5)
+            if i == DOOR_FRAMES - 1:      # the pucker
+                for j in range(7):
+                    a = j / 7 * 2 * math.pi
+                    seg = np.array([(x + math.cos(a) * 2, meet + math.sin(a) * 1.2), (x + math.cos(a) * 9, meet + math.sin(a) * 5.4)])
+                    p.ao[ff.stroke(p, seg, 0.9, ff.M["muscle"], 0.3, mode="add")] = 0.3
+                p.wet[int(meet) - 2, int(x) - 3:int(x) + 2] = True
+        rgb, sp, nn = ff.render(p, gain=ROOM_GAIN, shadow_steps=12)
+        frames.append((rgb, alpha, nn, sp))
+    _sheet("door_swallow", frames, shininess=0.45)
+    return {"w": DOOR_W, "h": DOOR_H, "floor": DOOR_H - 4, "frames": DOOR_FRAMES}
 
 
 def remove_old():
@@ -659,4 +769,8 @@ if __name__ == "__main__":
     z = build()
     write_rooms(z)
     write_occluders(z)
+    lv = Level(open(LEVEL).read())
+    sprites = {"valve": build_valves(lv), "door": build_door()}
+    with open(os.path.join(OUT, "zone4_sprites.json"), "w") as f:
+        json.dump(sprites, f)
     build_linings()

@@ -49,13 +49,18 @@ func _draw() -> void:
 	draw_rect(Rect2(-roundf(tw * 0.5), 7, tw, 9), Color(0.62, 0.60, 0.54))
 	TinyFont.draw_centered(self, 0.0, 9.0, txt, Color(0.10, 0.09, 0.08))
 	if sunk:
-		# The wall has grown over it: lips of tissue across its lower half.
+		# The wall has grown up over it (art pass 2: the canvas behind is a
+		# swelling the vessels gather to). A rolled lip of tissue, the zone 4
+		# palette, across the bottom of the plate: the 37 still reads.
 		var pts := PackedVector2Array()
 		for i in 11:
 			var a := PI - float(i) / 10.0 * PI
-			pts.append(Vector2(cos(a) * 12.0, 1.0 - sin(a) * 2.5 + sin(float(i) * 2.1)))
-		pts.append(Vector2(12, 18))
-		pts.append(Vector2(-12, 18))
-		draw_colored_polygon(pts, Color(0.46, 0.13, 0.17))
+			pts.append(Vector2(cos(a) * 13.0, 16.0 - sin(a) * 2.0 + roundf(sin(float(i) * 2.1) * 0.8)))
+		pts.append(Vector2(13, 24))
+		pts.append(Vector2(-13, 24))
+		draw_colored_polygon(pts, Color(0.37, 0.1, 0.17))
 		for i in range(1, 11):
-			draw_line(pts[i - 1], pts[i], Color(0.78, 0.42, 0.46), 1.0)
+			draw_line(pts[i - 1] + Vector2(0, 1), pts[i] + Vector2(0, 1), Color(0.49, 0.15, 0.21), 1.0)   # the roll
+			draw_line(pts[i - 1], pts[i], Color(0.59, 0.23, 0.27), 1.0)                                 # its wet edge
+		for x in [-9.0, -3.0, 4.0, 10.0]:
+			draw_line(Vector2(x, 18.0), Vector2(x + 1.0, 23.0), Color(0.24, 0.06, 0.11), 1.0)            # creases
