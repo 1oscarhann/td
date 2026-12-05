@@ -1,0 +1,272 @@
+{
+ "parts": {
+  "wall": {
+   "pos": [
+    0,
+    0
+   ],
+   "size": [
+    640,
+    1120
+   ],
+   "frames": 1
+  },
+  "legs": {
+   "pos": [
+    200,
+    690
+   ],
+   "size": [
+    240,
+    400
+   ],
+   "frames": 1
+  },
+  "torso": {
+   "pos": [
+    40,
+    392
+   ],
+   "size": [
+    560,
+    346
+   ],
+   "frames": 8,
+   "badge": [
+    352,
+    492
+   ],
+   "badge_breath": [
+    0.0,
+    -1.5
+   ]
+  },
+  "head": {
+   "pos": [
+    248,
+    240
+   ],
+   "size": [
+    144,
+    220
+   ],
+   "frames": 1
+  },
+  "eyes": {
+   "pos": [
+    280,
+    308
+   ],
+   "size": [
+    80,
+    32
+   ],
+   "frames": 10,
+   "names": [
+    "centre",
+    "left",
+    "right",
+    "up at the light",
+    "down",
+    "wide, terror",
+    "wide, at you",
+    "half shut",
+    "shut",
+    "rolled up"
+   ]
+  },
+  "jaw": {
+   "pos": [
+    280,
+    360
+   ],
+   "size": [
+    80,
+    68
+   ],
+   "frames": 6,
+   "names": [
+    "shut, trembling",
+    "lips apart",
+    "open a little",
+    "open",
+    "wide, strained",
+    "twisted, mouthing"
+   ]
+  },
+  "arm_upper": {
+   "pos": [
+    0,
+    0
+   ],
+   "size": [
+    118,
+    40
+   ],
+   "frames": 1,
+   "pivot": [
+    6,
+    20
+   ],
+   "bone": 102,
+   "string_at": [
+    92,
+    10
+   ]
+  },
+  "arm_fore": {
+   "pos": [
+    0,
+    0
+   ],
+   "size": [
+    108,
+    34
+   ],
+   "frames": 1,
+   "pivot": [
+    4,
+    17
+   ],
+   "bone": 100,
+   "string_at": [
+    88,
+    8
+   ]
+  },
+  "hand": {
+   "pos": [
+    0,
+    0
+   ],
+   "size": [
+    58,
+    50
+   ],
+   "frames": 8,
+   "pivot": [
+    4,
+    25
+   ],
+   "grip": [
+    24,
+    25
+   ],
+   "names": [
+    "grip, white knuckles",
+    "shaking a",
+    "shaking b",
+    "the index lets go",
+    "two fingers",
+    "three, the thumb slipping",
+    "falling out of it",
+    "open"
+   ]
+  },
+  "torch": {
+   "pos": [
+    0,
+    0
+   ],
+   "size": [
+    86,
+    22
+   ],
+   "frames": 1,
+   "pivot": [
+    30,
+    11
+   ],
+   "lens": [
+    84,
+    11
+   ]
+  },
+  "badge": {
+   "pos": [
+    328,
+    476
+   ],
+   "size": [
+    48,
+    32
+   ],
+   "frames": 6
+  },
+  "pool": {
+   "pos": [
+    0,
+    0
+   ],
+   "size": [
+    140,
+    40
+   ],
+   "frames": 1
+  },
+  "splat_0": {
+   "pos": [
+    0,
+    0
+   ],
+   "size": [
+    56,
+    56
+   ],
+   "frames": 1
+  },
+  "splat_1": {
+   "pos": [
+    0,
+    0
+   ],
+   "size": [
+    56,
+    56
+   ],
+   "frames": 1
+  },
+  "splat_2": {
+   "pos": [
+    0,
+    0
+   ],
+   "size": [
+    56,
+    56
+   ],
+   "frames": 1
+  },
+  "drop": {
+   "pos": [
+    0,
+    0
+   ],
+   "size": [
+    8,
+    12
+   ],
+   "frames": 1
+  },
+  "beam": {
+   "pos": [
+    0,
+    0
+   ],
+   "size": [
+    512,
+    256
+   ],
+   "frames": 1,
+   "pivot": [
+    0,
+    128
+   ]
+  }
+ },
+ "stage": [
+  640,
+  1120
+ ],
+ "px": 4
+}

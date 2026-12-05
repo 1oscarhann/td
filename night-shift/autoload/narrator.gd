@@ -87,6 +87,18 @@ func say(id: String) -> bool:
 	return false
 
 
+## The ending: say this now, whatever's going on (cuts off any line being
+## typed, drops the queue, ignores the cooldown). Still only once.
+func force_say(id: String) -> bool:
+	if not _lines.has(id) or _played.has(id):
+		return false
+	_queue.clear()
+	_busy = false
+	_current = ""
+	_speak(id)
+	return true
+
+
 func has_played(id: String) -> bool:
 	return _played.has(id)
 
@@ -141,6 +153,18 @@ func register_display(display) -> void:
 
 
 ## New playthrough: forget everything that was said.
+## Silence: nothing queued, whatever's being typed stops and goes (the ending
+## starts like this; then only its own words are said). Lines already said
+## stay said.
+func hush() -> void:
+	_queue.clear()
+	_busy = false
+	_current = ""
+	_seq += 1
+	if _display != null and is_instance_valid(_display):
+		_display.begin()
+
+
 func reset() -> void:
 	_played.clear()
 	_queue.clear()
@@ -236,6 +260,20 @@ func _speak(id: String) -> void:
 		if not await d.type_line(1, _lines[other].text, voice_of(other)):
 			return
 		hold = maxf(hold, 3.5)
+	elif line.has("finished_by") and _lines.has(line.finished_by):
+		# One sentence, two voices: W types the start (slowly, a mistake, put
+		# right), and T finishes it all at once, on the same line. The line is
+		# centred on the whole sentence from the start: the gap is waiting.
+		var other: String = line.finished_by
+		var rest: String = " " + str(_lines[other].text)
+		if not await d.type_line(0, line.text, voice_of(id), -1.0, rest):
+			return
+		await get_tree().create_timer(float(line.get("finish_after", 0.5)), false).timeout
+		if not is_instance_valid(d) or not d.is_current(run):
+			return
+		_mark(other)
+		d.append_now(0, rest, voice_of(other))
+		hold = float(_lines[other].get("hold", hold))
 	else:
 		if not await d.type_line(0, line.text, voice_of(id)):
 			return

@@ -7,6 +7,9 @@ extends Node2D
 ## plain lowercase text. Sound: the hum and far drips, nothing else (no music).
 ## Once per launch, after 60 s without input: three slow taps from below.
 ## Never anything of the Thing, here or in any menu.
+## Once you've finished it (Settings.finished): he isn't there. Only his torch,
+## lying on the step at the lip, still on, its beam going down into the crack.
+## The mouse does nothing to the light any more; it's not yours.
 
 const TILE := 16
 ## The rock: '#' solid, '.' open (the cave), 'c' the crack (open, warm).
@@ -64,9 +67,15 @@ var _confirm_label: Label
 var settings_menu: SettingsMenu
 var _controls: Label
 var _busy := false
+var finished := false            # (Settings.finished when the title opened)
+var _left_torch: PointLight2D    # his torch, on the step
+var _left_glow: Sprite2D
+const LEFT_TORCH_AT := Vector2(18.6 * TILE, 14 * TILE - 2)   # on the lip, by the crack
+const LEFT_TORCH_AIM := 1.12                                 # rad: down, into the crack
 
 
 func _ready() -> void:
+	AudioDirector.silence_all(false)        # (the ending's last second mutes everything)
 	get_tree().paused = false
 	var dark := CanvasModulate.new()
 	dark.color = Color(0.085, 0.08, 0.09)
@@ -82,11 +91,18 @@ func _ready() -> void:
 	add_child(_embers)
 	for i in 46:
 		_ember_list.append(_new_ember(true))
-	var worker := Node2D.new()
-	worker.z_index = 2
-	worker.position = WORKER_FEET
-	worker.draw.connect(_draw_worker.bind(worker))
-	add_child(worker)
+	finished = Settings.finished
+	if finished:
+		_torch.enabled = false
+		_torch.visible = false
+		_build_left_torch()
+	else:
+		var worker := Node2D.new()
+		worker.name = "Worker"
+		worker.z_index = 2
+		worker.position = WORKER_FEET
+		worker.draw.connect(_draw_worker.bind(worker))
+		add_child(worker)
 	_build_audio()
 	_build_ui()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -208,6 +224,11 @@ func _process(delta: float) -> void:
 		_torch_target = m
 	_torch.position = _torch.position.lerp(_torch_target, 1.0 - exp(-delta * 14.0))
 	_torch.energy = 1.8 + 0.06 * sin(_t * 23.0) * sin(_t * 7.3)
+	if _left_torch != null:
+		# The battery's going: a slow sag and a rare stutter.
+		var stutter := 0.35 if fmod(_t, 9.7) < 0.09 else 0.0
+		_left_torch.energy = 2.1 + 0.08 * sin(_t * 0.6) - stutter
+		_left_glow.modulate.a = 0.75 - stutter
 	# The warm light breathes and flickers like something burning far down.
 	_warm.energy = 1.9 + 0.25 * sin(_t * 0.9) + 0.12 * sin(_t * 5.3 + 1.0) * sin(_t * 3.1)
 	_lip.energy = 1.5 + 0.2 * sin(_t * 1.3 + 0.4) + 0.08 * sin(_t * 6.1)
@@ -250,6 +271,58 @@ func _draw_embers() -> void:
 		var c := Color(1.0, lerpf(0.62, 0.30, up), lerpf(0.25, 0.10, up), k * flick * float(e.hot) * lerpf(1.0, 0.35, up))
 		var s: float = e.size
 		_embers.draw_rect(Rect2(Vector2(e.p).round(), Vector2(s, s)), c)
+
+
+# ------------------------------------------------------------------ his torch
+
+## After the ending: the torch he dropped, on the step, still on. The beam goes
+## down into the crack (the rock's shadows keep it in there); the same cold
+## white as the ending's.
+func _build_left_torch() -> void:
+	var body := Node2D.new()
+	body.name = "LeftTorch"
+	body.z_index = 2
+	body.position = LEFT_TORCH_AT
+	body.draw.connect(_draw_left_torch.bind(body))
+	add_child(body)
+	_left_torch = PointLight2D.new()
+	_left_torch.name = "LeftTorchBeam"
+	_left_torch.texture = load("res://art/ending/beam.png")
+	_left_torch.texture_scale = 0.32
+	_left_torch.offset = Vector2(256 * 0.32, 0)            # the cone's tip at the lens
+	_left_torch.color = Color(0.86, 0.93, 1.0)
+	_left_torch.energy = 2.1
+	_left_torch.position = LEFT_TORCH_AT + Vector2(6, 1)
+	_left_torch.rotation = LEFT_TORCH_AIM
+	_left_torch.shadow_enabled = true
+	_left_torch.shadow_item_cull_mask = GameState.LIGHT_ENV
+	add_child(_left_torch)
+	_left_glow = Sprite2D.new()
+	_left_glow.texture = LightTextures.radial(32)
+	_left_glow.position = _left_torch.position
+	_left_glow.scale = Vector2.ONE * 0.4
+	var gm := CanvasItemMaterial.new()
+	gm.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	gm.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
+	_left_glow.material = gm
+	_left_glow.modulate = Color(0.86, 0.93, 1.0, 0.75)
+	_left_glow.z_index = 3
+	add_child(_left_glow)
+
+
+## Seven pixels of torch on its side, tipped toward the crack: the body, the
+## grip ridges, the bright lens.
+func _draw_left_torch(n: Node2D) -> void:
+	var body := Color8(66, 70, 78)
+	var dark := Color8(36, 38, 44)
+	var lit := Color8(110, 114, 124)
+	n.draw_rect(Rect2(-1, -2, 3, 2), body)
+	n.draw_rect(Rect2(2, -1, 3, 2), body)
+	n.draw_rect(Rect2(-1, -2, 3, 1), lit)
+	n.draw_rect(Rect2(0, -1, 1, 1), dark)
+	n.draw_rect(Rect2(3, 0, 1, 1), dark)
+	n.draw_rect(Rect2(5, 0, 1, 2), Color8(172, 178, 188))
+	n.draw_rect(Rect2(6, 1, 1, 1), Color8(236, 240, 248))
 
 
 # ------------------------------------------------------------------ the worker

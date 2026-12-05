@@ -37,7 +37,8 @@
 	"just_the_pipes": {"voice": "T", "text": "that's just the pipes", "priority": 2, "max_wait": 12},
 	"remembers_where_you_hide": {"voice": "W", "text": "it remembers where you hide", "priority": 2, "max_wait": 15},
 
-	"its_warm": {"voice": "T", "text": "it's warm down here", "priority": 3, "min_gap": 0, "max_wait": 20, "pre_silence": 2.0, "hold": 6.0},
+	"its_warm": {"voice": "W", "text": "its", "finished_by": "its_warm_t", "struggle": true, "finish_after": 0.45, "priority": 3, "min_gap": 0, "max_wait": 20, "hold": 3.5},
+	"its_warm_t": {"voice": "T", "text": "warm down here", "part_of": "its_warm", "priority": 3, "min_gap": 0, "hold": 3.5},
 	"were_nearly_there": {"voice": "W", "text": "we're nearly there", "priority": 3, "min_gap": 6, "max_wait": 15},
 	"follow_the_signs_last": {"voice": "T", "text": "follow the signs", "priority": 3, "min_gap": 4, "max_wait": 10},
 	"there_isnt": {"voice": "W", "text": "there isn't a fuse box", "priority": 3, "min_gap": 3, "max_wait": 15},

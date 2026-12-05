@@ -63,6 +63,8 @@ const FILES := {
 	# False alarm: something tapping and scrabbling inside a vent.
 	"rattle": [CREATURE + "creature_taps_1.ogg", CREATURE + "creature_taps_2.ogg",
 			CREATURE + "creature_taps_3.ogg"],
+	# The ending: his breath, choked.
+	"wheeze": [CREATURE + "creature_wheeze.ogg"],
 }
 ## Recordings that loop (also flagged loop=true in their .import files).
 const LOOPS := ["hum", "scrape", "thing_breath", "scrape_soft"]
@@ -174,6 +176,21 @@ func variant_count(sound: String) -> int:
 ## swells back on its own.
 func hush_drone(seconds: float) -> void:
 	_drone_hush = maxf(_drone_hush, seconds)
+
+
+## The ending's last second: nothing at all (every bus). The next scene
+## turns it back on (credits, title, main all call silence_all(false)).
+func silence_all(on: bool) -> void:
+	AudioServer.set_bus_mute(0, on)
+	if on:
+		_drone_hush = 9999.0
+		_drone.volume_db = -80.0
+	else:
+		_drone_hush = 0.0
+
+
+func is_silenced() -> bool:
+	return AudioServer.is_bus_mute(0)
 
 
 ## Death: every world sound stops dead (creatures, ambience, far-away calls,
@@ -380,6 +397,8 @@ func _build_library() -> void:
 	_streams["exhale"] = _to_wav(_synth_exhale())
 	_streams["gasp"] = _to_wav(_synth_gasp())
 	_streams["heartbeat"] = _to_wav(_synth_heartbeat())
+	_streams["torch_clatter"] = _to_wav(_synth_torch_clatter())
+	_streams["torch_roll"] = _to_wav(_synth_torch_roll())
 	# Everything is a list of variants.
 	for k in _streams:
 		_streams[k] = [_streams[k]]
@@ -867,6 +886,40 @@ func _synth_buzz() -> PackedFloat32Array:
 
 
 ## Heavy electrical clunk: the power dying, a breaker that does nothing.
+## The torch hitting the floor: an aluminium tube's dull ring, the rattle of
+## the batteries inside, a wet slap under it.
+func _synth_torch_clatter() -> PackedFloat32Array:
+	var s := _buffer(0.7)
+	var lp := 0.0
+	for i in s.size():
+		var t := float(i) / RATE
+		lp += (_noise() - lp) * 0.25
+		var ring := (sin(TAU * 1180.0 * t) * 0.5 + sin(TAU * 1730.0 * t + 0.7) * 0.35 + sin(TAU * 2610.0 * t) * 0.2) * exp(-t * 9.0)
+		var rattle := 0.0
+		for k in 5:
+			var rt := t - 0.03 - k * 0.045
+			if rt > 0.0:
+				rattle += _noise() * exp(-rt * 90.0) * (0.6 - k * 0.1)
+		var slap := lp * exp(-t * 28.0) * 1.6
+		s[i] = (ring * 0.55 + rattle * 0.5 + slap) * 0.8
+	return s
+
+
+## The torch rolling over the wet floor: a soft, uneven clicking rattle.
+func _synth_torch_roll() -> PackedFloat32Array:
+	var s := _buffer(1.4)
+	var next := 0.0
+	var amp := 0.0
+	for i in s.size():
+		var t := float(i) / RATE
+		if t >= next:
+			next = t + 0.05 + t * 0.06 + _rng.randf() * 0.03
+			amp = 0.5 * exp(-t * 1.6)
+		amp *= 0.993
+		s[i] = (_noise() * amp + sin(TAU * 900.0 * t) * amp * 0.3) * 0.7
+	return s
+
+
 func _synth_clunk() -> PackedFloat32Array:
 	var s := _buffer(0.45)
 	var lp := 0.0

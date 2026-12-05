@@ -19,6 +19,7 @@ var _dying := false
 
 
 func _ready() -> void:
+	AudioDirector.silence_all(false)        # (the ending's last second mutes everything)
 	var loading := SaveStates.is_loading()      # (a continue: no opening line)
 	GameState.reset_run()
 	Narrator.reset()
@@ -53,7 +54,7 @@ func _ready() -> void:
 
 	ui.fade_to(0.0, 2.0)
 	await get_tree().create_timer(START_LINE_DELAY, false).timeout
-	if not loading:
+	if not loading and not _ending:
 		Narrator.say("alone_tonight")
 
 
@@ -263,6 +264,8 @@ func _debug_text() -> String:
 		var z4: String = level.zone4.life.debug_line()
 		if z4 != "":
 			lines.append("[color=#ff9a9a]%s[/color]" % z4)
+	if level.get("descent") != null and level.descent.get("ending") != null and is_instance_valid(level.descent.ending):
+		lines.append("[color=#ff6a6a]%s[/color]" % level.descent.ending.debug_line())
 	lines.append("[color=#d8c8a0]%s[/color]" % Narrator.debug_line())
 	if SaveStates.ENABLED:
 		lines.append("[color=#9fd89f]%s[/color]" % SaveStates.debug_line())

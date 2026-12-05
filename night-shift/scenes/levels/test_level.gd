@@ -1089,6 +1089,16 @@ func _interrupted() -> bool:
 	return m != null and m.get("_dying") == true
 
 
+## F3 key 7: the ending, now, from where its trigger is.
+func debug_ending() -> void:
+	for t in triggers.get_children():
+		if t is LevelTrigger and t.event_name == "ending":
+			GameState.player.global_position = t.global_position + Vector2(-2, -2)
+			GameState.player.velocity = Vector2.ZERO
+			GameState.player.snap_camera()
+	descent.on_event("ending")
+
+
 ## Doors the Wedged Thing never follows you through. (Build 0.5: zone 4 has
 ## no doors any more, the climax ends when you step into the Warm Room, so
 ## this is empty. It also can't come out of a door that's locked on your

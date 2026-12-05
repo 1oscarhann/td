@@ -13,8 +13,57 @@ It lives in project.godot (`application/config/version`).
 | 0.3a | Hotfix: the timed-door softlock, the basement door locks behind you, keybinds, screams |
 | 0.4 | Identity + front end: "it's warm down here", boot, title, save/continue, settings, temperature, credits |
 | 0.4a | The water is fair: tells, visible rings, 0.6 s warning, first find isn't death, safe spots, 70%+ wading, checkpoints, the rat |
+| 0.5 | Zone 4 rebuilt (six rooms inside something alive), the torch takeover, the ending ("it takes the torch"), the credits, after the credits |
 
-## Build 0.5 (in progress): zone 4 rebuild, the ending, the credits
+## Test this first: Build 0.5, zone 4, the ending, the credits
+
+### Fastest way in
+New shift, press **F3**, then **1** (the Threshold, zone 4's first room).
+Keys **1-6** jump to each zone 4 room and **7** straight to the ending (debug
+builds only). Playing zone 4 from the door takes the bot about 2.5 min; a
+first-time human, about 4-5.
+
+### What to test (about 15 minutes)
+1. **The six rooms** (play them, don't jump):
+   - **The Threshold:** the door swallows shut behind you.
+   - **The Throat:** the waves push you on. The Tunnel: keep moving or the
+     ceiling comes down.
+   - **The Ribs:** checkpoint. Arms come up through the floor (light them).
+     The Lure bites; you're meant to die to it the first time.
+   - **The Valves:** go through when they open on the breath. They never
+     shut on you.
+   - **The Squeeze:** checkpoint. The Thing comes in behind you. Light ahead
+     and the folds open; turn the light on the Thing and it freezes. The
+     beam lags more the further in you get.
+   - **The Warm Room:** the torch stops being yours, the floor grips your
+     feet, and W types "torch", "its not me", "cant".
+2. **The ending: let go of everything.** It's 25 s and takes no input.
+   - The push-in **cuts** 1x, 2x, 3x (it never slides).
+   - The beam climbs him: the feet, the ribs, the face.
+   - W types "its" (with a typo), T finishes "warm down here".
+   - The torch drops, rolls and lights the badge, the flesh closes over it,
+     then silence and a hard cut.
+   - **Does the close-up read as the same pixel art as the game?** (Your
+     last note.) It's baked to the worker's palette, chunky texels,
+     outlined, whole-pixel motion.
+3. **The credits:**
+   - Try to skip: you can't, the first time (about 2.5 min).
+   - Then the licence wall speeds up and any key skips.
+   - Fill in `[NAME]` and `[NAMES]` in `CREDITS.md`.
+4. **After the credits:**
+   - The window's called **"it's warm in here"**.
+   - The title has no worker, just his torch on the step, beam into the
+     crack. The mouse light's gone.
+   - **Continue** puts you in the Squeeze.
+   - Quit and relaunch: the window and the title stay like that.
+5. **To see it fresh again:** delete
+   `%APPDATA%\Godot\app_userdata\its_warm_down_here\settings.cfg` (Windows).
+   That also resets your settings. Or delete just its `[progress]` section.
+
+### Known not good enough (read this before you judge it)
+See "9. Tests, and what isn't good enough" below.
+
+## Build 0.5: what was built (zone 4, the ending, the credits)
 
 ### 0. Audit: what zone 4 was, and what stays
 **Rooms (D1-D4, "the red box": flat flesh tiles with a sine wobble):**
@@ -306,7 +355,232 @@ mouse aims right, the beam's on the ceiling, "its not me") and
 `sys_8_takeover_gone.png` (near the end, the beam on the wall behind him).
 You can't see the lag in a still; play it.
 
-## Test this first: Build 0.4a, the water is fair now
+### 5. The ending: "it takes the torch" (25 s, then a hard cut)
+Starts at the ending trigger in the Warm Room (F3, key 7, jumps there).
+`scenes/ending/warm_ending.gd`, started by `descent.gd`.
+
+| time | what happens |
+|---|---|
+| 0 s | He stops. Your input does nothing (tested: holding right for 1 s, he moves 0 px). Whatever was being said is cleared. Heartbeat and breathing, loud. |
+| 0-6 s | The torch arm moves on its own: keyed up, to the wall behind him, dragged down it, to his feet, with puppet jerks (a spring that gets yanked every 0.14-0.5 s) and a tremor. The camera pushes in by **cuts, 1x → 2x → 3x**, never a slide (pixel art at in-between zooms smears). At 5-6 s it dissolves into the close-up. |
+| 6-14 s | The beam climbs him from his boots up: the floor's grown over them, his trousers, his shirt torn open at the sides, his ribs fanned out and locked into the wall's ribs, the badge half sunk in his chest, which breathes with the wall (8 frames). Blood drips from his opened sides and the rib tips the whole time. |
+| 14 s | **Cut to 5x on his face.** Alive: the eyes move (10 frames: at the light, away, wide, at you, rolled up, blinks), the jaw works (6 frames), blood from his mouth. W types "its" slowly, gets it wrong ("ita"), fixes it; T finishes "warm down here" in one frame. |
+| 20-22 s | His hand shakes; the fingers open one by one (5 frames); the torch drops, clatters (3 bounces, a splash, a splat), rolls, and comes to rest against his boot, pointing up at him. |
+| 22 s | **Cut to 8x on the badge**: the flesh closes over his name (5 frames) in the torch's light. |
+| 24 s | The heart stops. Everything goes silent, even the hum. |
+| 25 s | **Hard cut to the credits.** |
+
+**F3:** `ENDING: 16.3 s (the face)  zoom 5x  beam -65°  eyes 2 jaw 1 hand 2 badge 0 breath 7  torch held  beats 21  frames used 31`.
+
+### 6. The close-up: pixel art, the same pixels as the game, just closer
+**Changed after your note:** the first pass was smooth, high-res,
+normal-mapped painting, which clashed with the game. Now:
+- **The art is baked down to pixel art.** `tools/gen_ending.py` still builds
+  every part at stage size (shapes, relief, gore), then bakes it:
+  - 1 texel = 4 px;
+  - hard alpha;
+  - every colour snapped to a ~70-colour palette built from **the worker's
+    own sprite** (his skin, hair, teal polo, hi-vis, badge, trousers) plus
+    **zone 4's flesh** and the blood reds;
+  - a dark 1-texel outline on solid parts, like the worker has;
+  - a pass that removes lone-pixel noise on the big surfaces.
+- **It's drawn on its own low-res canvas.** A 160x90 SubViewport, nearest
+  filtering, shown at exactly 4x (then 128x72 at 5x, 80x45 at 8x), so the
+  lighting and the blood drips land on the same chunky pixels as the art.
+  The light is banded and dithered per texel (a 4x4 ordered pattern), like
+  pixel-art lighting.
+- **It moves in whole pixels.** The camera pans a texel at a time. Head
+  twitches, the breath rise and eye jitter are 1 texel. Drips are 1-2
+  texels. The strings are 1 texel wide.
+- **Lit only by his torch.** Three lights:
+  - the beam: a wedge from the lens;
+  - the spill: a broad disc where the beam lands, but lit from the lens
+    position, so the wet relief still rakes;
+  - a red bounce.
+  All of them go through the normal and specular maps, with the ambient
+  near black. Blood has its own darker, more saturated reds than the flesh,
+  and higher gloss. The torch light is cold white.
+- **Hand-keyed frames: 38 used in one run** (the test counts them):
+  eyes 10, jaw 6, hand 8, torso breathing 8, badge 6.
+- **The torch arm is a Skeleton2D** (upper arm, forearm and hand bones, IK
+  to the wrist) with puppet jitter and three strings up into the dark.
+- **Blood is GPUParticles2D:** drips from his sides, the rib tips, his
+  mouth (14-24 s) and the hand, plus a one-shot splash when the torch lands.
+  The pools grow; there are splat decals, and a new one where the torch
+  hits.
+- **Nothing is still:** the test samples every 0.5 s from 6 to 24 s and
+  something has always changed (0 still windows of 35).
+
+**Recording:** `screenshots/ending/` (in the repo root, next to the other
+screenshot folders):
+- `ending.mp4`: the whole thing, 30 fps, from the trigger to the credits;
+- `contact.png`: one frame a second;
+- `01_he_stops.png` ... `12_swallowed.png`: twelve stills at the beats (the
+  feet, the climb, the ribs, the face, "its", "warm down here", the drop, the
+  badge).
+- The raw frames aren't kept (750 PNGs). `_smoketest/ending_frames.gd` dumps
+  them again.
+
+**Tests:** `ending_test` (25 checks, all pass):
+- input ignored;
+- the beam at his feet by 6 s;
+- whole-number zooms only (world 1/2/3x, close-up 4/5/8x);
+- the close-up up by 6 s;
+- mouth drips;
+- nothing else said;
+- W's "its" with a typo, then T's "warm down here" in one frame;
+- the drop at 20.8 s and the landing;
+- the badge closed by 24 s;
+- silence and no heartbeat after 24 s;
+- the cut at 25 s, into the credits;
+- ≥30 frames;
+- never still;
+- F3.
+
+`temperature_test` and `voice_script_test` were updated for the split line.
+
+### 7. The credits
+`scenes/title/credits.gd`, read from `CREDITS.md`, so there's one list.
+- **Look:** lowercase, slowly scrolling up (14 px/s) over black, the hum
+  underneath, the game's font.
+- **Order:**
+  1. the game, "a game by [name]";
+  2. made with godot;
+  3. sound (bigsoundbank, cc0; pixabay screams by jusatti890; everything
+     else made by the game);
+  4. fonts (open sans, OFL);
+  5. art (the game's own tools);
+  6. playtesters [names];
+  7. thank you;
+  8. **Godot's licence in full**;
+  9. then **every library inside the engine** with its copyright lines and
+     licence, and every licence's text (`Engine.get_copyright_info()` and
+     `get_license_info()`, case kept, because it's a legal notice).
+- **Unskippable the first time, with one exception.** No key does anything
+  until the credits proper (and Godot's own licence) have gone by: 2.5
+  minutes, measured. The engine's library licences after them are ~53,000 px
+  of text, which would be over an hour at credits speed. So once the credits
+  proper are done it speeds up to 300 px/s (about 3 minutes to the end), and
+  from there any key skips. After the first viewing, any key
+  skips straight away (`Settings.credits_seen`, saved).
+- **Shipped:** `licenses/OFL.txt`, `licenses/GODOT.txt` and
+  `licenses/THIRDPARTY.txt` (export filter `licenses/*`). Fill in `[NAME]`
+  and `[NAMES]` in `CREDITS.md`; the credits pick them up.
+
+**Asset audit** (`python3 tools/audit_credits.py`):
+- **Sounds:** 36 files in `audio/`, all 36 credited (bigsoundbank, cc0).
+  The ending uses `creature_wheeze`, now credited too.
+- **Fonts:** no font files. The game uses Godot's built-in Open Sans
+  SemiBold, credited, with the OFL shipped.
+- **Art:** all generated by `tools/` (`tools/art/*.py`, `gen_tiles`,
+  `gen_flesh`, `gen_ending`, `gen_network`). No third-party art.
+- **Untraceable / missing, you need to sort these:**
+  - **The pixabay screams aren't in the repo:** `scream_distant_1-3`,
+    `scream_wall_1-2`, `scream_warped_1` (and `scream_close_1`, which is
+    never used). The game skips them if they're missing (no crash; F4 lists
+    them as missing). Drop them into `audio/creature/` and they play. Their
+    pixabay page links aren't written down anywhere.
+  - **Which bigsoundbank sound each file came from isn't recorded.** It's
+    cc0, so legally fine, but you can't point at the source page.
+  - **`art/icon/icon.png` and `icon.ico` are placeholders** from Identity 1;
+    the real ones were never added.
+
+**Test:** `credits_test` (16 checks, all pass): CREDITS.md, lowercase, every
+section, Godot's licence, all the engine's components and licences, the
+scroll speed, the hum, the shipped licences, locked the first time, fast and
+skippable after the credits proper, back to the title, the window title.
+
+### 8. After the credits: it's warm in here
+- **"finished" is saved** when the ending cuts to the credits
+  (`user://settings.cfg [progress]`, not the save, so a new shift doesn't
+  undo it).
+- **The window's called "it's warm in here" for good.** It changes as you
+  leave the credits and on every launch after (`Settings.apply_window_title`,
+  `DisplayServer.window_set_title`).
+- **The title changes:** no worker any more, and the mouse light's gone. Just
+  his torch, left on the step, still on, its beam pointing down into the
+  crack, stuttering now and then like a dying battery.
+- **Continue** loads zone 4 room 5's checkpoint (the Squeeze). The save is
+  kept through the ending.
+- **New shift** still starts from the beginning. You stay "finished".
+- **The content card** (boot): "contains blood, gore, loud sounds, screams and
+  flashing light. play with headphones, in the dark."
+
+**Test:** `after_test` (17 checks, all pass), end to end in the real game:
+checkpoint saved in D5 → ending → credits → finished on disk → title →
+window title → no worker, the torch on the step aimed into the crack, no mouse
+light → continue lands in D5 (x 24088) → new shift starts at the beginning,
+still finished. It puts your settings back afterwards.
+
+**Screenshot:** `screenshots/ending/13_title_after.png`.
+
+### 9. Tests, and what isn't good enough
+**The bot plays zone 4 and past the end** (`full_run.gd`, `START=z4
+THROUGH=1`, in the suite as `z4_bot`). It plays every room, then doesn't
+touch anything through the ending, watches the credits (tries to skip them
+first), leaves, checks the title, presses continue, then new shift:
+
+| how it plays | D1 | D2 | D3 | D4 | D5 | D6 | ending at | deaths | then |
+|---|---|---|---|---|---|---|---|---|---|
+| perfect reaction | 0 s | 7 s | 29 s | 69 s | 91 s | 109 s | 129 s | 1 (the Lure, meant to) | all 11 checks pass |
+| 0.6 s reaction | 0 s | 7 s | 29 s | 69 s | 91 s | 109 s | 129 s | 1 (the Lure) | all pass |
+| never looks back | 0 s | 7 s | 29 s | 69 s | 91 s | 175 s | 196 s | 4 (the Lure, then the Thing 3x in the Squeeze, then ghosted) | all pass |
+
+So: no softlocks. Ignoring the Thing in the Squeeze kills you, and turning
+round on it gets you out (part 3's rule, still true).
+
+**The rules, rechecked** (all in the suite, all pass):
+- `zone4_life_test`: the valves never shut on you and are open 3.3 s each
+  cycle; the folds never go below crawl height and stop at your head; the
+  torch opens them; the dark walk reaches the end.
+- `reach_test`: the ending is reachable from D1.
+- `takeover_test`: 22 checks.
+- `ending_test`: 25 checks.
+- `credits_test`: 16 checks.
+- `after_test`: 17 checks.
+
+**Fixed this part:**
+- **The drop was a black screen.** The camera stayed on his face while the
+  torch fell out of the frame. At 20 s it now cuts wide (4x), so you see the
+  hand open, and goes down after the torch a texel at a time to the floor.
+- **The badge shot was dark.** The torch was still bouncing when the camera
+  cut to the badge, so its light wasn't on it. Now it falls faster and is at
+  rest before the cut (22.5 s), and at rest its light is a tight, bright pool
+  on the badge. You get 0.5 s to read it before the flesh closes (5 frames,
+  done by 23.8 s).
+- **The licence wall after the credits** took 7.5 min. It's 300 px/s now
+  (~3 min), and skippable by then anyway.
+
+**What isn't good enough (honest):**
+- **The close-up art.** It's pixel art now, as you asked, but at 4-5x it's
+  still the weakest thing in the build.
+  - **The face reads as a face, but mask-like:** symmetrical, a bit too
+    smooth for the rest of the game, and the dithering makes it noisy.
+  - **The climb (6-12 s) is too dark and too abstract.** The legs read as
+    two dark bars. The polo and hi-vis read as a lit grey box, not a torn
+    shirt over open ribs. If you only look at stills, this is where it
+    falls apart.
+  - **The badge at 8x is chunky.** The badge is 12x8 texels, so the name is
+    a suggestion, not text. If you want the name readable it needs its own
+    shot at a lower zoom with a bigger, hand-drawn badge.
+  - A human pixel artist would beat every one of these. The pipeline
+    (palette, outline, texel-snapped motion) is set up so hand-drawn frames
+    can drop straight into `art/ending/` with the same names and sizes.
+- **The Squeeze is still the only real fight in zone 4.** The other rooms
+  are atmosphere plus one rule each. That's on purpose for the pacing, but
+  the Valves are easy.
+- **The title after the ending:** the torch on the step is a few pixels at
+  title scale. The beam is the thing you notice, not the torch.
+- **Sound:** the pixabay screams still aren't in the repo (see 7). The
+  ending's sounds are synthesised, apart from `creature_wheeze`, and the
+  torch clatter is the weakest.
+- **Bot vs human time:** the bot does zone 4 in ~2 min. A first-time human:
+  about 4-5 min, then 25 s of ending and 2.5 min of credits.
+
+**Screenshots:** `screenshots/ending/` (the stills, `contact.png`,
+`ending.mp4`, `13_title_after.png`), and `screenshots/zone4/` from parts 1-4.
+
+## Earlier: Build 0.4a, the water is fair
 
 ### What to test (about 10 minutes)
 1. **The teaching.** Walk onto the Edge (zone 3b, past C1's door), stay on

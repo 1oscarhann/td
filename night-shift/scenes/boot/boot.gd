@@ -4,7 +4,7 @@ extends Control
 ##   2. First launch only: the brightness screen (BrightnessScreen).
 ##   3. The title.
 
-const CARD_TEXT := "contains loud sounds, screams and flashing light.\nplay with headphones, in the dark."
+const CARD_TEXT := "contains blood, gore, loud sounds, screams and flashing light.\nplay with headphones, in the dark."
 const CARD_TIME := 4.0
 const TITLE_SCENE := "res://scenes/title/title.tscn"
 

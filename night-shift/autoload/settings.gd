@@ -41,6 +41,15 @@ var screen_shake := true
 ## The title's three slow taps happen once per launch.
 var title_taps_done := false
 
+## Build 0.5: you've seen the ending. From then on, for good (it isn't in the
+## save, so a new shift doesn't undo it): the window says "it's warm in
+## here", the title has only his torch on the step, and continue goes back to
+## the last room's checkpoint.
+var finished := false
+## The credits have been seen to the end once (they can't be skipped till then).
+var credits_seen := false
+const TITLE_FINISHED := "it's warm in here"
+
 var _default_keys := {}          # action -> Array[InputEvent], the project's own
 var _gamma_layer: CanvasLayer
 var _gamma_mat: ShaderMaterial
@@ -54,6 +63,7 @@ func _ready() -> void:
 	_build_gamma()
 	load_settings()
 	apply_all()
+	apply_window_title()
 
 
 # ---------------------------------------------------------------- file
@@ -72,6 +82,8 @@ func load_settings() -> void:
 	if not text_size in ["normal", "large"]:
 		text_size = "normal"
 	screen_shake = bool(cf.get_value("game", "screen_shake", screen_shake))
+	finished = bool(cf.get_value("progress", "finished", finished))
+	credits_seen = bool(cf.get_value("progress", "credits_seen", credits_seen))
 	if cf.has_section("keys"):
 		for a: String in REBINDABLE:
 			if not cf.has_section_key("keys", a) or not InputMap.has_action(a):
@@ -98,6 +110,8 @@ func save_settings() -> void:
 	cf.set_value("video", "brightness_set", brightness_set)
 	cf.set_value("game", "text_size", text_size)
 	cf.set_value("game", "screen_shake", screen_shake)
+	cf.set_value("progress", "finished", finished)
+	cf.set_value("progress", "credits_seen", credits_seen)
 	for a: String in REBINDABLE:
 		if not InputMap.has_action(a):
 			continue
@@ -140,6 +154,29 @@ func apply_all() -> void:
 		_apply_volume(k)
 	_apply_window()
 	_apply_brightness()
+
+
+## The ending's over: remember it, for good.
+func mark_finished() -> void:
+	finished = true
+	save_settings()
+
+
+func mark_credits_seen() -> void:
+	credits_seen = true
+	save_settings()
+
+
+## The window's name: the game's until you've finished it, then this.
+func window_title() -> String:
+	return TITLE_FINISHED if finished else String(ProjectSettings.get_setting("application/config/name"))
+
+
+func apply_window_title() -> void:
+	var t := window_title()
+	DisplayServer.window_set_title(t)
+	if get_tree() != null and get_tree().root != null:
+		get_tree().root.title = t
 
 
 func set_volume(which: String, v: float) -> void:

@@ -119,7 +119,9 @@ func is_current(run: int) -> bool:
 ## Type `line` into `row` in `voice`. With `cut_after` >= 0, it stops typing
 ## after that many seconds (an interruption: the caller erases it). Returns
 ## false if a newer line took over meanwhile.
-func type_line(row: int, line: String, voice: String, cut_after := -1.0) -> bool:
+## `reserve`: text another voice will finish the line with (append_now); the
+## row is centred on the whole sentence from the first letter.
+func type_line(row: int, line: String, voice: String, cut_after := -1.0, reserve := "") -> bool:
 	var run := _run
 	var clean := _clean(line)
 	while rows.size() <= row:
@@ -128,6 +130,8 @@ func type_line(row: int, line: String, voice: String, cut_after := -1.0) -> bool
 	r.voice = voice
 	r.full = clean
 	r.text = ""
+	r.reserve = _clean(reserve)
+	r.tail = ""
 	if row == 1:
 		var tw := create_tween()
 		tw.tween_property(self, "_row_shift", -ROW_GAP * 0.5, 0.15)
@@ -162,6 +166,18 @@ func type_line(row: int, line: String, voice: String, cut_after := -1.0) -> bool
 	if flick_at >= 0:
 		r["pending_flick"] = true       # it'll flicker while it's held instead
 	return true
+
+
+## The rest of a row, all at once, in another voice (the title drop: W
+## starts it, T finishes it in a single frame).
+func append_now(row: int, text: String, voice: String) -> void:
+	if row >= rows.size():
+		return
+	var r: Dictionary = rows[row]
+	r.tail = _clean(text)
+	r.tail_voice = voice
+	r.full = String(r.full) + String(r.tail)
+	queue_redraw()
 
 
 ## Erase a row. Fast = an interruption: wiped back to nothing in a rattle of
@@ -350,11 +366,17 @@ func _draw() -> void:
 		var col := base_col
 		if t_voice:
 			col = Color(minf(base_col.r * T_BRIGHT, 1.0), minf(base_col.g * T_BRIGHT, 1.0), minf(base_col.b * T_BRIGHT, 1.0), base_col.a)
-		var full: String = r.full
+		var tail: String = r.get("tail", "")
+		var tail_t: bool = str(r.get("tail_voice", "T")) == "T"
+		var tail_sp := T_SPACING if tail_t else 0.0
+		var head: String = String(r.full).substr(0, String(r.full).length() - tail.length()) if tail != "" else String(r.full)
+		var after: String = tail if tail != "" else str(r.get("reserve", ""))
 		var width := 0.0
-		for ch in full:
+		for ch in head:
 			width += font.get_string_size(ch, HORIZONTAL_ALIGNMENT_LEFT, -1, fsize).x + spacing
-		width -= spacing
+		for ch in after:
+			width += font.get_string_size(ch, HORIZONTAL_ALIGNMENT_LEFT, -1, fsize).x + tail_sp
+		width -= tail_sp if after != "" else spacing
 		var x := floorf((size.x - width) * 0.5)
 		var base_y := floorf(cy + ri * ROW_GAP + font.get_ascent(fsize) * 0.5 - 1.0)
 		var shown: String = r.text
@@ -370,6 +392,18 @@ func _draw() -> void:
 			draw_string(font, Vector2(x, base_y) + off + Vector2(1, 1), ch, HORIZONTAL_ALIGNMENT_LEFT, -1, fsize, shadow)
 			draw_string(font, Vector2(x, base_y) + off, ch, HORIZONTAL_ALIGNMENT_LEFT, -1, fsize, col)
 			x += font.get_string_size(shown[i], HORIZONTAL_ALIGNMENT_LEFT, -1, fsize).x + spacing
+		if tail != "":
+			# The other voice's half, all there at once.
+			var tcol := base_col
+			if tail_t:
+				tcol = Color(minf(base_col.r * T_BRIGHT, 1.0), minf(base_col.g * T_BRIGHT, 1.0), minf(base_col.b * T_BRIGHT, 1.0), base_col.a)
+			for i in tail.length():
+				var off := Vector2.ZERO
+				if tail_t and blend > 0.0:
+					off = (Vector2(sin(_t * 0.9 + (i + 7) * 2.1) * 0.6, sin(_t * 0.7 + (i + 7) * 1.3) * 1.4) * blend).round()
+				draw_string(font, Vector2(x, base_y) + off + Vector2(1, 1), tail[i], HORIZONTAL_ALIGNMENT_LEFT, -1, fsize, shadow)
+				draw_string(font, Vector2(x, base_y) + off, tail[i], HORIZONTAL_ALIGNMENT_LEFT, -1, fsize, tcol)
+				x += font.get_string_size(tail[i], HORIZONTAL_ALIGNMENT_LEFT, -1, fsize).x + tail_sp
 		if float(r.strike) > 0.0:
 			var sx := floorf((size.x - width) * 0.5)
 			var sy := base_y - floorf(font.get_ascent(fsize) * 0.32)

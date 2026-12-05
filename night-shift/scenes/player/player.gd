@@ -189,7 +189,13 @@ func _update_camera(delta: float) -> void:
 			zoom = 1.15
 	for k in zoom_mods:
 		zoom *= float(zoom_mods[k])
-	camera.zoom = camera.zoom.lerp(Vector2(zoom, zoom), clampf(delta * 3.0, 0.0, 1.0))
+	if zoom_mods.has("snap"):
+		# A whole-number zoom, cut not slid, and nothing else multiplied in
+		# (the ending: pixel art never at an in-between zoom).
+		var z := float(zoom_mods.snap)
+		camera.zoom = Vector2(z, z)
+	else:
+		camera.zoom = camera.zoom.lerp(Vector2(zoom, zoom), clampf(delta * 3.0, 0.0, 1.0))
 	camera.position = camera.position.lerp(target, clampf(delta * 4.0, 0.0, 1.0))
 	if _shake_left > 0.0:
 		_shake_left -= delta

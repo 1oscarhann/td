@@ -32,6 +32,7 @@ from PIL import Image, ImageDraw, ImageFilter
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(HERE, "art", "zone4")
+RES_DIR = "res://art/zone4/"      # (gen_ending.py points both at art/ending)
 T = 16
 
 # ---------------------------------------------------------------- the palette
@@ -170,7 +171,7 @@ def write_canvas(name, rgb, height, spec, alpha=None, shininess=0.75, strength=3
     sh = (np.clip(0.55 + s * 0.45, 0, 1) * 255).astype(np.uint8)
     sh = np.minimum(sh, a8)
     Image.fromarray(np.dstack([s8, s8, s8, sh]), "RGBA").save(os.path.join(OUT, name + "_s.png"))
-    res = "res://art/zone4/" + name
+    res = RES_DIR + name
     with open(os.path.join(OUT, name + ".tres"), "w") as f:
         f.write('[gd_resource type="CanvasTexture" load_steps=4 format=3]\n\n'
                 '[ext_resource type="Texture2D" path="%s.png" id="1_d"]\n'
@@ -181,7 +182,7 @@ def write_canvas(name, rgb, height, spec, alpha=None, shininess=0.75, strength=3
                 'specular_texture = ExtResource("3_s")\n'
                 'specular_color = Color(%.2f, %.2f, %.2f, 1)\n'
                 'specular_shininess = %.2f\n' % (res, res, res, spec_color[0], spec_color[1], spec_color[2], shininess))
-    print("wrote art/zone4/%s %dx%d" % (name, w, h))
+    print("wrote %s%s %dx%d" % (RES_DIR.replace("res://", ""), name, w, h))
 
 
 def write_rgba(name, rgba):
