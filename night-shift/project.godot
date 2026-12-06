@@ -6,7 +6,7 @@ config_version=5
 [application]
 
 config/name="it's warm down here"
-config/version="0.7"
+config/version="0.8"
 config/description="a dark 2d horror side-scroller. a night shift, a torch, and something under the shop."
 run/main_scene="res://scenes/boot/boot.tscn"
 config/features=PackedStringArray("4.4", "Forward Plus")

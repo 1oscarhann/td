@@ -3,15 +3,10 @@ extends CanvasLayer
 ##
 ## The footage (TapeWorld, a small 3D scene) renders at 320x180 into its own
 ## SubViewport (its own 3D world: nothing in the game sees it, it sees nothing
-## of the game) and is shown full screen through a worn VHS tape (vhs.gdshader:
-## fisheye, tracking wobble, chroma bleed, washed-out colour, scanlines, tape
-## noise, the auto-focus hunting, a tear at each cut, the VCR's blue).
+## of the game) and is shown full screen through a worn VHS tape (vhs.gdshader).
 ##  - Top left, the VCR's own on-screen display: PLAY and a triangle, crisp.
 ##  - Bottom right, burnt into the footage: TONIGHT's date (the real system
-##    clock) and a time a few minutes before now. The last shot (him, at the
-##    shelf, right now) is stamped about three and a half minutes ago.
-##  - Sound: tape hiss, muffled footsteps, slow close breathing behind the
-##    camera. The breathing stops at 39 s. Blue at 40 s. It closes at 41.2 s.
+##    clock) and a time a few minutes AFTER now. One take. Never explained.
 ##  - Esc or E stops it any time (E only once you've let go of the E that
 ##    started it). You miss the end.
 ## The whole thing (the 3D world, its textures, the viewport) is built at
@@ -23,9 +18,8 @@ const SRC := Vector2i(320, 180)
 const WORLD_PATH := "res://scenes/tape/tape_world.gd"
 const VHS_PATH := "res://scenes/tape/vhs.gdshader"
 const MONTHS := ["JAN.", "FEB.", "MAR.", "APR.", "MAY", "JUNE", "JULY", "AUG.", "SEP.", "OCT.", "NOV.", "DEC."]
-## How long before "now" each clip was filmed (s), by the stamp. The last one
-## (the take that ends on him) starts 3:52 ago and runs 24 s.
-const CLIP_AGO := [372, 331, 288, 232]
+## The take starts this long AFTER now (s), by the stamp: 4:07 from now.
+const AHEAD := 247
 
 var context: Dictionary = {}
 var t := 0.0
@@ -40,11 +34,8 @@ var _mat: ShaderMaterial
 var _stamp: Label
 var _osd: Control
 var _hiss: AudioStreamPlayer
-var _breath: AudioStreamPlayer
 var _steps: AudioStreamPlayer
 var _last_step := -999
-var _breath_next := 0.6
-var _breath_in := true
 var _closing := false
 var _armed := false
 var _now_local := 0
@@ -107,7 +98,6 @@ func start() -> void:
 	# Sound: the world goes quiet, the tape takes over.
 	AudioDirector.set_world_silent(true)
 	_hiss = _player("tape_hiss", -17.0)
-	_breath = _player("tape_breath_in", -12.0)
 	_steps = _player("tape_step", -11.0)
 	if not manual:
 		_hiss.play()
@@ -179,11 +169,10 @@ func _tick() -> void:
 	_stamp.text = stamp_text(t)
 
 
-## The timestamp at tape time `at`: "DEC. 5 2026" over "11:42:07 PM".
+## The timestamp at tape time `at`: "DEC. 5 2026" over "11:42:07 PM". A few
+## minutes from now.
 func stamp_text(at: float) -> String:
-	var ci: int = world.clip_index(at)
-	var c: Dictionary = world.clips[ci]
-	var secs := _now_local - int(CLIP_AGO[mini(ci, CLIP_AGO.size() - 1)]) + int(at - float(c.t0))
+	var secs := _now_local + AHEAD + int(at)
 	var d := Time.get_datetime_dict_from_unix_time(secs)
 	var h := int(d.hour)
 	var ap := "AM" if h < 12 else "PM"
@@ -195,28 +184,21 @@ func stamp_text(at: float) -> String:
 
 func _audio() -> void:
 	var g: float = world.glitch(t)
+	var silent: bool = t >= world.silent_from and t < world.silent_to
 	_hiss.volume_db = -17.0 + g * 9.0
-	if world.blue(t) > 0.5:
-		_hiss.stop()
-	# A footstep each 0.62 m walked (muffled: the mic's on the camera).
+	if world.blue(t) > 0.5 or silent:
+		if _hiss.playing:
+			_hiss.stop()
+	elif not _hiss.playing:
+		_hiss.play()
+	# A footstep each stride (muffled: the mic's on the camera).
 	var si: int = world.step_index(t)
 	if si != _last_step:
-		if _last_step != -999 and world.speed(t) > 0.3 and g < 0.5:
+		if _last_step != -999 and si >= 0 and world.speed(t) > 0.3 and g < 0.5:
 			_steps.pitch_scale = randf_range(0.86, 1.08)
 			_steps.volume_db = -11.0 + randf_range(-2.0, 1.0)
 			_steps.play()
 		_last_step = si
-	# Breathing, close, slow, right behind the camera. It stops before the end.
-	if t >= world.breath_stop:
-		if _breath.playing:
-			_breath.stop()
-		return
-	if t >= _breath_next:
-		_breath.stream = AudioDirector.get_stream("tape_breath_in" if _breath_in else "tape_breath_out")
-		_breath.pitch_scale = randf_range(0.95, 1.02)
-		_breath.play()
-		_breath_next = t + (1.7 if _breath_in else 2.25) + randf_range(0.0, 0.25)
-		_breath_in = not _breath_in
 
 
 func _input(event: InputEvent) -> void:
@@ -234,7 +216,7 @@ func stop(completed: bool) -> void:
 		return
 	_closing = true
 	playing = false
-	for p in [_hiss, _breath, _steps]:
+	for p in [_hiss, _steps]:
 		if p != null:
 			p.stop()
 	AudioDirector.set_world_silent(false)
@@ -249,7 +231,5 @@ func is_open() -> bool:
 func debug_line() -> String:
 	if world == null:
 		return "(not started)"
-	var seen: Array = world.in_frame()
-	return "%.1f/%.1f s  %s  focus %.2f%s%s%s" % [t, world.length, world.clip_name(t), world.focus(t),
-			"  CUT" if world.glitch(t) > 0.5 else "", "  BLUE" if world.blue(t) > 0.5 else "",
-			("  in frame: " + ", ".join(seen)) if not seen.is_empty() else ""]
+	return "%.1f/%.1f s  %s  focus %.2f%s%s" % [t, world.length, world.beat(t), world.focus(t),
+			"  GLITCH" if world.glitch(t) > 0.5 else "", "  BLUE" if world.blue(t) > 0.5 else ""]

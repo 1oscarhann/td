@@ -16,6 +16,7 @@ It lives in project.godot (`application/config/version`).
 | 0.5 | Zone 4 rebuilt (six rooms inside something alive), the torch takeover, the ending ("it takes the torch"), the credits, after the credits |
 | 0.6 | Art pass 2: pixel fonts everywhere, zone 4 fills the frame, zone 4 real art (forms, anatomy, focal features, lit valve and door sprites), the ending close-up redrawn at 1x (five drawings, cuts, banded light), before/after side-by-sides |
 | 0.7 | THE TAPE: one found-footage moment in zone 2 (a camcorder in a side room, ~40 s of first-person 3D footage through a VHS shader, the aftermath). Plus two fairness fixes it turned up |
+| 0.8 | THE TAPE, REBUILT: the footage is now a found-footage chase. The worker filming himself a few minutes from now, a rigged 3D Thing wedged in the corridor, the run, the door, the fall, the head in the lens |
 
 ### Windows exe (Build 0.7)
 - **`its-warm-down-here-0.7-windows.zip`** (42 MB): `its_warm_down_here.exe`
@@ -43,7 +44,32 @@ It lives in project.godot (`application/config/version`).
   exe. If it doesn't start on yours, tell me what it does.
 - `export_presets.cfg`: the exe version is bumped to 0.7.0.0.
 
-## Test this first: Build 0.7, THE TAPE
+## Test this first: Build 0.8, THE TAPE REBUILT (in progress)
+
+Phased; each part is committed as it lands.
+
+- [x] **Part 1, remove.**
+  - Gone: the old footage, all of it. That's the four clips of your route,
+    the billboard creatures, the hidden-things list, the box man and "him
+    from behind".
+  - Also gone: `art/tape/` (the baked sprites), `tools/bake_tape_sprites.gd`,
+    and the camcorder's route/hiding-spot tracking (only the old tape used
+    it).
+  - The tape is now **one take** down three zone 2 corridors, built in code
+    from boxes and cylinders only. Nothing flat in it.
+    - C1, where it starts: a side room to check and a dead end past where
+      it waits.
+    - C2: a heavy fire door he slams.
+    - C3: where he falls, with a hose across the floor.
+  - The camera's timeline for beats a-f is in. The world's empty for now.
+- [ ] Part 2, the filmer: his arm (polo, hi-vis stripe, torch), his legs,
+      the stamp a few minutes from now.
+- [ ] Part 3, the Thing in 3D.
+- [ ] Part 4, the footage.
+- [ ] Part 5, audio.
+- [ ] Part 6, tests, frame rate, screenshots.
+
+## Earlier: Build 0.7, THE TAPE (the first version, replaced in 0.8)
 
 One found-footage moment, once in the whole game. Everything's in, tested,
 and the screenshots are in **screenshots/tape/**.

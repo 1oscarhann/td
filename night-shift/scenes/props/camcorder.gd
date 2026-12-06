@@ -2,9 +2,10 @@ class_name Camcorder
 extends Node2D
 ## THE TAPE (zone 2, once in the whole game). An old camcorder on a wall shelf
 ## in the small side room off the hub (Z2-7, through Z2-4's ajar door). Its
-## little flip-out screen glows. Press E and it plays: about 40 s of
-## first-person found footage (scenes/tape/tape_view.gd). Never repeated,
-## never explained, it never says who filmed it.
+## little flip-out screen glows. Press E and it plays: about 46 s of
+## first-person found footage (scenes/tape/tape_view.gd): the worker himself,
+## a few minutes from now, chased down the corridors by the Thing. Never
+## repeated, never explained.
 ##
 ## Rules:
 ##  - it only plays after the hiding lesson, and only while the Thing isn't
@@ -20,8 +21,6 @@ extends Node2D
 ##    out of the doorway's sight; hold your breath as it passes);
 ##  - it saves as watched (SaveStates key "camcorder"). After a reload it's a
 ##    dead prop: screen dark, nothing to press.
-## It also keeps the trail the tape is built from: which sections you walked
-## through and when (real clock), and the hiding spots you used.
 ## Root: on the floor under the shelf.
 
 signal tape_started
@@ -52,17 +51,10 @@ var stopped_at := -1.0           # how far you watched (s)
 var completed := false
 var last_why := ""               # why it can't play right now (F3)
 
-## The trail: section id -> real unix time you first walked into it; and the
-## hiding spots you used, in order ([{sec, kind}]).
-var trail: Dictionary = {}
-var hides_used: Array = []
-
 var _view = null
 var _t := 0.0
 var _light: PointLight2D
 var _rec_light: PointLight2D
-var _last_sec := ""
-var _last_spot = null
 var _aborting := false
 
 
@@ -195,25 +187,9 @@ func play() -> void:
 	queue_redraw()
 
 
-## What the tape is built from: tonight, the route you took and when, the spot
-## you hid in, and how you're standing right now.
+## What the tape needs: now (its timestamp is a few minutes after it).
 func tape_context() -> Dictionary:
-	var p = GameState.player
-	var now := Time.get_unix_time_from_system()
-	var spot := ""
-	var spot_sec := ""
-	for h in hides_used:
-		if str(h.sec) in ["B1", "Z2-1", "Z2-3", "Z2-4"]:
-			spot = str(h.kind)
-			spot_sec = str(h.sec)
-	return {
-		"now": now,
-		"trail": trail.duplicate(),
-		"spot": spot,
-		"spot_sec": spot_sec,
-		"facing": int(p.facing) if p != null else 1,
-		"crouched": bool(p.crouching) if p != null else false,
-	}
+	return {"now": Time.get_unix_time_from_system()}
 
 
 func is_playing() -> bool:
@@ -271,7 +247,6 @@ func set_dead() -> void:
 
 func _process(delta: float) -> void:
 	_t += delta
-	_track()
 	if not dead:
 		# The screen's glow: a slow uneven flicker while it waits, static while it plays.
 		var base := 0.75 if not watched else (0.95 if playing else 0.0)
@@ -331,30 +306,6 @@ func _send_it() -> String:
 	return "creak"
 
 
-# ------------------------------------------------------------------ the trail
-
-## Where you've been (zones 1-2) and the spots you hid in: what the tape shows.
-func _track() -> void:
-	var p = GameState.player
-	if p == null or level == null:
-		return
-	if p.is_hidden and p.hiding_spot != null and p.hiding_spot != _last_spot:
-		_last_spot = p.hiding_spot
-		hides_used.append({"sec": str(level.section_at(p.hiding_spot.global_position + Vector2(0, -8)).get("id", "")),
-				"kind": str(p.hiding_spot.kind)})
-	elif not p.is_hidden:
-		_last_spot = null
-	if Engine.get_process_frames() % 10 != 0:
-		return
-	var sec := str(level.section_at(p.global_position).get("id", ""))
-	if sec == "" and p.global_position.y < 300.0 and p.global_position.x < 64 * 16:
-		sec = "shop"
-	if sec != _last_sec:
-		_last_sec = sec
-		if sec != "" and not trail.has(sec):
-			trail[sec] = Time.get_unix_time_from_system()
-
-
 ## One line for F3.
 func debug_line() -> String:
 	var st := "ready"
@@ -372,8 +323,7 @@ func debug_line() -> String:
 	var barred := ""
 	if level != null and not level.barred_doors.is_empty():
 		barred = "  room barred to it: %s" % ", ".join(level.barred_doors.keys())
-	var hid := "none" if hides_used.is_empty() else ", ".join(hides_used.map(func(h): return "%s %s" % [h.kind, h.sec]))
-	return "TAPE (%s): %s%s%s\n  trail: %s  hid in: %s" % [room_id, st, aft, barred, ", ".join(trail.keys()), hid]
+	return "TAPE (%s): %s%s%s" % [room_id, st, aft, barred]
 
 
 # ---------------------------------------------------------------------- draw
