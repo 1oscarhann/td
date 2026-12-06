@@ -80,7 +80,59 @@ Phased; each part is committed as it lands.
     shut. The rest of the time it's low beside the camera, out of frame.
   - **The timestamp is tonight's date, 4 min 7 s AFTER your system clock**,
     counting up through the take. Never explained.
-- [ ] Part 3, the Thing in 3D.
+- [x] **Part 3, the Thing in 3D** (`scenes/tape/tape_thing.gd`,
+  `scenes/tape/thing3d.gdshader`). No sprites: a real skinned mesh on a
+  Skeleton3D, built in code.
+  - **The rig:** 30 bones. Pelvis, abdomen, chest, two neck bones, the head,
+    then 8 limbs of 3 bones each (upper, lower, and a hand or a spike).
+  - **The mesh:** ~1,100 vertices, low-poly tubes, joints weighted half and
+    half so they bend smoothly. Its parts:
+    - a huge hunched body, ribbed, with the knobs of its spine along the top;
+    - a thick neck;
+    - a tall narrow head: one big yellowed eye with a slit pupil, a heavy
+      brow, a wet gash of a mouth with crooked teeth;
+    - two arms with long four-fingered hands and claws;
+    - six spider legs ending in spikes of bare bone.
+  - **PS1 look:** the vertices snap to a 160x90 grid (it wobbles when it
+    moves). The skin is a generated 64 px texture, nearest-filtered: the
+    game's Thing palette, mottled, with veins.
+  - **Wet:** its own light() gives hard two-band highlights, only on the
+    skin's wet patches. In the dark it's mostly glints.
+    - It's darker than the palette's flat grey. Under the warm torch, that
+      grey read pale and beige, so the skin is tinted down to ~60%.
+  - **Wedged:** it's over a metre wide and nearly a metre deep, filling the
+    top of the corridor. Its back scrapes the ceiling. The limbs brace in
+    pairs:
+    - 0/1, arms: hands flat on the walls ahead;
+    - 2/3: into the top corners ahead;
+    - 4/5: out and back to the walls, the knees up by the ceiling;
+    - 6/7: down and back to where the floor meets the walls.
+    - Its head hangs low (~1.05 m still, 1.2 m chasing) on the neck.
+  - **The gait (IK, a pure function of tape time):**
+    - The limbs move in two groups of four, half a stride (1.3 m) apart,
+      staggered inside a group, so each landing is a quick ta-ta-ta-tap.
+    - Each limb is in the air 30% of a stride.
+    - Each plant is where a ray from its root, at that step's mid-stance,
+      meets a wall, the floor or the ceiling. It's worked out from the step
+      number, so it seeks anywhere.
+    - Two-bone IK from the root, the knee or elbow toward a pole. The hand
+      lies flat on the wall; a spike drives into it.
+    - Plants never land on the door's line.
+  - **Still (0-18 s):** at s 5.6, at the fog's edge, every limb planted. Only
+    the head moves: a slow drift, plus three jerks at 13.25, 14.9 and 16.75.
+  - **The head is always locked on the camera.** Chasing, it swings out
+    sideways to keep the camera in its eye. Moving, the body bobs as each
+    group lands, sways and rolls.
+  - **The track:** still → the lurch at 18-19.25 (5.6 → 9.1 m) → the chase.
+    - Gaps to him at the looks back: ~5.4, 4.3, 2.2 m (body to body; its
+      head is 1.3 m ahead of its body).
+    - Held behind the slammed door: its head never goes past the door.
+    - It hits the door at 30.25 (the door jumps), pulls back, then bursts
+      through at **30.85**, ducking under the lintel.
+    - I moved the burst from 30.65 to 30.85 so it's ~1 s after the slam, as
+      you asked. His keys moved with it.
+  - **F3:** the TAPE line now ends with
+    `thing still/MOVING x m/s s .. (.. m behind him) limbs down n/8`.
 - [ ] Part 4, the footage.
 - [ ] Part 5, audio.
 - [ ] Part 6, tests, frame rate, screenshots.
