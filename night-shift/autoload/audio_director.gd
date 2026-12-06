@@ -202,7 +202,8 @@ func set_world_silent(on: bool) -> void:
 			AudioServer.set_bus_mute(idx, on)
 	if on:
 		_drone_hush = 9999.0
-		_drone.volume_db = -80.0
+		if _drone != null:
+			_drone.volume_db = -80.0
 	else:
 		_drone_hush = 0.0
 
@@ -399,6 +400,13 @@ func _build_library() -> void:
 	_streams["heartbeat"] = _to_wav(_synth_heartbeat())
 	_streams["torch_clatter"] = _to_wav(_synth_torch_clatter())
 	_streams["torch_roll"] = _to_wav(_synth_torch_roll())
+	# THE TAPE: the camcorder's beep, and the tape's own sound (hiss, muffled
+	# steps, slow breathing close behind the mic).
+	_streams["cam_beep"] = _to_wav(_synth_cam_beep())
+	_streams["tape_hiss"] = _to_wav(_synth_tape_hiss(), true)
+	_streams["tape_step"] = _to_wav(_synth_tape_step())
+	_streams["tape_breath_in"] = _to_wav(_synth_tape_breath(true))
+	_streams["tape_breath_out"] = _to_wav(_synth_tape_breath(false))
 	# Everything is a list of variants.
 	for k in _streams:
 		_streams[k] = [_streams[k]]
@@ -845,6 +853,69 @@ func _synth_hiss() -> PackedFloat32Array:
 		var n := _noise()
 		lp += (n - lp) * 0.5
 		s[i] = (n - lp) * 0.35
+	return s
+
+
+## The camcorder's REC beep: tiny, high, two-tone, from a cheap piezo.
+func _synth_cam_beep() -> PackedFloat32Array:
+	var s := _buffer(0.16)
+	for i in s.size():
+		var t := float(i) / RATE
+		var f := 2900.0 if t < 0.07 else (0.0 if t < 0.09 else 3400.0)
+		var sq := 1.0 if fmod(t * f, 1.0) < 0.5 else -1.0
+		var env := 1.0 if f > 0.0 else 0.0
+		s[i] = sq * env * 0.11 * (1.0 - smoothstep(0.13, 0.16, t))
+	return s
+
+
+## Tape hiss: bright noise, a mains hum under it, a soft flutter (the wow of an
+## old tape) and the odd crackle. 2 s, loops.
+func _synth_tape_hiss() -> PackedFloat32Array:
+	var dur := 2.0
+	var s := _buffer(dur)
+	var lp := 0.0
+	var hp := 0.0
+	for i in s.size():
+		var t := float(i) / RATE
+		var n := _noise()
+		lp += (n - lp) * 0.62
+		hp = lp - hp * 0.2
+		var wow := 0.8 + 0.2 * sin(TAU * 1.5 * t)               # 1.5 Hz: loops clean over 2 s
+		var hum := sin(TAU * 50.0 * t) * 0.05 + sin(TAU * 100.0 * t) * 0.02
+		var crackle := (_noise() * 0.6) if _rng.randf() < 0.0009 else 0.0
+		s[i] = (hp * 0.16 * wow + hum + crackle) * 0.9
+	return s
+
+
+## A footstep heard through the camera's own mic: a dull thud, the cloth rub
+## of a step, nothing bright.
+func _synth_tape_step() -> PackedFloat32Array:
+	var s := _buffer(0.22)
+	var lp := 0.0
+	var lp2 := 0.0
+	for i in s.size():
+		var t := float(i) / RATE
+		lp += (_noise() - lp) * 0.06
+		lp2 += (lp - lp2) * 0.06
+		var thump := sin(TAU * 62.0 * t) * exp(-t * 30.0) * 0.8
+		s[i] = (lp2 * 3.0 * exp(-t * 18.0) + thump) * 0.7
+	return s
+
+
+## Breathing right behind the mic: slow, close, wet at the edges. Long.
+func _synth_tape_breath(inhale: bool) -> PackedFloat32Array:
+	var dur := 1.5 if inhale else 2.0
+	var s := _buffer(dur)
+	var lp := 0.0
+	var lp2 := 0.0
+	var k := 0.16 if inhale else 0.09
+	for i in s.size():
+		var t := float(i) / RATE
+		var env := pow(sin(PI * t / dur), 1.5)
+		lp += (_noise() - lp) * k
+		lp2 += (lp - lp2) * k
+		var rasp := sin(TAU * 90.0 * t) * 0.06 * env if not inhale else 0.0
+		s[i] = ((lp - lp2 * 0.5) * 2.4 + rasp) * env
 	return s
 
 

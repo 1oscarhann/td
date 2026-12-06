@@ -27,7 +27,7 @@ extends Node
 ##     checkpoints, zone marks, the climax), the voice's spoken lines, the shop
 ##     and landing changes per trip, the CCTV man
 ##   - what's used up: Lures that showed themselves, the leg, the glimpses, the
-##     hiding lesson
+##     hiding lesson, the tape (a watched camcorder comes back a dead prop)
 ##   - the Wedged Thing: where it is, awake or not, patrolling / searching /
 ##     hunting you, its anger, the climax speed
 ##   - pacing: time since the last encounter, tension, the encounter log (F4)
@@ -227,7 +227,7 @@ func register_level(level) -> void:
 			continue
 		var kind: String = (sc as Script).resource_path.get_file().get_basename()
 		if not kind in ["shop_task", "level_trigger", "lever_switch", "heavy_door", "boarded_panel", "lure",
-				"leg_tip", "thing_glimpse", "thing_lesson", "hiding_spot", "fuse_sign", "cctv_figure"]:
+				"leg_tip", "thing_glimpse", "thing_lesson", "hiding_spot", "fuse_sign", "cctv_figure", "camcorder"]:
 			continue
 		var i: int = counts.get(kind, 0)
 		counts[kind] = i + 1
@@ -425,6 +425,8 @@ func _node_state(key: String, n: Node) -> Dictionary:
 		"cctv_figure":
 			return {"trip_seen": n._trip_seen, "checks": n._checks_this_trip, "visible": n.visible,
 					"pos": _v(n.position), "pose": n._pose}
+		"camcorder":
+			return {"watched": n.watched}
 	return {}
 
 
@@ -621,6 +623,10 @@ func _apply_node(key: String, n: Node, st: Dictionary) -> void:
 				n.step = n.Step.DONE
 				n.visible = false
 				n.set_physics_process(false)
+		"camcorder":
+			# THE TAPE plays once: after a reload it's just a dead prop.
+			if bool(st.get("watched", false)):
+				n.set_dead()
 		"cctv_figure":
 			n._trip_seen = int(st.trip_seen)
 			n._checks_this_trip = int(st.checks)

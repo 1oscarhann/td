@@ -15,8 +15,309 @@ It lives in project.godot (`application/config/version`).
 | 0.4a | The water is fair: tells, visible rings, 0.6 s warning, first find isn't death, safe spots, 70%+ wading, checkpoints, the rat |
 | 0.5 | Zone 4 rebuilt (six rooms inside something alive), the torch takeover, the ending ("it takes the torch"), the credits, after the credits |
 | 0.6 | Art pass 2: pixel fonts everywhere, zone 4 fills the frame, zone 4 real art (forms, anatomy, focal features, lit valve and door sprites), the ending close-up redrawn at 1x (five drawings, cuts, banded light), before/after side-by-sides |
+| 0.7 | THE TAPE: one found-footage moment in zone 2 (a camcorder in a side room, ~40 s of first-person 3D footage through a VHS shader, the aftermath). Plus two fairness fixes it turned up |
 
-## Test this first: Build 0.6, art pass 2 (all 5 parts done)
+## Test this first: Build 0.7, THE TAPE
+
+One found-footage moment, once in the whole game. Everything's in, tested,
+and the screenshots are in **screenshots/tape/**.
+
+### How to get to it
+1. Play zone 2 up to and through the hiding lesson (the tarp in the hub,
+   Z2-4). **The tape won't play before the lesson.** F3 says why.
+2. In the hub, the old background door between the lesson's tarp and the
+   work light is now **left ajar**. Go through it: that's **Z2-7**, a small
+   side room. It's off the main route, but you walk right past it.
+3. Inside: a low beam just inside the door, a cupboard round it, and at the
+   far end a wall shelf with a camcorder. **Its little flip-out screen
+   glows blue.** Walk up, press **E**.
+
+### What to check
+- [ ] **The tape**: full screen, through a worn VHS tape.
+  - Top left: `PLAY ▶`.
+  - Bottom right: **tonight's real date** and a time a few minutes before
+    now, both from your system clock.
+  - About 41 s of first person, walking **your own route** forward: the
+    stairs down, B1, B3's **FUSE BOX >** sign and the boarded panel, Z2-1's
+    **ladder**, Z2-3's radio and clock, the door that creaked, the hub's
+    tarp, then the side room.
+- [ ] **The camera's handheld**: walking bob, slow sway, a jolt on each
+  footstep, the auto-focus hunting, glancing left and right.
+- [ ] **The sound**: muffled footsteps, slow breathing right behind the
+  camera, tape hiss. The game's own sound goes quiet.
+- [ ] **The hidden things.** You walked past all of these and never saw
+  them. They're flat sprites standing in a 3D world, and that's on purpose.
+  Each one is still and never attacks.
+
+  | when (tarp route) | what | on screen for |
+  |---|---|---|
+  | 7.3 s | a Thing wedged in a ceiling gap in B3, looking down as the camera walks under | 0.5 s (easy to miss) |
+  | 21.4 s | arms hanging over the Z2-3 doorway | 3.3 s |
+  | 25.3 s | a figure standing inside the tarp you hid in | 1.8 s |
+  | 28.6 s | something dead still at the far end of a corridor, at the edge of the fog | 3.4 s |
+  | 32.8 s | **him**: the worker at the shelf, back to the camera | 8.4 s (can't miss it) |
+
+  The hide figure goes in **the spot you actually used**:
+  - the B1 stairs, the Z2-1 pipe, the Z2-3 pallet, or the Z2-4 tarp
+    (the default, the lesson's spot);
+  - see `screenshots/tape/variants/`.
+- [ ] **The end.**
+  - The camera walks into a 3D version of the room you're standing in.
+  - The worker is at the shelf: dark polo, yellow hi-vis stripe, dark
+    hair, slightly out of focus.
+  - The camera walks up right behind him and holds on the back of his head.
+  - The breathing stops (39 s). Blue (40 s). It closes itself (41.2 s).
+- [ ] **He matches you.** Play it crouched and he's crouched. Play it facing
+  left and his head's turned, half looking round. See the critique below
+  for why it isn't a literal left-facing.
+- [ ] **Esc or E stops it any time.**
+  - The pause menu doesn't open over it.
+  - The E you pressed play with doesn't count: let go, then press again.
+  - Stop early and you miss the end.
+- [ ] **The room's safe while it plays.**
+  - The Thing can't come in, even when it's hunting you right outside.
+  - Its route, wander, follow and come-through logic all skip this room's
+    two doors until you close the tape.
+- [ ] **After the tape.**
+  - Turn round: nothing behind you. The torch shows nothing.
+  - **2 s later the camcorder's red REC light comes on by itself**, with a
+    tiny beep. Never explained, no voice line.
+  - 1.5 s after that, **the door creaks**, slowly. You've got 3 s.
+  - The cupboard round the beam is the spot (about 1.5 s away). Hold your
+    breath as it passes.
+  - It comes in, looks round the shelf, and **goes back out the way it
+    came**.
+  - Don't hide and it's after you.
+- [ ] **Once only.**
+  - It saves as watched. Quit and Continue: the camcorder's a dead prop,
+    screen dark, nothing to press.
+  - (Before the reload it just won't play again.)
+- [ ] **Debug overlays.**
+  - **F3**: the camcorder line (ready / PLAYING with the clip, focus and
+    what's in frame / watched, the aftermath step, REC, the barred doors,
+    your trail and the spots you hid in). The Thing's "next" line says
+    "then back out the door (the tape)".
+  - **F4**: `THE TAPE: not played / PLAYING / watched; after: ...`.
+
+### What it's made of
+- **The room** (`tools/gen_network.py`):
+  - Z2-7 is built at the far end of the map, so nothing else moved.
+  - It's off Z2-4's ajar door (`z24_z27`), which replaces the hub's
+    background door.
+  - Its shape is the same as the rooms past the lesson: the beam inside the
+    door, a cupboard round it, the shelf at the far end.
+- **`scenes/props/camcorder.gd`**: the prop, the gate, the trail (which
+  sections you walked through, and when), the spots you hid in, the
+  aftermath, the save flag, and the dead prop.
+- **`scenes/tape/tape_view.gd`**: the player.
+  - A 320x180 SubViewport with its own 3D world, stretched full screen
+    through `vhs.gdshader`.
+  - The VCR's on-screen display (crisp) and the camcorder's burnt-in stamp
+    (it goes through the tape).
+  - The sound, and the Esc/E handling.
+- **`scenes/tape/vhs.gdshader`**: slight fisheye, tracking wobble (each line
+  drifts, a band rolls in and out), head-switch noise along the bottom,
+  chroma bleed (YIQ, the colour smeared), washed-out colour, grain and
+  dropouts, scanlines, a dark lens rim, a tear and roll at each cut, and the
+  VCR's blue.
+- **`scenes/tape/ps1.gdshader`**: the PS1 look.
+  - Vertices snap to a 160x90 grid, so things wobble.
+  - Textures are planar, nearest filtered, alpha-cut.
+- **`scenes/tape/tape_world.gd`**: the footage. Simple boxes and quads, built
+  in code, using the game's own wall, floor, pipe and door textures (nearest
+  filtered).
+  - Black, with depth fog that eats everything past about 8.6 m.
+  - The only light is a weak spot on the camera, plus a tiny fill. A
+    camcorder "iris" dims it on close shots.
+  - Four clips, in route order:
+
+    | clip | when |
+    |---|---|
+    | stairs + B1 | 0-5.2 s |
+    | B3 | 5.2-11.4 s |
+    | Z2-1 | 11.4-17 s |
+    | Z2-3 > Z2-4 > the room you're in | 17-41.2 s |
+
+  - Each cut tears.
+  - The camera path is keyed per clip, with the bob, sway, step jolts,
+    focus hunting and glances on top.
+  - The creatures are the game's own sprites as Sprite3D billboards (Doom
+    style).
+  - The worker is a low-poly box man in his colours.
+- **It costs nothing until you press play.**
+  - The scripts are `load()`ed at play, not preloaded.
+  - Everything is `queue_free`d when it closes: nodes go 758 → 1046 → 757.
+
+### AI changes the tape needed (and one old bug it found)
+- **Room safety**: `TestLevel.bar_room` / `door_barred`. While the tape
+  plays, `WedgedThing` won't use this room's doors for anything.
+- **`tape_visit`**: wherever the Thing is, it's behind the room's door. It
+  creaks for 3 s, then comes through.
+- **Fix: after the tape it leaves.**
+  - First version: it searched the room (±80 px around the shelf), then
+    patrolled it. Z2-7 is a tiny dead end, so it paced back and forth over
+    the cupboard until your held breath ran out.
+  - Measured: **4 of 8 hidden players caught**, with a player who holds
+    their breath only while it's in earshot.
+  - Now it looks round the shelf only (±24 px, out of the cupboard's
+    earshot) for 6-8 s, then goes back out the door at its hurry pace.
+  - Measured again: **0 of 20 caught**. The longest stretch in earshot is
+    2.3 s, and a held breath lasts 4 s.
+- **Fix (old, everywhere): "it stops outside your hiding spot".**
+  - That beat (2-6 s, 65% of passes, at most once per 20 s) fired whenever
+    its cooldown ran out within 56 px of you.
+  - If the cooldown ran out mid-pass, it stopped right on top of you (27 px
+    in the trace), inside the 36 px it can hear you breathing at, for up to
+    6 s. A held breath lasts 4 s, so you were caught whatever you did.
+  - Now it only stops as it **arrives**, 40-56 px out.
+  - This touches hiding everywhere, not just the tape. It only removes an
+    unwinnable case.
+
+### Tests (all new ones in `_smoketest/`)
+- **`tape_test`: PASS, 23 checks.**
+  - The gate: before the lesson, after it, and with the Thing in the room.
+  - Play: the view, the lock, the silence, the barred doors, no pause menu.
+  - Room safety: the Thing hunts you from the hub for the whole tape. It
+    never gets in, caught 0.
+  - It runs to the end and closes itself.
+  - The hidden things are in order, and build up (0.5 s for the first,
+    3.4 s for the end, 8.4 s for him).
+  - The 3D scene is freed.
+  - The aftermath: REC at 1.90 s, the creak at 3.43, through at +3.0. You
+    hide and it searches, caught 0.
+  - The save flag; it won't replay.
+  - Esc at 3 s stops it, then you don't hide and it's after you.
+  - The E you pressed play with doesn't stop it; a new press does.
+  - After a reload it's a dead prop.
+- **`tape_after_test`: PASS.** 12 aftermaths, hidden in the cupboard,
+  holding your breath only while it's in earshot. Caught 0 of 12, it left
+  every time, longest in earshot 2.3 s.
+- **The bot** (`full_run.gd`, `ZONE2_ONLY=1`) now has a tape step: zone 2,
+  the lesson, then the ajar door. What it did:
+  - at 132 s: found the tape and **pressed play**;
+  - sat through all **41.2 s**;
+  - went into the cupboard when the REC light came on;
+  - **the aftermath: caught 0**;
+  - came back out, through the hub.
+
+  Before the fix, the same run was **caught in that cupboard**.
+  - The Thing then hangs around the hub, right outside the only door. The
+    bot ducked back into the cupboard 4 more times before it got out. Tense,
+    not a softlock: it finished zone 2 at 650 s.
+  - It also no longer goes back into the room after a death once the tape's
+    done.
+- **`zone2_fair`**: has the new room. Z2-7 passes the real-Thing checks: it
+  can't see you from the doorway or under the beam, the walk is 2.27 s, and
+  you get in before it's through, unseen, and it leaves. **It fails the
+  ray-count check by 1 px**, like Z2-3 and Z2-6:
+  - A scan of every eye height shows that from the doorway, an eye at
+    **56 px or lower** sees under the beam to a crouched player (55 px in
+    Z2-3).
+  - The Thing's real eye never goes below 57-58 px, and the check
+    subtracts a 2 px margin, so it fails or passes on how the breathing bob
+    lands that run.
+  - This is the same flake as before this round (it's in the art-pass
+    suite logs too). Z2-7 copies Z2-6's shape, so it has the same 1 px.
+  - Not fixed: the beam is tile-sized, and a real eye can't get there.
+- **Full suite**: still running when this was committed. The results are in the next commit.
+
+### Frame rate (be honest: no real iGPU here)
+There's no GPU in this container. The stand-in is **lavapipe** (Mesa's CPU
+software Vulkan, 4 cores), Forward+, 1280x720, vsync off. That's far slower
+than any real integrated GPU, so treat these as the worst case and the
+ratio.
+
+| | fps | median frame | p99 | draw calls |
+|---|---|---|---|---|
+| the room, no tape | 20-26 | 36-48 ms | 57-72 ms | 156 |
+| **the tape playing** | **17.7** | 56 ms | 78 ms | 258 |
+| the room, after | 21-23 | 43-46 ms | 51-85 ms | 154 |
+
+- **What the tape adds**:
+  - a 320x180 3D scene, about 100 draw calls;
+  - one full-screen pass with about 35 texture taps per pixel while the
+    focus is soft.
+- **On a real iGPU** (UHD 620 class), my estimate is **1-3 ms a frame**. On
+  lavapipe it's +8-20 ms, because every pixel of that full-screen pass is
+  done on the CPU. **I couldn't measure a real laptop. Please run it on one.**
+- **The hitch when you press play**: 123 ms to build the scene, plus 521 ms
+  for the first frame (compiling the shaders). Warm, it's 46 + 207 ms. A
+  real driver compiles much faster than LLVM-on-CPU, but expect a short
+  stall on the press.
+- **Freed after**:
+  - objects 4370 → 5021 → 4369, nodes 758 → 1046 → 757;
+  - textures +0.4 MB (the tape's sprites stay cached);
+  - video memory +4 MB (compiled pipelines, kept on purpose so a second
+    play wouldn't stall; but there is no second play).
+
+### Screenshots (`screenshots/tape/`)
+- **The footage** (640x360 like the game; `raw/` has the 320x180 frames
+  before the tape):
+  - `01_play_start`, `02_stairs_down`;
+  - `03_hidden1_ceiling_thing`;
+  - `04_fuse_box`, `05_ladder`, `06_cut_glitch`, `07_radio`;
+  - `08_hidden3_arms_over_the_door`;
+  - `09_hidden2_figure_in_the_tarp`;
+  - `10_hidden4_end_of_the_corridor`;
+  - `11_into_the_room`, **`12_him_from_behind`**, `13_blue`.
+- **The 2D game**:
+  - `2d_01_the_hub_door_ajar`;
+  - `2d_02_the_room_dark_the_screen_glowing` (and the `b` close-up);
+  - `2d_03_at_the_shelf`;
+  - `2d_04_press_play_the_tape_full_screen`;
+  - `2d_05_after_nothing_behind_you`;
+  - `2d_06_rec_light_on_by_itself` (and the `b` close-up);
+  - `2d_07_the_door_creaks`;
+  - `2d_08_f3`.
+- **`variants/`**:
+  - the hide figure in the B1 stairs, the Z2-1 pipe and the Z2-3 pallet;
+  - him facing left; him crouched.
+- To rebuild them:
+  - footage: `tools/render_tape.gd` (needs a display: xvfb + lavapipe works);
+  - 2D: `_smoketest/tape_room_shots.gd`.
+
+### The brutal critique
+- **The hide figure is almost always in the tarp.** The lesson makes
+  everyone hide in it, so "a hiding spot YOU used" is really "the lesson's
+  spot" for nearly every player.
+  - It still lands, because you remember being in there.
+  - It only switches if you hid somewhere earlier on the route (B1 stairs,
+    Z2-1, Z2-3).
+  - When it's B1, the figure comes **first** (3.5 s), before the ceiling
+    Thing. That breaks the "first is easiest to miss" build-up, because the
+    tape follows your route order.
+- **"A time a few minutes before now" is the real clock.** There's no
+  in-game clock, so the stamp is your system time, 3.5 to 6 minutes ago
+  (each clip has its own).
+  - Play at lunchtime and the tape says **12:20 PM**. It's honest, and it's
+    creepier at night, but daytime players get a weaker version.
+- **Facing left isn't literal.** The camera comes in through the door
+  behind you. If you face left you face the door, so a literal copy would
+  show **his face** to the camera, which kills "the back of his head".
+  - So he stays turned to the shelf, torso 14° and head 58° round, cheek
+    showing, about to look.
+  - It's a compromise. The other honest option was to film him from the
+    front, which I think is worse.
+- **The flat creatures read wrong on tape.** That's the point. But the arms
+  sprite is low-res, and at 320x180 the ceiling Thing is basically a dark
+  shape in a hole. That's fine for the "easy to miss" one, but don't expect
+  detail.
+- **The dead-end room after the tape is mean.** The Thing leaves through
+  the only door and then hangs around the hub, right outside. The bot spent
+  about 2 minutes going back and forth before it got out.
+  - For a player that's a real "trapped" feeling, which might be exactly
+    right. But it's the one place in zone 2 where hiding works and then you
+    still have to get past it at the door.
+- **41.2 s, not 40.** The last 8 s are as asked (the room at 32.6 s, the
+  breathing stops at 39, blue at 40). The 1.2 s of blue at the end is the
+  VCR sitting there.
+- **The iGPU number is an estimate.** See above: lavapipe proves it works
+  and frees itself, not how fast it is on a laptop.
+- **`zone2_fair` still has the 1 px flake.** It was there before, it's not
+  a real hole, and it's now in three rooms instead of one or two. Worth
+  lowering the beams a few px someday, so the check has real margin.
+
+## Earlier: Build 0.6, art pass 2 (all 5 parts done)
 
 The systems are untouched; this round is only how it looks. All five parts
 are in:

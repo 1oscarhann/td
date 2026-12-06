@@ -86,7 +86,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif event.is_action_pressed("pause"):
 			# (The CCTV screen uses Esc to close itself.)
 			var cctv: CCTVView = ui.get_node("CCTV")
-			if not cctv.is_open and not _ending and _pause != null and not _pause.is_open():
+			var tape_on: bool = level.get("camcorder") != null and is_instance_valid(level.camcorder) and level.camcorder.is_playing()
+			if not cctv.is_open and not tape_on and not _ending and _pause != null and not _pause.is_open():
 				_pause.open()
 				get_viewport().set_input_as_handled()
 
@@ -184,6 +185,9 @@ func restart_from_checkpoint() -> void:
 	if cctv.is_open:
 		cctv.close()
 		player.input_locked = true
+	if level.get("camcorder") != null and is_instance_valid(level.camcorder) and level.camcorder.is_playing():
+		level.camcorder.abort()
+		player.input_locked = true
 	# Doors and stairs mid-fade stop where they are (see TestLevel._interrupted).
 	level._door_busy = false
 	level.descent._busy = false
@@ -266,6 +270,8 @@ func _debug_text() -> String:
 			lines.append("[color=#ff9a9a]%s[/color]" % z4)
 	if level.get("descent") != null and level.descent.get("ending") != null and is_instance_valid(level.descent.ending):
 		lines.append("[color=#ff6a6a]%s[/color]" % level.descent.ending.debug_line())
+	if level.get("camcorder") != null and is_instance_valid(level.camcorder) and GameState.zone in [1, 2]:
+		lines.append("[color=#a8c8ff]%s[/color]" % level.camcorder.debug_line())
 	lines.append("[color=#d8c8a0]%s[/color]" % Narrator.debug_line())
 	if SaveStates.ENABLED:
 		lines.append("[color=#9fd89f]%s[/color]" % SaveStates.debug_line())
@@ -383,6 +389,17 @@ func _pacing_text() -> String:
 		lines.append("ENCOUNTER GATE: [color=#ffd84a]shut, %.0f s left[/color] (gap %.0f s; gates %s)" % [pc.gap_left(), gap, which])
 	lines.append("ZONE: %d" % GameState.zone)
 	lines.append("DOOR ADRENALINE: %d rush(es) this run (+15%% stamina, once per 10 s)" % player.adrenaline_rushes)
+	var cam = level.get("camcorder")
+	if cam != null and is_instance_valid(cam):
+		var tape_st := "not played"
+		if cam.dead:
+			tape_st = "watched (a dead prop since the reload)"
+		elif cam.is_playing():
+			tape_st = "[color=#a8c8ff]PLAYING: everything's on hold (silence), its room barred to the Thing[/color]"
+		elif cam.watched:
+			tape_st = "watched; after: %s%s" % [cam.after_step if cam.after_step != "" else "waiting for REC",
+					" (counted as an encounter)" if cam.after_step in ["creak", "done"] else ""]
+		lines.append("THE TAPE: %s" % tape_st)
 	if level.get("screams") != null:
 		lines.append(level.screams.debug_line())
 	var wc = level.get("water_creature")
