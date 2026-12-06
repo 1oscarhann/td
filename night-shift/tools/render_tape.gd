@@ -18,12 +18,12 @@ const SHOTS := [
 	["08_look_back_1", 23.8],
 	["09_look_back_2", 27.5],
 	["10_the_door_slammed", 30.1],
-	["11_the_door_burst", 30.85],
+	["11_the_door_burst", 31.0],
 	["12_look_back_3", 35.0],
 	["13_he_trips", 38.2],
 	["14_camera_on_its_side_his_hand", 39.4],
 	["15_his_hand_dragged_out", 40.8],
-	["16_its_limbs_plant_past_the_lens", 42.3],
+	["16_its_limbs_plant_past_the_lens", 42.6],
 	["17_silence", 43.4],
 	["18_the_head_in_the_lens", 45.2],
 	["19_blue", 46.4],
@@ -45,6 +45,10 @@ func _initialize() -> void:
 	v.context = {"now": Time.get_unix_time_from_system()}
 	root.add_child(v)
 	v.start()
+	# (A warm-up: the very first frame comes out without its light.)
+	v.seek(float(shots[0][1]))
+	for i in 6:
+		await process_frame
 	for s in shots:
 		v.seek(float(s[1]))
 		for i in 3:

@@ -41,6 +41,11 @@ var leg_r := {}
 var torso: Node3D
 var head: Node3D
 var torch_model: Node3D
+## The left hand's two shapes: round the torch, and (on the floor, the torch
+## gone) open, the fingers clawing at the floor.
+var grip: Node3D
+var claw: Node3D
+var claw_fingers: Array[Node3D] = []
 
 
 func build(w) -> void:
@@ -89,10 +94,30 @@ func _arm(left: bool) -> Dictionary:
 	add_child(hand)
 	if left:
 		# The hand round the torch: palm, four fingers wrapped over, the thumb.
-		world._box(hand, Vector3(-0.012, -0.004, -0.035), Vector3(0.03, 0.075, 0.095), skin)
+		grip = Node3D.new()
+		hand.add_child(grip)
+		world._box(grip, Vector3(-0.012, -0.004, -0.035), Vector3(0.03, 0.075, 0.095), skin)
 		for k in 4:
-			world._box(hand, Vector3(0.018, 0.0, -0.075 + k * 0.024), Vector3(0.026, 0.052, 0.02), skin_d if k % 2 else skin)
-		world._box(hand, Vector3(-0.004, 0.032, -0.06), Vector3(0.022, 0.02, 0.05), skin, Vector3(0, 20, 0))
+			world._box(grip, Vector3(0.018, 0.0, -0.075 + k * 0.024), Vector3(0.026, 0.052, 0.02), skin_d if k % 2 else skin)
+		world._box(grip, Vector3(-0.004, 0.032, -0.06), Vector3(0.022, 0.02, 0.05), skin, Vector3(0, 20, 0))
+		# Open, flat (the palm down, -Y), the fingers out along -Z, each a node
+		# that curls (it claws at the floor).
+		claw = Node3D.new()
+		hand.add_child(claw)
+		world._box(claw, Vector3(0, 0, -0.045), Vector3(0.085, 0.028, 0.095), skin)
+		for k in 4:
+			var f := Node3D.new()
+			f.position = Vector3(-0.03 + k * 0.02, -0.004, -0.09)
+			claw.add_child(f)
+			world._box(f, Vector3(0, 0, -0.022), Vector3(0.017, 0.017, 0.046), skin_d if k % 2 else skin)
+			world._box(f, Vector3(0, -0.01, -0.05), Vector3(0.015, 0.024, 0.014), skin)
+			claw_fingers.append(f)
+		var th := Node3D.new()
+		th.position = Vector3(0.045, -0.005, -0.03)
+		th.rotation_degrees = Vector3(0, -40, 0)
+		claw.add_child(th)
+		world._box(th, Vector3(0, 0, -0.025), Vector3(0.02, 0.018, 0.05), skin)
+		claw.visible = false
 		torch_model = Node3D.new()
 		hand.add_child(torch_model)
 		var body: Material = world._flat(C_TORCH)
@@ -165,6 +190,7 @@ func pose_arm(arm: Dictionary, shoulder: Vector3, wrist: Vector3, pole: Vector3,
 ## `amp` 0 standing .. 1 a full run stride).
 func pose_standing(body: Transform3D, cam: Transform3D, torch_wrist: Vector3, torch_basis: Basis, phase: float, amp: float, walk: float) -> void:
 	head.visible = false
+	reset_hand()
 	torso.global_transform = body
 	var bx := body.basis.x
 	var by := body.basis.y
@@ -193,7 +219,67 @@ func pose_standing(body: Transform3D, cam: Transform3D, torch_wrist: Vector3, to
 		(leg.boot as Node3D).global_transform = Transform3D(flat, ankle)
 
 
+## On the floor, face down: `feet` a frame on the floor at his feet (-Z the
+## way his head points), `fall` 0 on his feet .. 1 flat (he goes over
+## forward, round his feet), his left hand reaching out along the floor
+## (`hand_pos`, the wrist), `scrape` 0..1 how hard its fingers claw (at
+## tape time `clock`).
+func pose_fallen(feet: Transform3D, fall: float, hand_pos: Vector3, scrape: float, clock: float) -> void:
+	var th := deg_to_rad(90.0) * fall
+	var b := Transform3D(feet.basis.rotated(feet.basis.x, -th), feet.origin + Vector3.UP * 0.13 * sin(th))
+	torso.global_transform = b
+	var bx := b.basis.x
+	var by := b.basis.y
+	var bz := b.basis.z
+	head.visible = true
+	# (his face down on the floor, turned a little to the side)
+	head.global_transform = b * Transform3D(Basis(Vector3.UP, deg_to_rad(28.0)), Vector3(0, 1.63, 0.01))
+	var sl := b * SHOULDER_L
+	var sr := b * SHOULDER_R
+	# His left arm out along the floor, the elbow up; the hand flat, palm down.
+	var fwd := -feet.basis.z
+	var hb := Basis(Vector3.UP.cross(-fwd).normalized(), Vector3.UP, -fwd)
+	pose_arm(arm_l, sl, hand_pos, sl + Vector3.UP * 0.5 + feet.basis.x * -0.2, hb)
+	grip.visible = false
+	claw.visible = true
+	for k in claw_fingers.size():
+		var c := 0.5 + 0.5 * sin(clock * 15.0 + k * 1.3)
+		claw_fingers[k].rotation_degrees = Vector3(-(12.0 + 60.0 * c * scrape), 0, 0)
+	# His right arm bent under him by his chest.
+	pose_arm(arm_r, sr, b * Vector3(0.33, 1.2, -0.12), sr + Vector3.UP * 0.4 + bx * 0.3, b.basis)
+	for k in 2:
+		var leg: Dictionary = leg_l if k == 0 else leg_r
+		var hip := b * (HIP_L if k == 0 else HIP_R)
+		var spread := bx * (-0.06 if k == 0 else 0.08)
+		var kn := hip - by * THIGH + spread
+		var ankle := kn - by * SHIN + spread * 1.5 + bz * 0.02
+		_seg(leg.thigh, hip, kn, -bz)
+		_seg(leg.shin, kn, ankle, -bz)
+		(leg.boot as Node3D).global_transform = Transform3D(b.basis, ankle)
+
+
+## Where his left ankle is (on the floor: what it grabs).
+func ankle_pos(k: int) -> Vector3:
+	var leg: Dictionary = leg_l if k == 0 else leg_r
+	return (leg.boot as Node3D).global_position
+
+
+## On his feet again (after a seek back): the torch back in his hand.
+func reset_hand() -> void:
+	grip.visible = true
+	claw.visible = false
+	if torch_model.top_level:
+		torch_model.top_level = false
+		torch_model.transform = Transform3D.IDENTITY
+
+
+## The torch, dropped: off his hand, at `xf` (it lies there).
+func drop_torch(xf: Transform3D) -> void:
+	torch_model.top_level = true
+	torch_model.global_transform = xf
+
+
 ## The torch's light (the hand holding it, or wherever it fell).
 func torch_tip_xform() -> Transform3D:
-	var h: Transform3D = (arm_l.hand as Node3D).global_transform
+	var h: Transform3D = torch_model.global_transform if torch_model.top_level else (arm_l.hand as Node3D).global_transform
 	return Transform3D(h.basis, h * TORCH_TIP)

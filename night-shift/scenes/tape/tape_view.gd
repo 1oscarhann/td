@@ -165,6 +165,9 @@ func _tick() -> void:
 	_mat.set_shader_parameter("focus", world.focus(t))
 	_mat.set_shader_parameter("glitch", world.glitch(t))
 	_mat.set_shader_parameter("blue", world.blue(t))
+	_mat.set_shader_parameter("tracking", world.tracking(t))
+	_mat.set_shader_parameter("dropout", world.dropout(t))
+	_mat.set_shader_parameter("gain", world.gain(t))
 	_stamp.visible = world.blue(t) < 0.5
 	_stamp.text = stamp_text(t)
 
@@ -231,6 +234,7 @@ func is_open() -> bool:
 func debug_line() -> String:
 	if world == null:
 		return "(not started)"
-	return "%.1f/%.1f s  %s  focus %.2f%s%s  |  %s" % [t, world.length, world.beat(t), world.focus(t),
+	return "%.1f/%.1f s  %s  focus %.2f  tracking %.2f  gain %.2f%s%s  |  %s" % [t, world.length, world.beat(t),
+			world.focus(t), world.tracking(t), world.gain(t),
 			"  GLITCH" if world.glitch(t) > 0.5 else "", "  BLUE" if world.blue(t) > 0.5 else "",
 			world.thing.debug(t)]

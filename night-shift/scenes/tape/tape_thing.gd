@@ -78,11 +78,15 @@ const PHASE := [0.0, 0.5, 0.54, 0.04, 0.08, 0.58, 0.62, 0.12]
 const S_STILL := 5.6
 const KEYS := [
 	[0.0, S_STILL], [18.0, S_STILL], [18.2, 5.9], [18.55, 7.4], [18.95, 8.7], [19.25, 9.1], [19.6, 9.25],
-	[20.3, 10.8], [21.2, 12.9], [22.4, 15.4], [23.8, 17.7], [25.0, 21.2], [26.3, 25.2], [27.5, 29.1],
-	[28.7, 32.8], [29.88, 36.3], [30.1, 37.0], [30.25, 37.25], [30.55, 37.05], [30.85, 37.4], [31.0, 38.1],
+	[20.3, 10.8], [21.2, 12.9], [22.4, 15.4], [23.8, 17.7], [25.0, 21.2], [26.3, 25.8], [27.5, 30.3],
+	[28.7, 33.6], [29.88, 36.3], [30.1, 37.0], [30.25, 37.25], [30.55, 37.05], [30.85, 37.4], [31.0, 38.1],
 	[31.15, 38.5], [31.6, 38.95], [32.0, 39.6], [32.5, 41.0], [33.5, 44.5], [35.0, 49.6], [36.4, 53.7],
-	[37.9, 58.0], [38.6, 60.0], [39.2, 60.4], [60.0, 60.4],
+	# (he's down: it's on him, drags him back, then comes on over the camera)
+	[37.9, 58.0], [38.3, 59.1], [38.7, 59.7], [40.0, 59.8], [41.3, 57.4], [41.4, 57.45], [41.85, 60.5],
+	[42.25, 61.3], [42.6, 61.5], [60.0, 61.5],
 ]
+## How low it gets, crouched over the camera (m off its spine at full crouch).
+const CROUCH := 0.6
 ## When the head jerks (still: a quick tilt, then it settles).
 const TWITCH := [13.25, 14.9, 16.75]
 
@@ -562,8 +566,10 @@ func head_target(t: float, c: float, cam: Transform3D) -> Array:
 
 
 ## Pose it for tape time t (`cam` is where the camera is: its head is locked
-## on it).
-func pose_at(t: float, cam: Transform3D) -> void:
+## on it). `script` (TapeWorld.thing_script, after he falls) takes over its
+## arms ("hands": [point, normal, weight, planted?] for limbs 0 and 1), how
+## low it crouches ("crouch") and where its head goes ("head").
+func pose_at(t: float, cam: Transform3D, script := {}) -> void:
 	var c := chest_s(t)
 	var g := gait(t)
 	var mv := clampf(speed(t) / 1.5, 0.0, 1.0)
@@ -572,6 +578,7 @@ func pose_at(t: float, cam: Transform3D) -> void:
 	var bob := -0.035 * mv * (0.5 - 0.5 * cos(g * TAU * 2.0))
 	var sway := 0.05 * mv * sin(g * TAU)
 	var roll := deg_to_rad(5.0) * mv * sin(g * TAU + 0.5)
+	bob -= CROUCH * float(script.get("crouch", 0.0))
 	var pts: Array[Vector3] = []
 	var rights: Array[Vector3] = []
 	for i in 4:
@@ -584,9 +591,20 @@ func pose_at(t: float, cam: Transform3D) -> void:
 	# The head, locked on the camera, hanging from the neck.
 	var ht := head_target(t, c, cam)
 	var eye: Vector3 = ht[0]
+	var hs: Dictionary = script.get("head", {})
+	if not hs.is_empty():
+		# Down into the lens: over the top, then down to it.
+		eye = eye.lerp(hs.mid, hs.u1).lerp(hs.final, hs.u2)
 	var f: Vector3 = (cam.origin - eye).normalized()
 	var a := Vector3.DOWN - f * Vector3.DOWN.dot(f)
 	a = (a.normalized() if a.length() > 0.01 else Vector3.FORWARD).rotated(f, ht[1])
+	if not hs.is_empty() and float(hs.turn) > 0.0:
+		# (its head turns on its side, to the camera's: right way up on the tape)
+		var want: Vector3 = hs.axis
+		want = want - f * want.dot(f)
+		if want.length() > 0.01:
+			a = a.slerp(want.normalized(), hs.turn)
+			a = (a - f * a.dot(f)).normalized()
 	var crown := eye - a * EYE_V - f * EYE_Z
 	var nb: Vector3 = pts[3]
 	var nfr: Transform3D = world.path_frame(c + 0.4)
@@ -608,6 +626,13 @@ func pose_at(t: float, cam: Transform3D) -> void:
 		planted[k] = lt[2]
 		var tgt: Vector3 = lt[0]
 		var nrm: Vector3 = lt[1]
+		if k < 2 and script.has("hands"):
+			var hh: Array = script.hands[k]
+			var w: float = hh[2]
+			tgt = tgt.lerp(hh[0], w)
+			nrm = nrm.lerp(hh[1], w).normalized()
+			if w > 0.5:
+				planted[k] = hh[3]
 		var ap := tgt - root
 		var along := ap - nrm * ap.dot(nrm)
 		along = along.normalized() if along.length() > 0.01 else -nrm.cross(Vector3.RIGHT).normalized()

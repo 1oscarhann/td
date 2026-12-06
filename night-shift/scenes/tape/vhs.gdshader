@@ -7,11 +7,20 @@ shader_type canvas_item;
 //   focus   0 sharp .. 1 very soft (the auto-focus hunting)
 //   glitch  0 .. 1  a cut between clips: the picture tears and rolls
 //   blue    0 .. 1  the VCR's blue screen (the end)
+//   tracking 0 .. 1 the tape breaking up (running, impacts): the lines
+//                   drift harder, a second band rips through fast, blocks
+//                   of lines tear sideways, the picture hops
+//   dropout 0 .. 1  more of the white dropout streaks
+//   gain    ~0.7 .. 1.6  the auto-exposure: brighter and noisier as it
+//                   opens up in the dark, pumping
 
 uniform float t = 0.0;
 uniform float focus = 0.0;
 uniform float glitch = 0.0;
 uniform float blue = 0.0;
+uniform float tracking = 0.0;
+uniform float dropout = 0.0;
+uniform float gain = 1.0;
 uniform vec2 src = vec2(320.0, 180.0);
 uniform float fisheye = 0.07;
 // The footage (the SubViewport's texture), sampled here rather than through
@@ -56,6 +65,9 @@ void fragment() {
 	float r2 = dot(cc, cc);
 	cc *= 1.0 - fisheye + fisheye * r2 * 0.55;
 	uv = cc * 0.5 + 0.5;
+	// The picture hops (the tracking slipping).
+	float hop = step(0.82, noise1(t * 7.0 + 11.0)) * tracking;
+	uv.y += hop * (hash(vec2(floor(t * 20.0), 3.0)) - 0.5) * 0.08;
 	float line = floor(uv.y * src.y);
 	// Tracking: every line drifts a little; a slow wave; a band rolling up.
 	float wob = (noise1(line * 0.35 + t * 9.0) - 0.5) * 0.9 / src.x;
@@ -64,6 +76,13 @@ void fragment() {
 	float band = smoothstep(0.045, 0.0, abs(uv.y - band_y));
 	band *= 0.25 + 0.75 * smoothstep(0.55, 0.8, noise1(t * 0.23 + 3.0));   // the tracking drifts in and out
 	wob += band * (hash(vec2(line, floor(t * 24.0))) - 0.3) * 5.0 / src.x;
+	wob *= 1.0 + tracking * 2.5;
+	// Breaking up: a second band ripping up the frame, blocks of lines torn.
+	float band2 = smoothstep(0.09, 0.0, abs(uv.y - fract(0.3 - t * 0.7))) * tracking;
+	wob += band2 * (hash(vec2(line, floor(t * 30.0))) - 0.5) * 22.0 / src.x;
+	float blk = floor(uv.y * 30.0);
+	float torn = step(1.0 - 0.28 * tracking, hash(vec2(blk, floor(t * 15.0))));
+	wob += torn * tracking * (hash(vec2(blk, floor(t * 15.0) + 7.0)) - 0.5) * 30.0 / src.x;
 	// The head-switch noise along the bottom.
 	float bottom = smoothstep(0.955, 0.985, uv.y);
 	wob += bottom * (hash(vec2(line, floor(t * 30.0))) * 14.0 + 4.0) / src.x;
@@ -86,15 +105,19 @@ void fragment() {
 	yiq.y += 0.012;                                 // a little warm/magenta cast
 	// Washed out: less colour, lifted blacks, softened whites.
 	yiq.yz *= 0.62;
+	// The auto-exposure: brightness up (or down), and the noise with it.
+	yiq.x *= gain;
+	yiq.yz *= mix(1.0, gain, 0.5);
 	yiq.x = yiq.x * 0.86 + 0.045;
 	vec3 col = yiq2rgb(yiq);
 	// Tape noise: grain, the odd white dropout streak, snow in the band.
 	float g = hash(vec2(FRAGCOORD.x * 0.5 + t * 61.0, FRAGCOORD.y * 0.5 - t * 37.0));
-	col += (g - 0.5) * 0.06;
-	float drop = step(0.9965, hash(vec2(line, floor(t * 26.0))));
+	col += (g - 0.5) * 0.06 * (0.5 + gain * 0.5) * (1.0 + tracking);
+	float drop = step(0.9965 - dropout * 0.014, hash(vec2(line, floor(t * 26.0))));
 	float seg = step(0.5, hash(vec2(floor(uv.x * 9.0), line + floor(t * 26.0))));
 	col = mix(col, vec3(0.85), drop * seg * 0.7);
 	col += band * (g - 0.4) * 0.22;
+	col += band2 * (g - 0.35) * 0.45;
 	col = mix(col, vec3(g * 0.9), bottom * 0.35);
 	if (glitch > 0.0) {
 		col = mix(col, vec3(g), glitch * 0.55 * step(0.5, hash(vec2(floor(uv.y * 60.0), floor(t * 30.0)))));

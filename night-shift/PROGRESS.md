@@ -133,7 +133,58 @@ Phased; each part is committed as it lands.
       you asked. His keys moved with it.
   - **F3:** the TAPE line now ends with
     `thing still/MOVING x m/s s .. (.. m behind him) limbs down n/8`.
-- [ ] Part 4, the footage.
+- [x] **Part 4, the footage** (a-f, ~46 s then blue).
+  - a-d were keyed in parts 1-2. The Thing is now in them:
+    - still at the fog's edge while he walks up and freezes;
+    - the lurch at 18;
+    - looks back 1-3 with it 5.4 → 3.1 → 2.2 m behind him (its head 1.3 m
+      nearer than that; at look 3 it fills about half the frame);
+    - the slam at 29.88, the thud at 30.25, the burst at 30.85. Its head and
+      eye come through the door at ~31.0.
+  - **e, he trips (37.9):**
+    - The camera's last hand-held frame carries on into a keyed fall: his
+      foot catches (a jolt), it pitches down and rolls, flies out of his
+      hand, tumbles, hits the floor at 38.55, bounces once, and settles on
+      its side by 39.0 (rolled 90°, 9 cm up).
+    - It's looking back up the corridor along the floor, a little across
+      it.
+    - The torch flips out of his other hand and lands off to the side, out
+      of shot, shining across in front of the lens. It flickers as it hits.
+    - **Him on the floor** (`TapeFilmer.pose_fallen`): face down, his head
+      turned, his left arm out toward the camera. The hand is open now (a
+      new clawing hand: palm, four fingers that curl, a thumb), the hi-vis
+      sleeve in the torch light ~0.45 m from the lens.
+    - **The drag, 40.0-41.3:** it has his ankles and pulls him back 2.4 m in
+      three yanks. His fingers claw at the floor, and his hand slides off
+      the edge of the frame into the dark. Its eye glints behind him.
+    - **41.4-42.6:** it comes on over the camera, crouching. One hand
+      slams down right by the lens (41.85, cut by the frame's edge), the
+      other further in (42.25). The floor jumps under the camera each time.
+  - **f, silence (43.0-44.5), then the head:** everything holds still. At
+    43.6 its head comes down past the top of the frame and into the lens.
+    - Its head turns on its side to match the camera's, so on the tape it's
+      the right way up.
+    - The eye is ~0.48 m from the lens, dead centre, lit from the side by
+      the dropped torch. The auto-focus hunts, then locks.
+    - Hold to 46.0, then the VCR's blue.
+  - **The tape breaks up** (new `vhs.gdshader` uniforms, driven by
+    `TapeWorld.tracking/dropout/gain`):
+    - **tracking:** running (and the harder the camera swings), the lines
+      drift harder, a second band rips up the frame, blocks of lines tear
+      sideways, and the picture hops. It spikes at the slam, the thud, the
+      burst, the trip, the landing and its two hands. It goes dead steady in
+      the silence.
+    - **dropout:** more white streaks with it.
+    - **gain (auto-exposure):** on his feet it follows the torch. Pointed at
+      a near wall, it stops down; pointed into the dark, it opens up
+      (brighter, noisier), lagging ~0.6 s. On the floor it hunts in the
+      dark, then stops down when its head is in the light.
+    - **The burst:** I gave it only a small glitch (it was a full-screen
+      wipe-out in my first try: you'd have missed it come through).
+  - **F3:** the TAPE line shows `tracking`, `gain` and the beat ("e: his
+    hand dragged out", "e: its limbs past the lens", ...).
+  - `tools/render_tape.gd` now renders a warm-up frame first (its first shot
+    used to come out with no light).
 - [ ] Part 5, audio.
 - [ ] Part 6, tests, frame rate, screenshots.
 

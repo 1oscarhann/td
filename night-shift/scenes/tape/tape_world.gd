@@ -48,6 +48,19 @@ const T_DRAG := 40.0
 const T_OVER := 41.4
 const T_HEAD := 43.6
 const T_HEAD_IN := 44.5
+## Its hands slam down by the lens.
+const T_SLAP_A := 41.85
+const T_SLAP_B := 42.25
+## Where the camera ends up: on its side on the floor (path terms: s, lat,
+## height, yaw: 152 = looking back up the path, a little across it).
+const CAM_REST_S := 62.42
+const CAM_REST_LAT := 0.25
+const CAM_REST_H := 0.09
+const CAM_REST_YAW := 152.0
+## Where his feet end up when he's down (before it drags him).
+const FEET_S := 60.0
+## How long the dropped torch is in the air.
+const T_TORCH_LAND := 38.42
 
 ## The run's centreline (XZ): the far dead end of C1, the corner into C2, the
 ## corner into C3. s (metres along it) is how everything is placed.
@@ -94,6 +107,11 @@ var _pp := PackedVector2Array()          # the centreline, every PATH_DS
 var _pd := PackedVector2Array()          # its direction there
 var _dist := PackedFloat32Array()        # how far he's walked, every 1/TABLE_HZ s
 var _phase := PackedFloat32Array()       # his step cycle (radians), the same
+var _fall_keys: Array = []               # the camera after the trip
+var _cam_rest := Transform3D.IDENTITY    # (where it lies, on its side)
+var _hand_floor := Vector3.ZERO          # his left wrist, reaching for it
+var _torch_floor := Transform3D.IDENTITY
+var _torch_from := Transform3D.IDENTITY  # (the torch as he trips)
 
 
 func build(context: Dictionary) -> void:
@@ -118,6 +136,7 @@ func build(context: Dictionary) -> void:
 	add_child(thing)
 	thing.build(self)
 	_build_tables()
+	_build_fall()
 
 
 # ================================================================== the camera
@@ -797,9 +816,167 @@ func hand_cam(t: float) -> Transform3D:
 	return Transform3D(basis, pos)
 
 
-## The camera at t.
+## The camera at t: in his hand, then (after he trips) flying, then on the floor.
 func pose(t: float) -> Transform3D:
-	return hand_cam(t)
+	if t < T_TRIP:
+		return hand_cam(t)
+	return fall_cam(t)
+
+
+## The fall, keyed in the path's terms: [t, s, lat, h, yaw (0 = facing +s,
+## + = left), pitch, roll]. The first key is where his hand had it as he
+## tripped (worked out here), so it carries straight on: his foot catches
+## (it jolts to a stop), it pitches down and rolls, flies out of his hand,
+## tumbles, hits the floor (T_LAND), bounces once, settles on its side.
+func _build_fall() -> void:
+	var c0 := hand_cam(T_TRIP)
+	var s0 := s_of(c0.origin)
+	var fr := path_frame(s0)
+	var lat0 := (c0.origin - fr.origin).dot(fr.basis.x)
+	var e := (fr.basis.inverse() * c0.basis).get_euler()
+	var y0 := rad_to_deg(e.y)
+	var h0 := c0.origin.y
+	_fall_keys = [
+		[T_TRIP, s0, lat0, h0, y0, rad_to_deg(e.x), rad_to_deg(e.z)],
+		[38.05, s0 + 0.45, lat0 + 0.03, h0 - 0.12, y0 + 3.0, -42.0, -14.0],
+		[38.17, s0 + 0.85, lat0 + 0.06, h0 - 0.42, 12.0, -78.0, -32.0],
+		[38.32, 61.55, 0.2, 0.72, 70.0, -118.0, -72.0],
+		[38.45, 62.1, 0.26, 0.28, 128.0, -70.0, -98.0],
+		[T_LAND, CAM_REST_S, 0.25, 0.1, 150.0, -12.0, -96.0],
+		[38.68, CAM_REST_S + 0.05, 0.27, 0.19, 146.0, 6.0, -82.0],
+		[38.82, CAM_REST_S + 0.01, 0.25, 0.1, 141.0, -3.0, -93.0],
+		[39.0, CAM_REST_S, CAM_REST_LAT, CAM_REST_H, CAM_REST_YAW, 0.0, -90.0],
+		[LENGTH + 1.0, CAM_REST_S, CAM_REST_LAT, CAM_REST_H, CAM_REST_YAW, 0.0, -90.0],
+	]
+	_cam_rest = fall_cam(LENGTH)
+	# His hand reaches for it: the wrist on the floor ~0.42 m in front of the
+	# lens (the fingers nearer).
+	var view := cam_view_flat()
+	_hand_floor = Vector3(_cam_rest.origin.x, 0.035, _cam_rest.origin.z) + view * 0.5
+	# The torch: in his hand as he trips, then on the floor off to the side
+	# of the camera's view (out of shot), its beam across in front of the lens:
+	# his hand, where its hands come down, where its head comes (lit from the
+	# side: half of it dark).
+	var th := torch_hand(T_TRIP)
+	_torch_from = Transform3D(th[1], th[0])
+	var side := view.cross(Vector3.UP).normalized()
+	var base := Vector3(_cam_rest.origin.x, 0.035, _cam_rest.origin.z)
+	var tp := base + view * 0.15 + side * 0.62
+	for sg in [1.0, -1.0, 0.6, -0.6]:
+		var c: Vector3 = base + view * 0.15 + side * 0.62 * sg
+		if is_free(c + Vector3.UP * 0.05 + side * 0.15) and is_free(c + Vector3.UP * 0.05 - side * 0.15):
+			tp = c
+			break
+	var aim := base + view * 0.5 + Vector3.UP * 0.1
+	_torch_floor = Transform3D(Basis.looking_at(aim - tp, Vector3.UP), tp)
+
+
+## The camera's view on the floor, flat (unit, horizontal).
+func cam_view_flat() -> Vector3:
+	var v := -_cam_rest.basis.z
+	v.y = 0.0
+	return v.normalized()
+
+
+func fall_cam(t: float) -> Transform3D:
+	var k := _fall_keys
+	var s := _hermite(k, t, 1)
+	var fr := path_frame(s)
+	var pos := fr.origin + fr.basis.x * _hermite(k, t, 2) + Vector3.UP * _hermite(k, t, 3)
+	var e := Vector3(deg_to_rad(_hermite(k, t, 5)), deg_to_rad(_hermite(k, t, 4)), deg_to_rad(_hermite(k, t, 6)))
+	# The floor jumps when its hands slam down by the lens.
+	var j := 0.0
+	for st in [T_SLAP_A, T_SLAP_B]:
+		var d: float = t - st
+		if d > 0.0 and d < 0.5:
+			j += exp(-d * 14.0) * sin(d * 70.0)
+	pos += Vector3.UP * j * 0.012
+	e.z += j * 0.05
+	return Transform3D(fr.basis * Basis.from_euler(e), pos)
+
+
+## How far it's dragged him back (m): three yanks.
+func drag(t: float) -> float:
+	return 2.4 * (0.12 * smoothstep(T_DRAG, 40.25, t) + 0.38 * smoothstep(40.45, 40.85, t) + 0.5 * smoothstep(40.95, 41.3, t))
+
+
+## Where his feet are once he's going down (a frame on the floor, -Z the way
+## his head points).
+func worker_feet(t: float) -> Transform3D:
+	return path_frame(FEET_S - drag(t))
+
+
+## His left wrist: from the torch's grip as he goes over, out along the floor
+## for the camera, then dragged back with him.
+func worker_hand(t: float) -> Vector3:
+	var u := smoothstep(T_TRIP, 38.5, t)
+	var p := _torch_from.origin.lerp(_hand_floor, u) + Vector3.UP * 0.25 * sin(PI * u)
+	return p - path_dir(FEET_S) * drag(t)
+
+
+## His ankle (k 0 = left) on the floor, for its hands.
+func worker_ankle(k: int, t: float) -> Vector3:
+	var f := worker_feet(t)
+	return f.origin + f.basis.x * (-0.12 if k == 0 else 0.14) + Vector3.UP * 0.07
+
+
+## The dropped torch: out of his hand, a flip through the air, on the floor.
+func torch_drop_xform(t: float) -> Transform3D:
+	if t >= T_TORCH_LAND:
+		var d := t - T_TORCH_LAND
+		var hop := 0.04 * exp(-d * 9.0) * absf(sin(d * 26.0))
+		return Transform3D(_torch_floor.basis, _torch_floor.origin + Vector3.UP * hop)
+	var u := clampf((t - T_TRIP) / (T_TORCH_LAND - T_TRIP), 0.0, 1.0)
+	var q := _torch_from.basis.get_rotation_quaternion().slerp(_torch_floor.basis.get_rotation_quaternion(), u)
+	var b := Basis(q) * Basis(Vector3.RIGHT, TAU * 2.0 * u)
+	var p := _torch_from.origin.lerp(_torch_floor.origin, u) + Vector3.UP * 0.35 * sin(PI * u)
+	return Transform3D(b, p)
+
+
+## The torch's power: it flickers as it hits the floor.
+func torch_power(t: float) -> float:
+	if t < T_TORCH_LAND or t > 38.95:
+		return 1.0
+	var f := fposmod(sin(floor(t * 30.0) * 12.9898) * 43758.5453, 1.0)
+	return 0.12 if f < 0.45 else 1.0
+
+
+## The Thing's scripted moments after he falls ({} before): its hands on his
+## ankles (it drags him), then slammed down by the lens; it crouches; its head
+## comes down into the lens and turns on its side to match the camera's.
+func thing_script(t: float) -> Dictionary:
+	if t < 38.2:
+		return {}
+	var view := cam_view_flat()
+	var side := view.cross(Vector3.UP).normalized()
+	var base := Vector3(_cam_rest.origin.x, 0.0, _cam_rest.origin.z)
+	# (A right by the lens, cut by the frame's edge; B further in, across.)
+	var slam_a := base + view * 0.3 + side * 0.16
+	var slam_b := base + view * 0.9 - side * 0.25
+	# (which of its arms lands where: its left (arm 0) the one more to its left)
+	var fr := path_frame(61.5)
+	var a_left := (slam_a - fr.origin).dot(fr.basis.x) < (slam_b - fr.origin).dot(fr.basis.x)
+	var hands := []
+	for k in 2:
+		var to: Vector3 = slam_a if (k == 0) == a_left else slam_b
+		var t_hit := T_SLAP_A if (k == 0) == a_left else T_SLAP_B
+		var t_go := t_hit - 0.42
+		var p: Vector3
+		if t < t_go:
+			p = worker_ankle(k, t)
+		else:
+			var from := worker_ankle(k, t_go)
+			var w := clampf((t - t_go) / (t_hit - t_go), 0.0, 1.0)
+			p = from.lerp(to, smoothstep(0.0, 1.0, w)) + Vector3.UP * 0.8 * sin(PI * pow(w, 0.7))
+		hands.append([p, Vector3.UP, smoothstep(38.2, 38.7, t), t >= t_hit or t < t_go])
+	var out := {"hands": hands, "crouch": smoothstep(41.5, 43.3, t)}
+	if t >= T_HEAD:
+		var fin := Vector3(base.x, 0.14, base.z) + view * 0.48
+		fin += Vector3(sin(t * 1.7) * 0.004, sin(t * 2.3) * 0.003, 0.0) * smoothstep(T_HEAD_IN, 45.0, t)
+		out["head"] = {"mid": fin + Vector3.UP * 0.5 + view * 0.05, "final": fin,
+				"u1": smoothstep(T_HEAD, 44.05, t), "u2": smoothstep(44.0, T_HEAD_IN, t),
+				"axis": -_cam_rest.basis.y, "turn": smoothstep(43.85, T_HEAD_IN, t)}
+	return out
 
 
 ## The door: open flat to the wall, slammed at T_SLAM, bursts at T_BURST.
@@ -858,11 +1035,63 @@ func focus(t: float) -> float:
 
 func glitch(t: float) -> float:
 	var g := 0.0
-	for x in [[0.0, 0.55, 1.0], [T_LAND, 0.35, 1.0], [T_SLAM, 0.12, 0.45], [T_BURST, 0.2, 0.7]]:
+	for x in [[0.0, 0.55, 1.0], [T_LAND, 0.35, 1.0], [T_SLAM, 0.12, 0.45], [T_BURST, 0.1, 0.3]]:
 		var u: float = absf(t - x[0]) / x[1]
 		if u < 1.0:
 			g = maxf(g, x[2] * (1.0 - u))
 	return g
+
+
+## The tape breaking up (0..1): while he runs, worse the harder the camera
+## swings (tracking errors, lines tearing, the picture hopping); spikes at the
+## door, the burst, the trip, the fall, its hands; steady in the silence.
+func tracking(t: float) -> float:
+	var a := pose(t - 0.03).basis.z.angle_to(pose(t + 0.03).basis.z) / 0.06
+	var run := run_amount(t) if t < T_TRIP else 0.0
+	var tr := 0.06 + run * 0.28 + clampf(a / 14.0, 0.0, 0.45)
+	# (the burst: a jolt, not a wipe-out, you have to SEE it come through)
+	for x in [[T_SLAM, 0.25, 0.5], [T_THUD, 0.2, 0.35], [T_BURST, 0.3, 0.45], [T_TRIP, 0.65, 0.9],
+			[T_LAND, 0.8, 1.0], [T_SLAP_A, 0.4, 0.7], [T_SLAP_B, 0.4, 0.7], [T_HEAD_IN, 0.3, 0.3]]:
+		var d: float = t - float(x[0])
+		if d >= 0.0 and d < float(x[1]):
+			tr = maxf(tr, float(x[2]) * (1.0 - d / float(x[1])))
+	if t >= SILENT_FROM and t < T_HEAD_IN:
+		tr = minf(tr, 0.03)
+	return clampf(tr, 0.0, 1.0)
+
+
+## White dropout streaks (0..1): with the tracking.
+func dropout(t: float) -> float:
+	return clampf(tracking(t) * 0.9 - 0.05, 0.0, 1.0)
+
+
+## The auto-exposure (a gain on the picture: > 1 brighter and noisier). On his
+## feet it pumps after the torch: pointed at a wall close by, it stops down;
+## into the dark, it opens up, lagging (averaged over the last ~0.6 s). On the
+## floor it hunts.
+const GAIN_KEYS := [
+	[T_TRIP, 1.1], [T_LAND, 0.8], [39.2, 1.3], [40.0, 1.35], [41.3, 1.5], [41.95, 1.0], [42.4, 1.25],
+	[43.0, 1.45], [44.3, 1.6], [44.6, 0.95], [45.1, 1.12], [45.6, 1.05], [LENGTH, 1.05],
+]
+
+
+func _ae_target(t: float) -> float:
+	var tx := torch_xform(t)
+	var hit := surface_hit(tx.origin, -tx.basis.z, 6.0)
+	var d := (hit[0] as Vector3).distance_to(tx.origin)
+	return clampf(pow(maxf(d, 0.01) / 2.0, 0.6), 0.75, 1.55)
+
+
+func gain(t: float) -> float:
+	if t >= T_TRIP:
+		return _hermite(GAIN_KEYS, t)
+	var acc := 0.0
+	var wsum := 0.0
+	for i in 6:
+		var w := exp(-float(i) * 0.5)
+		acc += _ae_target(maxf(t - i * 0.12, 0.0)) * w
+		wsum += w
+	return acc / wsum
 
 
 func blue(t: float) -> float:
@@ -873,11 +1102,20 @@ func apply(t: float) -> void:
 	var c := pose(t)
 	cam.global_transform = c
 	door_pivot.rotation_degrees.y = door_angle(t)
-	var th := torch_hand(t)
-	var walk := clampf(speed(t) / 0.45, 0.0, 1.0)
-	filmer.pose_standing(body_xform(t), c, th[0], th[1], step_phase(t), run_amount(t), walk)
+	if t < T_TRIP:
+		var th := torch_hand(t)
+		var walk := clampf(speed(t) / 0.45, 0.0, 1.0)
+		filmer.pose_standing(body_xform(t), c, th[0], th[1], step_phase(t), run_amount(t), walk)
+	else:
+		filmer.pose_fallen(worker_feet(t), smoothstep(T_TRIP, 38.5, t), worker_hand(t),
+				smoothstep(T_DRAG - 0.1, T_DRAG + 0.1, t) * (1.0 - smoothstep(41.2, 41.5, t)), t)
+		filmer.drop_torch(torch_drop_xform(t))
 	torch.global_transform = filmer.torch_tip_xform()
-	thing.pose_at(t, c)
+	var pw := torch_power(t)
+	light.light_energy = LIGHT_E * pw
+	# (on the floor, its spill is mostly into the floor: a little only)
+	fill.light_energy = FILL_E * pw * (0.25 if t >= T_TORCH_LAND else 1.0)
+	thing.pose_at(t, c, thing_script(t))
 
 
 ## Which beat it's in (F3, the tests).
@@ -887,7 +1125,11 @@ func beat(t: float) -> String:
 	if t >= SILENT_FROM:
 		return "f: silence, the head" if t >= SILENT_TO else "f: silence"
 	if t >= T_TRIP:
-		return "e: he trips"
+		if t >= T_DRAG - 0.2 and t < 41.3:
+			return "e: his hand dragged out"
+		if t >= 41.3:
+			return "e: its limbs past the lens"
+		return "e: he trips" if t < T_LAND else "e: the camera on its side"
 	if t >= T_RUN:
 		if t >= 23.3 and t < 24.45:
 			return "d: the chase, look back 1"
