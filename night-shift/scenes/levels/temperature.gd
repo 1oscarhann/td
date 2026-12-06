@@ -103,7 +103,7 @@ func _measure_zone2() -> void:
 	var lo := INF
 	var hi := -INF
 	for s: Dictionary in level.SECTIONS:
-		if int(s.zone) == 2:
+		if int(s.zone) == 2 and not s.has("off"):     # (a side room built far off: see cold_at)
 			lo = minf(lo, float(s.x0) * 16.0)
 			hi = maxf(hi, float(s.x1) * 16.0)
 	if lo < hi:
@@ -236,7 +236,15 @@ func cold_at(p: Vector2) -> float:
 	if z <= 1:
 		return 1.0
 	if z == 2:
-		return clampf(1.0 - inverse_lerp(_zone2_x.x, _zone2_x.y, p.x), 0.0, 1.0)
+		var x := p.x
+		# A side room built out past everything (the tape's Z2-7) is as cold
+		# as the room it's off.
+		var sec: Dictionary = level.section_at(p)
+		if sec.has("off"):
+			for s: Dictionary in level.SECTIONS:
+				if str(s.id) == str(sec.off):
+					x = (float(s.x0) + float(s.x1)) * 8.0
+		return clampf(1.0 - inverse_lerp(_zone2_x.x, _zone2_x.y, x), 0.0, 1.0)
 	return 0.0
 
 

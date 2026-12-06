@@ -141,7 +141,7 @@ const SECTIONS := [
 	{"id": "D4", "zone": 4, "x0": 1436, "x1": 1502, "floor": 19, "top": 6},
 	{"id": "D5", "zone": 4, "x0": 1502, "x1": 1586, "floor": 19, "top": 15},
 	{"id": "D6", "zone": 4, "x0": 1586, "x1": 1632, "floor": 19, "top": 4},
-	{"id": "Z2-7", "zone": 2, "x0": 1698, "x1": 1716, "floor": 19, "top": 14},
+	{"id": "Z2-7", "zone": 2, "x0": 1698, "x1": 1716, "floor": 19, "top": 14, "off": "Z2-4"},
 ]
 
 ## Set dressing and encounters per cell (see the list above).
@@ -551,6 +551,7 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	if GameState.player == null:
 		return
+	_update_camera_limits()
 	_update_silence(delta)
 	# Random drips somewhere in the dark around you, underground only.
 	# (Far-away calls and the other false alarms live in Pacing.)
@@ -637,8 +638,43 @@ func cctv_feeds() -> Array:
 func apply_camera_limits(cam: Camera2D) -> void:
 	cam.limit_left = 0
 	cam.limit_top = 0
-	cam.limit_right = size_tiles.x * TILE
+	cam.limit_right = main_right_tiles() * TILE
 	cam.limit_bottom = size_tiles.y * TILE
+	_cam_off = ""
+
+
+## Side rooms built out past everything ("off" in SECTIONS: the tape's Z2-7)
+## widen the map. The camera's right edge stays where the map used to end
+## (the last room + OFF_MARGIN: zone 4's painted canvas runs exactly that far)
+## unless you're in one of them; then it's held to that room's own stretch.
+const OFF_MARGIN := 22
+var _cam_off := ""
+
+func main_right_tiles() -> int:
+	var hi := 0
+	for sec: Dictionary in SECTIONS:
+		if not sec.has("off"):
+			hi = maxi(hi, int(sec.x1))
+	return mini(size_tiles.x, hi + OFF_MARGIN)
+
+
+func _update_camera_limits() -> void:
+	var p = GameState.player
+	if p == null or p.camera == null:
+		return
+	var sec := section_at(p.global_position)
+	var off := str(sec.id) if sec.has("off") else ""
+	if off == _cam_off:
+		return
+	_cam_off = off
+	var cam: Camera2D = p.camera
+	if off == "":
+		cam.limit_left = 0
+		cam.limit_right = main_right_tiles() * TILE
+	else:
+		cam.limit_left = (int(sec.x0) - OFF_MARGIN) * TILE
+		cam.limit_right = mini(size_tiles.x, int(sec.x1) + OFF_MARGIN) * TILE
+	cam.reset_smoothing()
 
 
 ## After the player is caught: creatures go back to where they started.

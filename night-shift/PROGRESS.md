@@ -219,7 +219,28 @@ and the screenshots are in **screenshots/tape/**.
   - This is the same flake as before this round (it's in the art-pass
     suite logs too). Z2-7 copies Z2-6's shape, so it has the same 1 px.
   - Not fixed: the beam is tile-sized, and a real eye can't get there.
-- **Full suite**: still running when this was committed. The results are in the next commit.
+- **Full suite**: 42 tests (40 + the two new tape tests) plus the zone 4 bot.
+  The first run caught **two regressions I'd caused, in the first tape
+  commit**. Both are fixed and their tests pass again:
+  - **`temperature`: zone 2's cold stopped fading.** The fade runs across
+    zone 2's width, and Z2-7 is a zone 2 room built way out past zone 4. So
+    "zone 2" suddenly ran to the end of the map, and the whole real zone 2
+    read as fully cold: breath fog all the way through.
+    - Now Z2-7 is marked `"off": "Z2-4"` in SECTIONS (`gen_network.py`).
+    - The fade ignores off-rooms, and an off-room is as cold as the room
+      it's off.
+  - **`zone4_art`: the canvas no longer reached the camera's edge.** The map
+    is wider now, so the camera could pan about 2 tiles past zone 4's
+    painted canvas at D6's far wall (black).
+    - Now the camera's right edge outside an off-room is where the map used
+      to end (the last room + 22, which is exactly the canvas: 26464 px).
+    - Inside Z2-7 it gets that room's own stretch.
+    - The test now checks against that edge, not the raw map width.
+  - After the fixes I reran the touched tests: zone4_art, zone4_paint,
+    temperature, tape, ending, takeover, after, flow. **All pass.**
+  - Everything else passed first time: hide, lesson, stalker B/C/D,
+    door_follow, softlock, savestates, the zone 4 bot and the rest.
+  - The only failure left is `zone2_fair`'s 1 px ray flake (above).
 
 ### Frame rate (be honest: no real iGPU here)
 There's no GPU in this container. The stand-in is **lavapipe** (Mesa's CPU

@@ -434,6 +434,10 @@ extend(SEP)
 # with the camcorder (scenes/props/camcorder.gd).
 extend(SEP)
 Z27 = section('Z2-7', 2, 18, 14, ceil=[(3, 4, 17)])
+# It's built out here, but it's OFF the hub: anything that spans a zone by x
+# (the cold fading across zone 2) treats it as being at its door in Z2-4.
+Z27['off'] = 'Z2-4'
+
 d('backdoor', X(Z27, 1), 19, id='z27_z24', to='z24_z27', tight=True)
 d('beam', X(Z27, 3), 17, w=2, h=4)
 d('hide', X(Z27, 9), 19, kind='cupboard')
@@ -469,8 +473,9 @@ decor_txt = 'const DECOR := [\n\t# Shop and storeroom (Act 0).\n' + '\n'.join('\
     '\n\t# The underground: a network of short sections (round 2, phase 3).\n' + \
     '\n'.join('\t' + x + ',' for x in DECOR) + '\n]\n'
 sec_txt = 'const SECTIONS := [\n' + '\n'.join(
-    '\t{"id": "%s", "zone": %d, "x0": %d, "x1": %d, "floor": %d, "top": %d},' % (
-        s['id'], s['zone'], s['x0'], s['x1'], s['floor'], s['top']) for s in SECTIONS) + '\n]\n'
+    '\t{"id": "%s", "zone": %d, "x0": %d, "x1": %d, "floor": %d, "top": %d%s},' % (
+        s['id'], s['zone'], s['x0'], s['x1'], s['floor'], s['top'],
+        (', "off": "%s"' % s['off']) if s.get('off') else '') for s in SECTIONS) + '\n]\n'
 
 src = src[:m.start()] + map_txt + src[m.end():]
 dm = re.search(r'const DECOR := \[\n(.*?)\n\]\n', src, re.S)
