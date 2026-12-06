@@ -17,6 +17,32 @@ It lives in project.godot (`application/config/version`).
 | 0.6 | Art pass 2: pixel fonts everywhere, zone 4 fills the frame, zone 4 real art (forms, anatomy, focal features, lit valve and door sprites), the ending close-up redrawn at 1x (five drawings, cuts, banded light), before/after side-by-sides |
 | 0.7 | THE TAPE: one found-footage moment in zone 2 (a camcorder in a side room, ~40 s of first-person 3D footage through a VHS shader, the aftermath). Plus two fairness fixes it turned up |
 
+### Windows exe (Build 0.7)
+- **`its-warm-down-here-0.7-windows.zip`** (42 MB): `its_warm_down_here.exe`
+  (107 MB, the whole game in one file) and a short README.txt. It's a
+  release build, 64-bit, and unsigned, so SmartScreen will ask: More info ->
+  Run anyway.
+- Release build, so **the zone 4 jump keys (F3 + 1-7) aren't in it**: they're
+  debug builds only. F3/F4 overlays and F5/F9/F6 savestates are in.
+- **How it was made here (Linux):**
+  1. Official Godot 4.4.1 export templates, SHA-512 checked against
+     Godot's SHA512-SUMS.
+  2. The icon and version info (0.7.0.0, "it's warm down here") are patched
+     into the release template with `tools/patch_exe_resources.js`, because
+     rcedit is a Windows program.
+  3. Exported with the Windows Desktop preset.
+- **Checked:**
+  - Valid x64 GUI exe; the version info reads back.
+  - The packed game boots from the exe (`godot --main-pack
+    its_warm_down_here.exe`) with no script errors.
+  - CREDITS, CONTROLS, licences and every JSON the game reads by hand are in
+    the pack.
+  - In-game, Build 0.7 shows in the corner and the tape plays (the 3D scene
+    loads).
+- **Not checked:** an actual Windows machine. Nothing here can run a Windows
+  exe. If it doesn't start on yours, tell me what it does.
+- `export_presets.cfg`: the exe version is bumped to 0.7.0.0.
+
 ## Test this first: Build 0.7, THE TAPE
 
 One found-footage moment, once in the whole game. Everything's in, tested,
@@ -1923,9 +1949,13 @@ Round 1 bot numbers are under "Earlier: Build 0.1".
    placeholder has 16/32/48/64/128/256.
 3. Project -> Export: the **Windows Desktop** preset is already there
    (export_presets.cfg).
-   - Its icon is `res://art/icon/icon.ico`, with "Modify Resources" on. Godot
-     4.2+ writes the icon and the version info into the exe itself, so you
-     don't need rcedit.
+   - Its icon is `res://art/icon/icon.ico`, with "Modify Resources" on.
+     **Correction (Build 0.7): this used to say you don't need rcedit. Wrong.**
+     Godot 4.4.1 still runs rcedit for the icon and version info. Without it
+     the export finishes "with warnings" and the exe keeps the Godot icon. Get
+     rcedit-x64.exe (github.com/electron/rcedit releases) and set Editor
+     Settings -> Export -> Windows -> rcedit to it. See "Windows exe" at the
+     top for how the 0.7 exe was made without it.
    - The .pck is embedded. The licences, CREDITS.md and CONTROLS.md are
      packed; the tests and tools are left out.
 4. Export Project -> `build/its_warm_down_here.exe` -> untick "Export With
