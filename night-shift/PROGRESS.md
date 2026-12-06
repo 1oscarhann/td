@@ -62,8 +62,24 @@ Phased; each part is committed as it lands.
     - C2: a heavy fire door he slams.
     - C3: where he falls, with a hose across the floor.
   - The camera's timeline for beats a-f is in. The world's empty for now.
-- [ ] Part 2, the filmer: his arm (polo, hi-vis stripe, torch), his legs,
-      the stamp a few minutes from now.
+- [x] **Part 2, the filmer: the worker himself, a few minutes from now.**
+  - `scenes/tape/tape_filmer.gd`: him in pieces, low-poly boxes in his
+    sprite's colours.
+    - The camcorder's at his face in his right hand; the torch is in his
+      left.
+    - His left arm: the polo's long dark sleeve (the sprite's are long), the
+      yellow hi-vis stripe round it, the cuff, his hand wrapped round the
+      torch. Two-bone IK from his shoulder.
+    - The torch **is** the light: the spotlight comes out of its head, so
+      wherever his hand swings, the light goes.
+    - His chest and his legs and boots, running (a step cycle from how far
+      he's gone), seen when the camera swings down at the floor.
+  - **When his arm's in frame:** checking the recess door and the side room
+    (the hand comes up into frame with the torch), pointing it at the Thing
+    while he backs off, flailing in and out while he runs, shoving the door
+    shut. The rest of the time it's low beside the camera, out of frame.
+  - **The timestamp is tonight's date, 4 min 7 s AFTER your system clock**,
+    counting up through the take. Never explained.
 - [ ] Part 3, the Thing in 3D.
 - [ ] Part 4, the footage.
 - [ ] Part 5, audio.

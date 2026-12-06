@@ -80,6 +80,7 @@ var light: SpotLight3D
 var fill: OmniLight3D
 var door_pivot: Node3D
 var door_s := 0.0
+var filmer: TapeFilmer
 
 var _ps1: Shader
 var _white: ImageTexture
@@ -90,6 +91,7 @@ var _rng := RandomNumberGenerator.new()
 var _pp := PackedVector2Array()          # the centreline, every PATH_DS
 var _pd := PackedVector2Array()          # its direction there
 var _dist := PackedFloat32Array()        # how far he's walked, every 1/TABLE_HZ s
+var _phase := PackedFloat32Array()       # his step cycle (radians), the same
 
 
 func build(context: Dictionary) -> void:
@@ -107,6 +109,9 @@ func build(context: Dictionary) -> void:
 	door_s = s_of(Vector3(DOOR_X, 0, 11.95))
 	_build_camera()
 	_build_set()
+	filmer = TapeFilmer.new()
+	add_child(filmer)
+	filmer.build(self)
 	_build_tables()
 
 
@@ -626,7 +631,23 @@ const CPITCH_KEYS := [
 ]
 ## The camera's height (it's held in front of his chest).
 const CH_KEYS := [
-	[0.0, 1.5], [12.0, 1.5], [12.6, 1.55], [18.0, 1.5], [20.6, 1.4], [37.9, 1.38],
+	[0.0, 1.62], [12.0, 1.62], [12.6, 1.66], [18.0, 1.62], [20.6, 1.53], [37.9, 1.52],
+]
+## The torch hand, against the camera: the wrist (x, y, z: camera space) and
+## where it points (yaw, pitch off the camera's aim). Low beside the camera
+## (out of frame) most of the time; up into frame checking corners, pointing
+## at it, shoving the door.
+const TORCH_KEYS := [
+	[0.0, -0.22, -0.28, -0.24, 0.0, 6.0], [1.6, -0.22, -0.28, -0.24, 0.0, 6.0],
+	[2.0, -0.12, -0.11, -0.52, -6.0, 0.0], [2.7, -0.1, -0.09, -0.55, 8.0, -4.0], [3.2, -0.22, -0.27, -0.26, 0.0, 6.0],
+	[6.3, -0.22, -0.27, -0.26, 0.0, 6.0], [6.6, -0.15, -0.07, -0.56, 14.0, -2.0], [7.25, -0.13, -0.05, -0.58, 26.0, -8.0],
+	[7.7, -0.22, -0.27, -0.26, 0.0, 6.0], [12.2, -0.22, -0.27, -0.26, 0.0, 6.0],
+	[12.7, -0.13, -0.11, -0.55, 0.0, 0.0], [18.0, -0.13, -0.1, -0.57, 0.0, 0.0],
+	[18.3, -0.09, -0.03, -0.48, 4.0, 6.0], [19.5, -0.2, -0.2, -0.38, 0.0, 0.0],
+	[20.4, -0.24, -0.3, -0.28, 0.0, 0.0], [29.5, -0.24, -0.3, -0.28, 0.0, 0.0],
+	[29.7, 0.0, -0.12, -0.56, -10.0, 0.0], [29.9, 0.04, -0.1, -0.6, -6.0, 0.0],
+	[30.2, -0.14, -0.13, -0.53, 0.0, 0.0], [30.65, -0.14, -0.12, -0.54, 0.0, 0.0],
+	[30.9, -0.24, -0.3, -0.28, 0.0, 0.0], [37.9, -0.24, -0.3, -0.28, 0.0, 0.0],
 ]
 ## How hard his hand shakes: [t, tremble deg, run 0..1].
 const SHAKE_KEYS := [
@@ -680,13 +701,19 @@ func _wob(x: float, s: float) -> float:
 func _build_tables() -> void:
 	var n := int(ceil(LENGTH * TABLE_HZ)) + 2
 	_dist.resize(n)
+	_phase.resize(n)
 	var d := 0.0
+	var ph := 0.0
 	var prev := body_s(0.0)
 	for i in n:
-		var s := body_s(float(i) / TABLE_HZ)
-		d += absf(s - prev)
+		var t := float(i) / TABLE_HZ
+		var s := body_s(t)
+		var dd := absf(s - prev)
+		d += dd
+		ph += dd / (2.0 * lerpf(0.55, 1.05, run_amount(t))) * TAU
 		prev = s
 		_dist[i] = d
+		_phase[i] = ph
 
 
 ## How far he's walked or run (m): the step cycle.
@@ -694,6 +721,13 @@ func dist(t: float) -> float:
 	var f := clampf(t, 0.0, LENGTH) * TABLE_HZ
 	var i := mini(int(f), _dist.size() - 2)
 	return lerpf(_dist[i], _dist[i + 1], f - i)
+
+
+## His step cycle (radians: one turn = left and right foot).
+func step_phase(t: float) -> float:
+	var f := clampf(t, 0.0, LENGTH) * TABLE_HZ
+	var i := mini(int(f), _phase.size() - 2)
+	return lerpf(_phase[i], _phase[i + 1], f - i)
 
 
 func speed(t: float) -> float:
@@ -753,7 +787,7 @@ func hand_cam(t: float) -> Transform3D:
 	# Held out in front of his chest; looking back, it goes out over his
 	# shoulder (the side he turned to).
 	var back := smoothstep(40.0, 120.0, absf(yaw))
-	var off := Vector3(0.06, h, -0.22).lerp(Vector3(0.36 * signf(yaw) * -1.0, h + 0.06, 0.02), back)
+	var off := Vector3(0.05, h, -0.2).lerp(Vector3(0.36 * signf(yaw) * -1.0, h + 0.04, 0.02), back)
 	var pos := b.origin + b.basis * off
 	return Transform3D(basis, pos)
 
@@ -778,10 +812,27 @@ func door_angle(t: float) -> float:
 	return -93.0 + 12.0 * exp(-(t - T_BURST - 0.14) * 6.0) * absf(sin((t - T_BURST) * 18.0))
 
 
-## The torch at t: in his hand by the camera (for now).
-func torch_xform(t: float) -> Transform3D:
+## The torch hand at t (on his feet): [wrist, basis], from the camera. Running,
+## it flails with every stride; scared still, it shakes.
+func torch_hand(t: float) -> Array:
 	var c := pose(t)
-	return Transform3D(c.basis, c.origin + c.basis * Vector3(-0.12, -0.08, 0.0))
+	var wrist := Vector3(_hermite(TORCH_KEYS, t, 1), _hermite(TORCH_KEYS, t, 2), _hermite(TORCH_KEYS, t, 3))
+	var ayaw := _hermite(TORCH_KEYS, t, 4)
+	var apitch := _hermite(TORCH_KEYS, t, 5)
+	var run := run_amount(t)
+	var trem := _hermite(SHAKE_KEYS, t, 1)
+	var ph := step_phase(t)
+	wrist += Vector3(sin(ph) * 0.09, cos(ph * 2.0) * 0.05 - 0.02, sin(ph + 0.6) * 0.1) * run
+	ayaw += sin(ph + 1.0) * 24.0 * run + _wob(t * 2.3, 7.0) * 14.0 * run + _wob(t * 8.7, 8.0) * trem * 0.5
+	apitch += sin(ph * 2.0 + 0.4) * 16.0 * run + _wob(t * 2.9, 9.0) * 10.0 * run + _wob(t * 9.4, 10.0) * trem * 0.5
+	var b := c.basis * Basis.from_euler(Vector3(deg_to_rad(apitch), deg_to_rad(ayaw), 0.0))
+	return [c * wrist, b]
+
+
+## Where the light is at t.
+func torch_xform(t: float) -> Transform3D:
+	var th := torch_hand(t)
+	return Transform3D(th[1], th[0] + (th[1] as Basis) * TapeFilmer.TORCH_TIP)
 
 
 # ===================================================================== play
@@ -810,9 +861,13 @@ func blue(t: float) -> float:
 
 
 func apply(t: float) -> void:
-	cam.global_transform = pose(t)
-	torch.global_transform = torch_xform(t)
+	var c := pose(t)
+	cam.global_transform = c
 	door_pivot.rotation_degrees.y = door_angle(t)
+	var th := torch_hand(t)
+	var walk := clampf(speed(t) / 0.45, 0.0, 1.0)
+	filmer.pose_standing(body_xform(t), c, th[0], th[1], step_phase(t), run_amount(t), walk)
+	torch.global_transform = filmer.torch_tip_xform()
 
 
 ## Which beat it's in (F3, the tests).
