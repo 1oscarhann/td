@@ -933,8 +933,20 @@ func torch_drop_xform(t: float) -> Transform3D:
 	return Transform3D(b, p)
 
 
-## The torch's power: it flickers as it hits the floor.
+## The torch's power: it flickers as it hits the floor. Then, in the silence,
+## it dies: down to a dull glow as its head comes down, so all you see coming
+## are its eyes. It stutters back on a few times, a few frames at a time (a
+## piece of it each time: its teeth, a wet cheekbone, the jaw dropping), and
+## dies again.
+const TORCH_FLASHES := [[44.12, 0.1], [44.66, 0.05], [44.76, 0.13], [45.28, 0.24], [45.8, 0.07]]
 func torch_power(t: float) -> float:
+	if t >= 43.35:
+		var hash_ := fposmod(sin(floor(t * 30.0) * 78.233) * 43758.5453, 1.0)
+		var p := lerpf(1.0, 0.04, smoothstep(43.35, 43.75, t)) * (0.35 if t < 43.75 and hash_ < 0.35 else 1.0)
+		for fl in TORCH_FLASHES:
+			if t >= float(fl[0]) and t < float(fl[0]) + float(fl[1]):
+				p = 0.55 if hash_ < 0.3 else 1.0
+		return p
 	if t < T_TORCH_LAND or t > 38.95:
 		return 1.0
 	var f := fposmod(sin(floor(t * 30.0) * 12.9898) * 43758.5453, 1.0)
@@ -1031,7 +1043,7 @@ func torch_xform(t: float) -> Transform3D:
 ## The auto-focus: never quite sharp (it's VHS), and now and then it hunts.
 func focus(t: float) -> float:
 	var f := 0.1 + 0.05 * (0.5 + 0.5 * sin(t * 0.9))
-	for h in [[12.5, 1.2, 0.6], [18.1, 0.9, 0.5], [38.6, 1.2, 0.7], [44.4, 0.9, 0.65]]:
+	for h in [[12.5, 1.2, 0.6], [18.1, 0.9, 0.5], [38.6, 1.2, 0.7], [44.4, 0.9, 0.65], [45.2, 0.7, 0.4]]:
 		var u: float = (t - h[0]) / h[1]
 		if u > 0.0 and u < 1.0:
 			f = maxf(f, h[2] * sin(u * PI) * (0.55 + 0.45 * sin((t - h[0]) * 13.0)))
@@ -1073,10 +1085,11 @@ func dropout(t: float) -> float:
 ## The auto-exposure (a gain on the picture: > 1 brighter and noisier). On his
 ## feet it pumps after the torch: pointed at a wall close by, it stops down;
 ## into the dark, it opens up, lagging (averaged over the last ~0.6 s). On the
-## floor it hunts.
+## floor it hunts. When the torch dies it opens right up (grain), and it's
+## too slow for the torch's stutters: they blow out.
 const GAIN_KEYS := [
 	[T_TRIP, 1.1], [T_LAND, 0.8], [39.2, 1.3], [40.0, 1.35], [41.3, 1.5], [41.95, 1.0], [42.4, 1.25],
-	[43.0, 1.45], [44.3, 1.6], [44.6, 0.95], [45.1, 1.12], [45.6, 1.05], [LENGTH, 1.05],
+	[43.0, 1.45], [43.5, 1.5], [44.1, 1.85], [45.0, 1.95], [LENGTH, 1.95],
 ]
 
 
@@ -1128,7 +1141,9 @@ func beat(t: float) -> String:
 	if t >= BLUE_AT:
 		return "blue"
 	if t >= SILENT_FROM:
-		return "f: silence, the head" if t >= SILENT_TO else "f: silence"
+		if t >= 43.35:
+			return "f: the torch dies, the head" if t >= SILENT_TO else "f: silence, the torch dies"
+		return "f: silence"
 	if t >= T_TRIP:
 		if t >= T_DRAG - 0.2 and t < 41.3:
 			return "e: his hand dragged out"

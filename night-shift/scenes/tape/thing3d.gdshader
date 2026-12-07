@@ -17,6 +17,8 @@ uniform float wet_floor = 0.3;
 // Eyeshine: light thrown straight back where it came from (an animal's eyes
 // in a torch beam). Bright only when the light is beside the lens.
 uniform float shine = 0.0;
+// A faint light of its own (its eyes: two points even where the torch isn't).
+uniform float glow = 0.0;
 
 void vertex() {
 	vec4 clip = PROJECTION_MATRIX * MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
@@ -38,6 +40,7 @@ void fragment() {
 	float w = mix(wet_floor, 1.0, step(0.5, tx.a)) * COLOR.a;
 	ROUGHNESS = 1.0 - w * 0.9;
 	METALLIC = 0.0;
+	EMISSION = ALBEDO * glow;
 }
 
 void light() {

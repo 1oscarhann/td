@@ -25,8 +25,9 @@ const SHOTS := [
 	["15_his_hand_dragged_out", 40.8],
 	["16_its_limbs_plant_past_the_lens", 42.6],
 	["17_silence", 43.4],
-	["18_the_head_in_the_lens", 45.2],
-	["19_blue", 46.4],
+	["18_the_torch_dies_its_eyes", 44.4],
+	["19_the_head_in_the_lens_a_flash", 45.35],
+	["20_blue", 46.4],
 ]
 
 func _initialize() -> void:

@@ -12,15 +12,16 @@ extends Node3D
 ## torso (every rib, a pinched waist, the belly torn open and its guts hanging
 ## out of it), two long human arms ending in hands with too-long fingers and
 ## black nails, six thin scythe legs with a spur at every knee. Its head hangs
-## low on a long sinewy neck, locked on the camera, and it's a MAN'S HEAD, a
-## real one, a little too big, hung upside down: the neck goes in under his
-## jaw, so his chin is at the top and the crown of his head at the bottom. A
-## dead man's face, pale, the blood pooled dark in his forehead (he hangs head
-## down), short dark hair, stubble. His eyes wide open, the whites all round,
-## staring at the camera, never blinking. A nosebleed run the wrong way, up
-## over his face into his hair. His jaw on its own bone: it drops open further
-## than a jaw can (the corners of the mouth stretch, spit strings between
-## ordinary yellow teeth), into a black hole. It crawls by moving its
+## low on a long sinewy neck, locked on the camera: a head the shape of a
+## man's, a little too big, hung upside down (the neck goes in under the jaw,
+## the crown at the bottom), but there's nothing human left on it. It's black
+## and wet like the rest of it, a skull with the skin shrunk onto it: a brow,
+## cheekbones, the cheeks fallen in, two slits for a nose, sockets that go
+## deep. You never get a good look at it. The torch only picks out pieces
+## where the wet catches (a cheekbone, the edge of a socket, teeth), and its
+## eyes throw the light back: two points, even in the dark. Its jaw on its own
+## bone: it drops open further than a jaw can, crowded thin teeth, spit, into
+## a black hole. It crawls by moving its
 ## limbs alternately: two groups of four, each limb's hand or blade planting
 ## where a ray from its body meets a wall, two-bone IK doing the rest. Still,
 ## every limb is planted and only its head moves. Chasing, the limbs slap
@@ -40,18 +41,11 @@ const TOOTH := Color(0.66, 0.6, 0.45)
 const NAIL := Color(0.06, 0.05, 0.05)
 const GUT := Color(0.36, 0.1, 0.1)
 const PUPIL := Color(0.01, 0.01, 0.01)
-## His head: a dead man's skin, the blood settled dark into the lowest part of
-## it (his forehead, his scalp), dead lips, red-rimmed eyes.
-const FACE := Color(0.39, 0.375, 0.35)
-const FACE_SHADOW := Color(0.24, 0.19, 0.2)
-const BRUISE := Color(0.36, 0.26, 0.3)
-const LIVOR := Color(0.25, 0.14, 0.18)
-const SOCKET := Color(0.15, 0.095, 0.105)
-const HAIR := Color(0.055, 0.045, 0.04)
-const LIP := Color(0.43, 0.35, 0.39)
-const LID := Color(0.45, 0.24, 0.24)
-const SCLERA := Color(0.6, 0.55, 0.46)
-const IRIS := Color(0.13, 0.11, 0.09)
+## Its head: its skin, black and wet; a shade less dark over the face. Its
+## eyes throw the light back (eyeshine), yellow-green.
+const FACE := Color(0.08, 0.075, 0.075)
+const FACE_SHADOW := Color(0.03, 0.028, 0.03)
+const SHINE := Color(0.75, 0.78, 0.42)
 const BLOOD := Color(0.3, 0.035, 0.035)
 
 ## The bones. Limb k is 6 + 3k (upper), +1 (lower), +2 (its hand or blade);
@@ -65,13 +59,13 @@ const B_HEAD := 5
 const B_LIMB0 := 6
 const N_LIMBS := 8
 const B_JAW := B_LIMB0 + N_LIMBS * 3
-## His head is a man's, HS times life size. (Head space: +Y from under his
-## chin, where the neck goes in, to his crown; -Z his face. Upside down, so
+## Its head is shaped like a man's, HS times life size. (Head space: +Y from under its
+## chin, where the neck goes in, to its crown; -Z its face. Upside down, so
 ## +Y is down.) Everything about the head is written in life-size units and
 ## scaled by HS.
 const HS := 1.25
-## The jaw's hinge (in front of his ears). Opening, it swings his chin away
-## from his nose and back, and drops out of its sockets (dislocates).
+## The jaw's hinge (in front of its ears). Opening, it swings its chin away
+## from its nose and back, and drops out of its sockets (dislocates).
 const JAW_HINGE := Vector3(0.0, 0.11875, 0.025)
 const JAW_DROP := -0.02
 const JAW_ROT := -0.62
@@ -83,11 +77,11 @@ const SPINE_O := [-1.2, -0.6, 0.0, 0.55]
 const SPINE_Y := [1.85, 1.86, 1.78, 1.55]
 const NECK_LEN := 0.5
 const HEAD_LEN := 0.325
-## Between his eyes, on the head (along its long axis, out of his face: the
-## front of his eyes).
+## Between its eyes, on the head (along its long axis, out of its face: the
+## front of its eyes).
 const EYE_V := 0.14375
 const EYE_Z := 0.1
-## How far apart his eyes are (each this far either side).
+## How far apart its eyes are (each this far either side).
 const EYE_X := 0.04
 ## The limbs, in left/right pairs (k even = left): which bone they hang from,
 ## where (side, up, s offset from the chest), which way they reach for a wall
@@ -494,15 +488,14 @@ func _skin_texture() -> ImageTexture:
 	return ImageTexture.create_from_image(img)
 
 
-## His face, painted (PS1: the detail is the texture), 256 px: x round his
-## head (s, his face in the middle, more texels on it: _head_th), y up it from
-## under his chin (v -0.03) to his crown (0.26). Painted where things are on a
-## man (life size: each texel's s and v back to x across his face): dead pale
-## skin, bruised, the blood settled dark toward his crown; short dark hair;
-## eyebrows (under his eyes: he's upside down); the sockets dark, red round
-## the eyes; the folds from his nose to his mouth; dead blue-grey lips;
-## stubble; a nosebleed run the wrong way, up his face into his hair. Under
-## his jaw, a raw seam where his skin ends and its own begins.
+## Its face, painted (PS1: the detail is the texture), 256 px: x round the
+## head (s, the face in the middle, more texels on it: _head_th), y up it from
+## under the jaw (v -0.03) to the crown (0.26). Near-black, like the rest of
+## it, a shade less dark over the face (a ghost of one, under the torch). Wet
+## in patches and in runs down it (towards its crown: it hangs upside down),
+## so the torch only ever picks out pieces of it, a glint at a time. The
+## sockets dead black and dry; two slits for a nose; the mouth's edge raw; old
+## pale scars.
 func _face_texture() -> ImageTexture:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 6661
@@ -524,118 +517,43 @@ func _face_texture() -> ImageTexture:
 			var ax := absf(x)
 			var cz := cs[tx]
 			var nv := _vnoise(g, 32, tx / 8.0, ty / 8.0)
-			var fn := rng.randf_range(-0.03, 0.03)
-			var col := FACE * lerpf(0.8, 1.08, nv) + Color(fn, fn, fn, 0.0)
-			var wet := 1.0 if nv > 0.74 else 0.0
-			# bruised: a coarser mottling, purple
-			var bz := _vnoise(g2, 32, tx / 21.0, ty / 17.0)
-			if bz > 0.6:
-				col = col.lerp(BRUISE, clampf((bz - 0.6) * 2.5, 0.0, 0.55))
-			# the blood settled into the lowest of him: his forehead, his scalp
-			col = col.lerp(LIVOR, 0.75 * smoothstep(0.115, 0.225, v) * lerpf(0.75, 1.1, nv))
+			var fn := rng.randf_range(-0.012, 0.012)
+			var col := FACE.lerp(FACE_SHADOW, clampf((0.55 - nv) * 2.0, 0.0, 1.0)) + Color(fn, fn, fn, 0.0)
+			# wet: in patches, and in runs down it
+			var run := _vnoise(g2, 32, tx / 1.6, ty / 14.0)
+			var wet := 1.0 if nv > 0.68 or run > 0.74 else 0.0
+			col = col.lerp(FACE * 1.3, 0.4 * smoothstep(0.35, 0.85, cz) * smoothstep(0.0, 0.03, v) * (1.0 - smoothstep(0.14, 0.2, v)))
 			if cz > 0.15 and v > -0.01 and v < 0.16:
-				# the sockets bruised dark, the skin round his eyes raw-red; bags
+				# the sockets: black, dry (nothing in them catches the light but
+				# its eyes)
 				for sx in [-0.032, 0.032]:
-					var r := Vector2((x - sx) / 0.023, (v - 0.116) / 0.018).length()
+					var r := Vector2((x - sx) / 0.026, (v - 0.115) / 0.021).length()
 					if r < 1.0:
-						col = col.lerp(SOCKET, 0.75 * (1.0 - smoothstep(0.4, 1.0, r)))
-						if r < 0.62:
-							col = col.lerp(LID, 0.3)
-							wet = 1.0
-					var bag := Vector2((x - sx * 1.05) / 0.021, (v - 0.1) / 0.0055).length()
-					if bag < 1.0:
-						col = col.lerp(SOCKET, 0.4 * (1.0 - bag))
-				# shade down the sides of his nose, under it, under his lip
-				if v > 0.09 and v < 0.13 and ax > 0.007 and ax < 0.022:
-					col = col.darkened(0.1 * _bump((ax - 0.014) / 0.008))
-				col = col.darkened(0.1 * _bump(Vector2(x / 0.024, (v - 0.073) / 0.007).length()))
-				col = col.darkened(0.28 * _bump(Vector2(x / 0.024, (v - 0.029) / 0.005).length()))
-				# the folds from his nose down to the corners of his mouth
-				if v > 0.04 and v < 0.088 and ax < 0.045:
-					var u := clampf((0.084 - v) / 0.038, 0.0, 1.0)
-					var fx := lerpf(0.02, 0.032, u) + 0.004 * sin(u * PI)
-					var dd := absf(ax - fx)
-					if dd < 0.003:
-						col = col.darkened(0.38 * (1.0 - dd / 0.003) * (1.0 - u * 0.4))
-					elif ax > fx and dd < 0.007:
-						col = col.lightened(0.06 * (1.0 - dd / 0.007))
-				# his nostrils
-				var nos := Vector2((ax - 0.0085) / 0.0035, (v - 0.0785) / 0.0028).length()
-				if nos < 1.0:
-					col = col.lerp(Color(0.06, 0.01, 0.01), 0.92 * (1.0 - smoothstep(0.5, 1.0, nos)))
+						col = col.lerp(PUPIL, 0.95 * (1.0 - smoothstep(0.45, 1.0, r)))
+						if r < 0.8:
+							wet = 0.0
+				# two slits for a nose
+				if ax > 0.004 and ax < 0.007 and v > 0.07 and v < 0.09:
+					col = PUPIL
+					wet = 0.0
+				# the mouth's edge, raw and wet
+				if absf(v - MOUTH_V) < 0.0035 and ax < 0.031:
+					col = col.lerp(RAW * 0.35, 0.75)
 					wet = 1.0
-				# his lips: dead, blue-grey, cracked; the line of his mouth, torn
-				# a little at the corners
-				var lip := false
-				if v >= MOUTH_V:
-					lip = Vector2(x / 0.028, (v - MOUTH_V) / (0.0095 - 0.0025 * _bump(ax / 0.007))).length() < 1.0
-				else:
-					lip = Vector2(x / 0.026, (v - MOUTH_V) / 0.0115).length() < 1.0
-				if lip:
-					col = LIP * lerpf(0.82, 1.08, nv)
-					if fposmod(x * 1300.0 + nv * 2.0, 1.0) < 0.14:
-						col = col.darkened(0.3)
-					wet = 1.0
-				elif v > -0.006 and ((v < 0.043) or (v < 0.071 and v > 0.056 and ax < 0.03 and not (ax < 0.015 and v > 0.066))
-						or (v < 0.075 and cz < 0.75)):
-					# stubble: his jaw, his chin, over his lip
-					col = col.lerp(Color(0.25, 0.23, 0.25), 0.16)
-					if rng.randf() < 0.3:
-						col = col.lerp(HAIR, 0.32)
-				if absf(v - MOUTH_V) < 0.0013 and ax < 0.029:
-					col = RAW * 0.25
-					wet = 1.0
-				if ax > 0.024 and ax < 0.034 and absf(v - MOUTH_V) < 0.0032 * (1.0 - (ax - 0.024) / 0.01):
-					col = col.lerp(RAW * 0.7, 0.85)
-					wet = 1.0
-				# creases across his forehead
-				if ax < 0.048 and v > 0.146 and v < 0.176:
-					for k in 3:
-						var vc := 0.151 + k * 0.0085 + 0.0012 * sin(x * 140.0 + k * 2.0) + 0.0016 * (ax / 0.048) * (ax / 0.048)
-						if absf(v - vc) < 0.0009:
-							col = col.darkened(0.2 * (1.0 - ax / 0.048))
-				# eyebrows, on the ridge (under his eyes, the way he hangs)
-				if ax > 0.009 and ax < 0.058:
-					var q := (ax - 0.009) / 0.049
-					var vb := 0.1355 + 0.0055 * sin(PI * minf(q * 1.25, 1.0)) - 0.003 * q
-					if absf(v - vb) < lerpf(0.0034, 0.0013, q):
-						var hn := _vnoise(g2, 32, tx / 1.5, ty / 4.0)
-						col = col.lerp(HAIR * 1.4, clampf(hn * 0.45, 0.0, 0.4))
-			# his hair: cropped short, dark, dry (an M at the temples)
-			var hl := lerpf(0.05, 0.178, smoothstep(-0.3, 0.6, cz)) + 0.004 * sin(tx * 0.9) + 0.006 * (nv - 0.5)
-			hl += 0.01 * _bump((cz - 0.72) / 0.16)
-			if v > hl - 0.008:
-				# (cropped short: the scalp through it)
-				var hn := _vnoise(g2, 32, tx / 1.2, ty / 6.0)
-				var k := smoothstep(hl - 0.008, hl + 0.01, v) * (0.92 if rng.randf() < 0.6 else 0.7)
-				col = col.lerp(HAIR * lerpf(0.6, 1.9, hn), k)
-				wet = 0.0
-			# (shaded round his sides: the torch is beside the lens, and flat
-			# light makes a mask of a face)
-			col = col.darkened(0.45 * (1.0 - smoothstep(0.05, 0.8, cz)))
-			# under his jaw: his skin gives out, raw, and its own begins
+			# under the jaw, its own skin
 			if v < -0.002:
 				col = col.lerp(_skin_px(nv), smoothstep(-0.003, -0.013, v))
-				var vr := -0.007 + 0.0025 * sin(tx * 0.61) + 0.003 * (nv - 0.5)
-				if absf(v - vr) < 0.0009:
-					col = RAW * lerpf(0.35, 0.55, nv)
-					wet = 1.0
 			img.set_pixel(tx, ty, _wa(col, wet))
-	# Veins at his temples, purple.
-	for i in 8:
-		var sd := -1.0 if i % 2 == 0 else 1.0
-		var p := _tex_at(sd * rng.randf_range(0.058, 0.068), rng.randf_range(0.11, 0.15), S)
-		_scrawl(img, rng, p, Vector2.from_angle(rng.randf() * TAU), 30, Color(0.3, 0.14, 0.22), 0.45, 0.5, 0.0)
-	# A nosebleed run the wrong way (he hangs upside down): out of his nostrils,
-	# up over his nose, between his eyes, up his forehead into his hair. Spit
-	# and blood from the corner of his mouth, up his cheek to his eye.
-	_trail(img, rng, Vector2(-0.0085, 0.08), Vector2(-0.007, 0.205), 0.0022, S)
-	_trail(img, rng, Vector2(0.0085, 0.08), Vector2(0.015, 0.165), 0.0015, S)
-	_trail(img, rng, Vector2(0.027, 0.049), Vector2(0.052, 0.104), 0.0011, S)
+	# Old scars, pale, here and there; dark runs from its mouth down its face.
+	for i in 7:
+		var p := _tex_at(rng.randf_range(-0.06, 0.06), rng.randf_range(0.0, 0.2), S)
+		_scrawl(img, rng, p, Vector2.from_angle(rng.randf() * TAU), 22, SKIN_LIT * 0.9, 0.5, 0.25, 0.0)
+	_trail(img, rng, Vector2(-0.02, 0.05), Vector2(-0.012, 0.2), 0.0018, S)
+	_trail(img, rng, Vector2(0.024, 0.05), Vector2(0.04, 0.16), 0.0012, S)
 	return ImageTexture.create_from_image(img)
 
 
-## The texel (x, y) of the face texture (S px) at x across his face, v up it.
+## The texel (x, y) of the face texture (S px) at x across its face, v up it.
 static func _tex_at(x: float, v: float, S: int) -> Vector2:
 	var t := asin(clampf(x / maxf(_prof(v).x, 0.001), -1.0, 1.0)) / PI
 	var y := t
@@ -644,7 +562,7 @@ static func _tex_at(x: float, v: float, S: int) -> Vector2:
 	return Vector2((y + 1.0) * 0.5 * S, (v + 0.03) / 0.29 * S)
 
 
-## A trail of blood on his face (life size, a to b), `w` wide, wandering,
+## A dark run down its face (life size, a to b), `w` wide, wandering,
 ## thinning out; wet.
 static func _trail(img: Image, rng: RandomNumberGenerator, a: Vector2, b: Vector2, w: float, S: int) -> void:
 	var n := int(a.distance_to(b) / 0.0007)
@@ -654,7 +572,7 @@ static func _trail(img: Image, rng: RandomNumberGenerator, a: Vector2, b: Vector
 		var p := a.lerp(b, u)
 		p.x += 0.003 * sin(u * 7.0 + wob) * sin(PI * u)
 		var ry := w * lerpf(1.0, 0.5, u) * (1.0 + 0.3 * sin(u * 23.0 + wob)) * S / 0.29
-		_dab(img, _tex_at(p.x, p.y, S), ry * 1.8, ry, BLOOD * lerpf(1.0, 0.7, u), 0.85)
+		_dab(img, _tex_at(p.x, p.y, S), ry * 1.8, ry, BLOOD * lerpf(0.5, 0.3, u), 0.85)
 
 
 static func _dab(img: Image, c: Vector2, rx: float, ry: float, col: Color, k: float) -> void:
@@ -711,14 +629,14 @@ func _arc(buf: Buf, bone: int, xf: Transform3D, c: Vector3, rx: float, rz: float
 
 const CHEST_RINGS := [[0.0, 0.26, 0.21, 1.25], [0.12, 0.3, 0.24, 1.3], [0.26, 0.32, 0.25, 1.25],
 		[0.38, 0.31, 0.23, 1.3], [0.46, 0.25, 0.19, 1.2], [0.52, 0.13, 0.11], [0.56, 0.065, 0.065]]
-## His head's shape (life size): at height v (0 under his chin, 0.26 his
-## crown) its half-width, how far his face is in front of the axis and how far
-## the back of his head is behind it.
+## Its head's shape (life size): at height v (0 under its chin, 0.26 its
+## crown) its half-width, how far its face is in front of the axis and how far
+## the back of its head is behind it.
 const HEAD_PROF := [[-0.03, 0.045, 0.03, 0.05], [0.0, 0.056, 0.068, 0.058], [0.02, 0.062, 0.08, 0.068],
 		[0.04, 0.066, 0.088, 0.077], [0.065, 0.07, 0.091, 0.086], [0.09, 0.073, 0.091, 0.092],
 		[0.115, 0.074, 0.089, 0.096], [0.135, 0.075, 0.091, 0.098], [0.17, 0.075, 0.087, 0.098],
 		[0.2, 0.07, 0.077, 0.092], [0.23, 0.056, 0.06, 0.072], [0.25, 0.034, 0.034, 0.044], [0.26, 0.0, 0.0, 0.0]]
-## His mouth (life size): where (v) and how wide (each side of the middle).
+## Its mouth (life size): where (v) and how wide (each side of the middle).
 ## The skin's cut there: the ring under the cut is the jaw's, the one over it
 ## the head's (two rings in the same place).
 const MOUTH_V := 0.047
@@ -755,9 +673,9 @@ static func _prof(v: float) -> Vector3:
 	return out
 
 
-## Round his head: s 0..1 (the texture's x; his face at 0.5, the back of his
-## head at 0 and 1) to the angle from straight out of his face (+ to +X). More
-## of it is spent on his face.
+## Round its head: s 0..1 (the texture's x; its face at 0.5, the back of its
+## head at 0 and 1) to the angle from straight out of its face (+ to +X). More
+## of it is spent on its face.
 static func _head_th(s: float) -> float:
 	var x := 2.0 * s - 1.0
 	return PI * (0.35 * x + 0.65 * x * x * x)
@@ -767,7 +685,7 @@ static func _bump(r: float) -> float:
 	return 0.0 if r >= 1.0 else (1.0 - r * r) * (1.0 - r * r)
 
 
-## A point on his skin (life size, head space) at height v, angle th.
+## A point on its skin (life size, head space) at height v, angle th.
 static func _head_pt(v: float, th: float) -> Vector3:
 	var pr := _prof(v)
 	var cz := cos(th)
@@ -777,39 +695,36 @@ static func _head_pt(v: float, th: float) -> Vector3:
 	return p
 
 
-## His face, out of (+) and into (-) his head (life size, x across, v up it):
-## his nose, the brow, the sockets, his cheekbones, lips, chin.
+## Its face, out of (+) and into (-) its head (life size, x across, v up it):
+## a low ridge of a nose, the brow, the sockets, cheekbones, chin.
 static func _face_relief(x: float, v: float) -> float:
 	var ax := absf(x)
 	var d := 0.0
-	# the nose: a ridge from between his eyes to its tip (v 0.084), under it
-	# back in to his lip; its wings
+	# what's left of a nose: a low ridge from between its eyes to v 0.084
 	if v > 0.068 and v < 0.14:
 		var nu := clampf((0.132 - v) / 0.048, 0.0, 1.0)
-		var prot := lerpf(0.003, 0.025, pow(nu, 1.4)) * smoothstep(0.07, 0.084, v)
-		d += prot * _bump(ax / lerpf(0.0085, 0.014, nu))
-	d += 0.008 * _bump(Vector2((ax - 0.015) / 0.0085, (v - 0.083) / 0.009).length())
+		var prot := lerpf(0.002, 0.008, pow(nu, 1.4)) * smoothstep(0.07, 0.084, v)
+		d += prot * _bump(ax / lerpf(0.008, 0.012, nu))
 	# the brow ridge
 	d += 0.009 * _bump(Vector2(x / 0.052, (v - 0.134) / 0.011).length())
 	# the sockets, sunk
 	for sx in [-0.032, 0.032]:
-		d -= 0.015 * _bump(Vector2((x - sx) / 0.023, (v - 0.115) / 0.016).length())
-	# cheekbones; the cheeks fallen in under them, the temples hollow (a dead
-	# man's: the fat gone out of his face)
-	d += 0.007 * _bump(Vector2((ax - 0.046) / 0.017, (v - 0.096) / 0.013).length())
-	d -= 0.008 * _bump(Vector2((ax - 0.05) / 0.016, (v - 0.068) / 0.016).length())
+		d -= 0.021 * _bump(Vector2((x - sx) / 0.026, (v - 0.115) / 0.02).length())
+	# cheekbones; the cheeks fallen in under them, the temples hollow
+	d += 0.009 * _bump(Vector2((ax - 0.046) / 0.017, (v - 0.096) / 0.013).length())
+	d -= 0.011 * _bump(Vector2((ax - 0.05) / 0.016, (v - 0.068) / 0.016).length())
 	d -= 0.006 * _bump(Vector2((ax - 0.066) / 0.012, (v - 0.142) / 0.02).length())
-	# his lips; the dip under them; his chin
-	d += 0.005 * _bump(Vector2(x / 0.031, (v - 0.054) / 0.009).length())
-	d += 0.0055 * _bump(Vector2(x / 0.027, (v - 0.04) / 0.0075).length())
+	# the mouth's edges; the dip under them; its chin
+	d += 0.0015 * _bump(Vector2(x / 0.031, (v - 0.054) / 0.009).length())
+	d += 0.0015 * _bump(Vector2(x / 0.027, (v - 0.04) / 0.0075).length())
 	d -= 0.003 * _bump(Vector2(x / 0.03, (v - 0.029) / 0.006).length())
 	d += 0.007 * _bump(Vector2(x / 0.022, (v - 0.013) / 0.014).length())
 	return d
 
 
-## His head (HS life size, frame hx): rings round it up from under his chin,
-## his face in relief, the skin cut open at his mouth. Under the cut the front
-## of it is the jaw's (fading round the sides to his ears); the corners of his
+## Its head (HS life size, frame hx): rings round it up from under its chin,
+## its face in relief, the skin cut open at its mouth. Under the cut the front
+## of it is the jaw's (fading round the sides to its ears); the corners of its
 ## mouth half the jaw's (they stretch as it drops); the first ring is half the
 ## neck's.
 func _head(buf: Buf, hx: Transform3D) -> void:
@@ -835,7 +750,7 @@ func _head(buf: Buf, hx: Transform3D) -> void:
 			if ri <= MOUTH_RING:
 				wj = front
 			elif v < 0.08:
-				# (the corners of his mouth, his cheeks: pulled after the jaw)
+				# (the corners of its mouth, its cheeks: pulled after the jaw)
 				wj = 0.5 * front * smoothstep(MOUTH_W - 0.002, MOUTH_W + 0.012, absf(p.x)) * (1.0 - smoothstep(MOUTH_V, 0.08, v))
 			var bones := [B_HEAD, B_JAW]
 			var weights := [1.0 - wj, wj]
@@ -848,7 +763,7 @@ func _head(buf: Buf, hx: Transform3D) -> void:
 			var a := base + ri * (ns + 1) + si
 			var c2 := a + ns + 1
 			if ri == MOUTH_RING:
-				# (the lips: two rings in one place; open where his mouth is,
+				# (the lips: two rings in one place; open where its mouth is,
 				# wound like the ring under them)
 				var th := _head_th((si + 0.5) / ns)
 				if cos(th) > 0.0 and absf(sin(th) * _prof(MOUTH_V).x) < MOUTH_W:
@@ -864,38 +779,19 @@ func _head(buf: Buf, hx: Transform3D) -> void:
 			buf.tri(a, c2 + 1, c2)
 
 
-## An eyeball (radius r, centre c, frame xf): looking straight out of his face
-## (-Z, at the camera; turned `turn` about Y). A small iris, a pinprick of a
-## pupil, the white all round it, bloodshot to the edges.
-func _eyeball(buf: Buf, bone: int, xf: Transform3D, c: Vector3, r: float, turn: float, seed_n: int) -> void:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = seed_n
-	var lat := [0.0, 0.12, 0.2, 0.36, 0.44, 0.53, 0.85, 1.25, 1.7, 2.4, PI]
-	var lon := 12
+## An eye (radius r, centre c, frame xf): a black ball in the deep of the
+## socket, its front throwing the light back (the eye material's eyeshine and
+## a faint glow: two points, even in the dark).
+func _eyeball(buf: Buf, bone: int, xf: Transform3D, c: Vector3, r: float) -> void:
+	var lat := [0.0, 0.25, 0.5, 0.7, 1.1, 1.7, 2.4, PI]
+	var lon := 10
 	var base := buf.v.size()
 	for a in lat.size():
 		var b: float = lat[a]
-		var first := Color.BLACK
+		var col := SHINE * 0.4 if b < 0.3 else (SHINE * 0.2 if b < 0.6 else PUPIL)
 		for o in lon + 1:
 			var ph := TAU * float(o) / lon
-			var d := Vector3(sin(b) * cos(ph), sin(b) * sin(ph), -cos(b)).rotated(Vector3.UP, turn)
-			var col: Color
-			if b < 0.15:
-				col = PUPIL
-			elif b < 0.4:
-				col = IRIS * (1.15 if b > 0.3 else 0.8)
-			elif b < 0.5:
-				col = IRIS * 0.45
-			elif b < 1.0:
-				col = SCLERA * rng.randf_range(0.95, 1.03)
-			elif b < 1.5:
-				col = SCLERA.lerp(Color(0.62, 0.22, 0.2), rng.randf_range(0.15, 0.55))
-			else:
-				col = SOCKET
-			if o == 0:
-				first = col
-			elif o == lon:
-				col = first
+			var d := Vector3(sin(b) * cos(ph), sin(b) * sin(ph), -cos(b))
 			buf.vert(xf * (c + d * r), (xf.basis * d).normalized(), Vector2(0.5, 0.5), _wa(col, 1.0), [bone], [1.0])
 	for a in lat.size() - 1:
 		for o in lon:
@@ -903,33 +799,6 @@ func _eyeball(buf: Buf, bone: int, xf: Transform3D, c: Vector3, r: float, turn: 
 			var i2 := i0 + lon + 1
 			buf.tri(i0, i0 + 1, i2 + 1)
 			buf.tri(i0, i2 + 1, i2)
-
-
-## His eyelids: skin a little bigger than the eyeball, over it, the eye's
-## opening cut in it wide (he's staring: the white shows all round the iris),
-## the rims red and wet.
-func _lids(buf: Buf, bone: int, xf: Transform3D, c: Vector3, r: float) -> void:
-	var ring := [[0.0, 1.02, LID, 1.0], [0.05, 1.14, LID * 0.85, 1.0], [0.3, 1.17, SOCKET.lerp(FACE, 0.35), 0.0],
-			[0.65, 1.16, SOCKET.lerp(FACE, 0.2), 0.0], [1.1, 1.1, SOCKET, 0.0]]
-	var nl := ring.size()
-	var no := 20
-	var base := buf.v.size()
-	for o in no + 1:
-		var ps := TAU * float(o) / no
-		var cp := cos(ps)
-		var b0 := (0.5 + 0.42 * cp * cp) if sin(ps) > 0.0 else (0.44 + 0.48 * cp * cp)
-		for l in nl:
-			var rl: Array = ring[l]
-			var b := minf(b0 + float(rl[0]), 1.9)
-			var d := Vector3(sin(b) * cp, sin(b) * sin(ps), -cos(b))
-			buf.vert(xf * (c + d * r * float(rl[1])), (xf.basis * d).normalized(), Vector2(0.5, 0.5), _wa(rl[2], rl[3]),
-					[bone], [1.0])
-	for o in no:
-		for l in nl - 1:
-			var a := base + o * nl + l
-			var a2 := a + nl
-			buf.tri(a, a + 1, a2 + 1)
-			buf.tri(a, a2 + 1, a2)
 
 
 func _build_mesh() -> void:
@@ -1002,28 +871,23 @@ func _build_mesh() -> void:
 		tail_r.append(lerpf(0.024, 0.012, u) if j < 8 else 0.0)
 	_strand(so, tail, tail_r, [_wa(GUT * 0.85, 0.9)], one.call(B_ABDOMEN), 5)
 
-	# THE HEAD: a man's, upside down (_head). (hl: his head's frame, life size.)
+	# THE HEAD: shaped like a man's, upside down (_head). (hl: the head's
+	# frame, life size.)
 	var hx: Transform3D = R[B_HEAD]
 	var hl := hx * Transform3D(Basis.from_scale(Vector3.ONE * HS), Vector3.ZERO)
 	_head(fc, hx)
-	# His eyes, wide open, sunk in their sockets, staring (a little cross-eyed:
-	# at the lens); his eyelids; his ears.
+	# Its eyes, deep in the sockets.
 	for sd in [-1.0, 1.0]:
 		var ex: float = 0.032 * sd
 		var surf := _head_pt(0.115, asin(ex / _prof(0.115).x))
-		var c := Vector3(ex, 0.115, surf.z - 0.0085 + 0.0125)
-		_eyeball(ey, B_HEAD, hl, c, 0.0125, 0.07 * sd, 4400 + int(sd))
-		_lids(so, B_HEAD, hl, c, 0.0125)
-		var ear := Vector3((_prof(0.106).x + 0.004) * sd, 0.106, 0.014)
-		_blob(so, B_HEAD, hl, ear, Vector3(0.006, 0.028, 0.015), _wa(FACE.lerp(LIVOR, 0.4) * 0.6, 0.0), 4, 8)
-		_blob(so, B_HEAD, hl, ear + Vector3(0.006 * sd, -0.002, -0.001), Vector3(0.003, 0.017, 0.009), _wa(SOCKET * 0.6, 0.5), 3, 6)
-	# His teeth: ordinary, yellow, a few gone grey; the gums; his tongue.
-	_teeth(so, B_HEAD, hl, Vector3(0, 0.058, -0.053), 0.026, 0.03, 10, -1.0, 0.009, 0.013, 101, 70.0, 0.62, 0.46, 0.1)
-	_teeth(so, B_JAW, hl, Vector3(0, 0.037, -0.05), 0.023, 0.028, 10, 1.0, 0.007, 0.01, 303, 70.0, 0.48, 0.42, 0.1)
-	_arc(so, B_HEAD, hl, Vector3(0, 0.059, -0.053), 0.027, 0.031, 74.0, 0.0055, _wa(Color(0.4, 0.22, 0.24), 1.0))
-	_arc(so, B_JAW, hl, Vector3(0, 0.036, -0.05), 0.024, 0.029, 74.0, 0.0055, _wa(Color(0.4, 0.22, 0.24), 1.0))
-	_blob(so, B_JAW, hl, Vector3(0, 0.031, -0.04), Vector3(0.021, 0.008, 0.03), _wa(Color(0.2, 0.1, 0.12), 1.0), 3, 6)
-	# Inside his mouth: from his palate to his jaw, round the back (his
+		_eyeball(ey, B_HEAD, hl, Vector3(ex, 0.115, surf.z - 0.003 + 0.011), 0.011)
+	# Its teeth: too many, crowded, thin, gone dark; the gums; a tongue.
+	_teeth(so, B_HEAD, hl, Vector3(0, 0.058, -0.053), 0.027, 0.031, 15, -1.0, 0.011, 0.018, 101, 74.0, 0.5, 0.36, 0.22)
+	_teeth(so, B_JAW, hl, Vector3(0, 0.037, -0.05), 0.024, 0.029, 13, 1.0, 0.009, 0.015, 303, 72.0, 0.42, 0.34, 0.22)
+	_arc(so, B_HEAD, hl, Vector3(0, 0.059, -0.053), 0.027, 0.031, 76.0, 0.0055, _wa(GUM * 0.35, 1.0))
+	_arc(so, B_JAW, hl, Vector3(0, 0.036, -0.05), 0.024, 0.029, 74.0, 0.0055, _wa(GUM * 0.35, 1.0))
+	_blob(so, B_JAW, hl, Vector3(0, 0.031, -0.04), Vector3(0.021, 0.008, 0.03), _wa(Color(0.16, 0.07, 0.08), 1.0), 3, 6)
+	# Inside its mouth: from the palate to the jaw, round the back (its
 	# throat), skinned to both, so it stretches as the jaw drops: a black hole.
 	var rows := []
 	var row_bw := []
@@ -1038,7 +902,7 @@ func _build_mesh() -> void:
 		row_bw.append([[B_HEAD, B_JAW], [1.0 - w, w]])
 		row_c.append(_wa((RAW * 0.14).lerp(PUPIL, sin(PI * w)), 1.0 if w < 0.15 or w > 0.85 else 0.0))
 	_sheet(so, rows, row_c, row_bw, hl * Vector3(0, MOUTH_V, -0.3))
-	# Spit strung between his lips (it stretches as he opens).
+	# Spit strung across its mouth (it stretches as it opens).
 	for x in [0.013]:
 		var zl := _head_pt(MOUTH_V, asin(x / _prof(MOUTH_V).x)).z + 0.004
 		var pts := []
@@ -1048,7 +912,7 @@ func _build_mesh() -> void:
 			pts.append(hl * Vector3(x, lerpf(0.0485, 0.0455, u), zl))
 			bw.append([[B_HEAD, B_JAW], [1.0 - u, u]])
 		_strand(so, pts, [0.0016, 0.0009, 0.0006, 0.0006, 0.0009, 0.0016], [_wa(Color(0.5, 0.46, 0.42), 1.0)], bw, 3)
-	# Blood hanging in a string off his hair (where his nosebleed runs to).
+	# Something dark hanging in a string off its head.
 	var dz := _head_pt(0.2, asin(-0.007 / _prof(0.2).x)).z - 0.002
 	var drip := []
 	for j in 7:
@@ -1136,8 +1000,8 @@ func _build_mesh() -> void:
 	skin_mat.set_shader_parameter("wet_floor", 0.1)
 	am.surface_set_material(0, skin_mat)
 	var face_mat := _material(_face_texture())
-	face_mat.set_shader_parameter("tint", Color(0.9, 0.88, 0.88))
-	face_mat.set_shader_parameter("wet_floor", 0.1)
+	face_mat.set_shader_parameter("wet_floor", 0.05)
+	face_mat.set_shader_parameter("wet", 1.3)
 	am.surface_set_material(1, face_mat)
 	var solid_mat := _material(world._white)
 	solid_mat.set_shader_parameter("wet", 1.3)
@@ -1145,10 +1009,11 @@ func _build_mesh() -> void:
 	solid_mat.set_shader_parameter("wet_floor", 1.0)
 	am.surface_set_material(2, solid_mat)
 	var eye_mat := _material(world._white)
-	eye_mat.set_shader_parameter("wet", 1.6)
+	eye_mat.set_shader_parameter("wet", 1.0)
 	eye_mat.set_shader_parameter("gloss", 90.0)
 	eye_mat.set_shader_parameter("wet_floor", 1.0)
-	eye_mat.set_shader_parameter("shine", 0.35)
+	eye_mat.set_shader_parameter("shine", 14.0)
+	eye_mat.set_shader_parameter("glow", 1.4)
 	am.surface_set_material(3, eye_mat)
 	body = MeshInstance3D.new()
 	body.name = "Body"

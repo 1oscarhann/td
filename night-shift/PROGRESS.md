@@ -48,11 +48,13 @@ It lives in project.godot (`application/config/version`).
 
 Phased; each part is committed as it lands.
 
-**Newest: part 3b, the Thing's head is redone.** It's a real man's head,
-upside down. Play the tape and watch three moments:
+**Newest: part 3c, the Thing is a mystery now** (you: "looks too human.
+should be mystery, not entirely seen"). Its head is black and wet, and you
+only ever see pieces of it: two points of eyeshine, glints. In the last three
+seconds the torch dies and stutters back on a few frames at a time. Watch:
 - the door burst (~31 s);
 - look back 3 (~35 s);
-- the last three seconds (his face in the lens).
+- 43.3 to the end.
 
 - [x] **Part 1, remove.**
   - Gone: the old footage, all of it. That's the four clips of your route,
@@ -266,6 +268,52 @@ upside down. Play the tape and watch three moments:
       (the stretched cheeks).
     - **The eyes:** they don't track. They're fixed dead ahead, which is
       where the lens always is.
+- [x] **Part 3c, mystery, not entirely seen** (you: "looks too human.
+  should be mystery, not entirely seen").
+  - **You were right.** The problem wasn't only the face: I'd lit it like a
+    portrait. A face you can study under a full torch isn't scary,
+    whatever's on it.
+  - **The head:** the same upside-down, shaped-like-a-man's head, but
+    nothing human is left on it.
+    - Black and wet like the body, so the torch only picks out pieces where
+      the wet catches: a cheekbone, the edge of a socket, teeth.
+    - No hair, brows, lips, ears or eyelids. Two slits for a nose.
+    - Sockets twice as deep, more skull (cheekbones, fallen cheeks).
+  - **Its eyes:** a black ball deep in each socket whose front throws the
+    torch back (eyeshine, yellow-green).
+    - A faint glow of their own too (new `glow` uniform in
+      `thing3d.gdshader`), so they're two points even in the dark.
+  - **Teeth:** too many (15 over 13), thin, crowded, pointed, gone dark.
+    The wet runs down its face are dark, not red.
+  - **The ending, rebuilt around not seeing it** (`torch_power`):
+    - **43.35:** in the silence, the dropped torch stutters and dies to a
+      dull glow.
+    - The camera's auto-exposure opens right up (grain), and it's too slow
+      for what comes next (`GAIN_KEYS`).
+    - **43.6-44.5:** in the dark, its head comes down into the lens. All you
+      see are the two points of its eyes coming closer.
+    - **The flashes:** the torch stutters back on five times, for a few
+      frames each (44.12, 44.66, 44.76, 45.28 for ~7 frames, 45.8). Each
+      flash shows a piece:
+      - the empty corridor;
+      - the shape of its head;
+      - the jaw dropping, the teeth.
+      - Then dark again, just its eyes.
+    - The auto-focus hunts again at 45.2.
+  - **F3:** the TAPE line shows `torch` (its power). The beat reads "f:
+    silence, the torch dies" / "f: the torch dies, the head".
+  - **Screenshots:** the shot list now has 18 "the torch dies, its eyes"
+    (44.4) and 19 "the head in the lens, a flash" (45.35). Blue is 20.
+  - **Honest critique:**
+    - **What works:** the dark frames with just its eyes are the scariest
+      thing on the tape now. The door burst and look back 3 are a black
+      shape with two points in it.
+    - **The flash frames:** they still show the whole outline of its head
+      for 1-7 frames. That's deliberate (you have to get *something*). If
+      it's still too much, shorten the 45.28 flash or drop it.
+    - **The look-backs:** its eyes are only 1-2 px there, so on a dim
+      screen you may barely see anything. The sound (part 5) has to carry
+      those.
 - [ ] Part 5, audio.
 - [ ] Part 6, tests, frame rate, screenshots.
 
