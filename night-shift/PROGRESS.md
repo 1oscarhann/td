@@ -48,6 +48,12 @@ It lives in project.godot (`application/config/version`).
 
 Phased; each part is committed as it lands.
 
+**Newest: part 3b, the Thing's head is redone.** It's a real man's head,
+upside down. Play the tape and watch three moments:
+- the door burst (~31 s);
+- look back 3 (~35 s);
+- the last three seconds (his face in the lens).
+
 - [x] **Part 1, remove.**
   - Gone: the old footage, all of it. That's the four clips of your route,
     the billboard creatures, the hidden-things list, the box man and "him
@@ -90,7 +96,8 @@ Phased; each part is committed as it lands.
     - a huge hunched body, ribbed, with the knobs of its spine along the top;
     - a thick neck;
     - a tall narrow head: one big yellowed eye with a slit pupil, a heavy
-      brow, a wet gash of a mouth with crooked teeth;
+      brow, a wet gash of a mouth with crooked teeth (**replaced in part 3b:
+      a man's head, upside down**);
     - two arms with long four-fingered hands and claws;
     - six spider legs ending in spikes of bare bone.
   - **PS1 look:** the vertices snap to a 160x90 grid (it wobbles when it
@@ -163,9 +170,11 @@ Phased; each part is committed as it lands.
   - **f, silence (43.0-44.5), then the head:** everything holds still. At
     43.6 its head comes down past the top of the frame and into the lens.
     - Its head turns on its side to match the camera's, so on the tape it's
-      the right way up.
+      the right way up. (Since part 3b, the head is a man's hung upside down,
+      so on the tape his face is upside down, his mouth over his eyes.)
     - The eye is ~0.48 m from the lens, dead centre, lit from the side by
-      the dropped torch. The auto-focus hunts, then locks.
+      the dropped torch (since part 3b: ~0.36 m, his face filling the
+      frame). The auto-focus hunts, then locks.
     - Hold to 46.0, then the VCR's blue.
   - **The tape breaks up** (new `vhs.gdshader` uniforms, driven by
     `TapeWorld.tracking/dropout/gain`):
@@ -185,6 +194,78 @@ Phased; each part is committed as it lands.
     hand dragged out", "e: its limbs past the lens", ...).
   - `tools/render_tape.gd` now renders a warm-up frame first (its first shot
     used to come out with no light).
+- [x] **Part 3b, the Thing redesigned** (you: "looks like a spongebob
+  character. complete redesign, super scary", then "try again").
+  - **Attempt 1** (thrown out): a pale dead face with one bulging eye and an
+    orange iris. Still a cartoon.
+  - **Attempt 2** (thrown out): a grey corpse face, two black eye holes with
+    eyeshine, a dislocated jaw. It read as a skull mask or a sock puppet.
+  - **Attempt 3, now: a real man's head, upside down, on the black spider
+    body.**
+    - **The idea:** the neck goes in under his jaw, so his chin is at the top
+      and his crown hangs at the bottom. Realism plus wrongness beats
+      monster features.
+    - **Size:** a little over life size (×1.25).
+    - **The body:** unchanged (starved torso, ribs, guts, the arms and the
+      scythe legs).
+  - **The head mesh** (`TapeThing._head`, all in code):
+    - 36 rings × 37 sides, more of them spent on his face than the back of
+      his skull.
+    - A real head profile, with his face in relief: nose (ridge, tip,
+      wings), brow ridge, sunk sockets, cheekbones, fallen-in cheeks, hollow
+      temples, lips, chin.
+    - The skin is cut at his mouth: two rings in one place, the lower one on
+      the jaw bone.
+    - **Eyeballs:** real ones, wide open and staring at the lens. Big dark
+      irises, the pupils wide, yellowed bloodshot whites.
+    - **Eyelids:** a skin shell over each eyeball with an almond opening,
+      the rims red and wet.
+    - Ears; ordinary yellow teeth with a couple gone grey; gums; tongue; a
+      black throat; one string of spit.
+  - **The face texture** (256 px, painted from where things are on a real
+    face):
+    - grey dead skin, bruised;
+    - the blood settled dark into his forehead and scalp (he hangs head
+      down);
+    - a cropped dark buzz cut, thin eyebrows (under his eyes, the way he
+      hangs);
+    - dark sockets; the folds from nose to mouth; forehead creases;
+      stubble;
+    - blue-grey cracked lips, a little torn at the corners;
+    - **a nosebleed run the wrong way:** up over his nose and forehead into
+      his hair, with a thin string of blood hanging off it;
+    - under his jaw, a raw seam where his skin ends and its own black skin
+      begins.
+    - It builds in ~185 ms when the tape starts.
+  - **His jaw:** its own bone, hinged in front of his ears.
+    - It swings open further than a jaw can (≈42° at full stretch).
+    - The corners of his mouth and his cheeks are half on the jaw, so they
+      stretch with it.
+    - Still, it hangs slack. Chasing, it gapes with chattering teeth. Into
+      the lens, it drops all the way.
+  - **The head in the lens, reframed:**
+    - His eyes are now ~0.36 m from the lens, a little under centre, so his
+      gaping mouth (above them on the tape) is in the frame too.
+    - On the tape his face is **upside down**, and it tilts as it holds.
+    - The `fin` point is now set from the camera's own axes.
+  - **New tool:** `tools/render_thing.gd`. It renders the Thing's head,
+    chest or hand at any tape time, distance and angle, through the VHS view
+    (`t:target:dist:yaw:pitch`).
+  - **~5,100 vertices** in all, up from ~3,600.
+  - **Honest critique:**
+    - **What works:** the door burst (his upside-down face coming through
+      under the black body) and the head in the lens are real horror images
+      now. A pale upside-down face in the dark at the look-backs reads
+      instantly.
+    - **The weak angle:** from three-quarters below, under the torch, his
+      skull reads as a big smooth egg. The footage hardly ever shows it from
+      there.
+    - **The nose:** with side light in the final shot, its shading reads a
+      bit like a skull's nose hole.
+    - **The open mouth:** from the side, open, it looks a little like a beak
+      (the stretched cheeks).
+    - **The eyes:** they don't track. They're fixed dead ahead, which is
+      where the lens always is.
 - [ ] Part 5, audio.
 - [ ] Part 6, tests, frame rate, screenshots.
 

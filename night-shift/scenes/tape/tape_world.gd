@@ -971,11 +971,16 @@ func thing_script(t: float) -> Dictionary:
 		hands.append([p, Vector3.UP, smoothstep(38.2, 38.7, t), t >= t_hit or t < t_go])
 	var out := {"hands": hands, "crouch": smoothstep(41.5, 43.3, t)}
 	if t >= T_HEAD:
-		var fin := Vector3(base.x, 0.14, base.z) + view * 0.48
+		# (right in the lens, his face filling the frame: his eyes a little
+		# under the middle of it, so his mouth (over them: he's upside down)
+		# is in it too, dropping open)
+		var fin := _cam_rest.origin - _cam_rest.basis.z * 0.36 - _cam_rest.basis.y * 0.035
+		fin.y = maxf(fin.y, 0.13)
 		fin += Vector3(sin(t * 1.7) * 0.004, sin(t * 2.3) * 0.003, 0.0) * smoothstep(T_HEAD_IN, 45.0, t)
 		out["head"] = {"mid": fin + Vector3.UP * 0.5 + view * 0.05, "final": fin,
 				"u1": smoothstep(T_HEAD, 44.05, t), "u2": smoothstep(44.0, T_HEAD_IN, t),
-				"axis": -_cam_rest.basis.y, "turn": smoothstep(43.85, T_HEAD_IN, t)}
+				"axis": -_cam_rest.basis.y, "turn": smoothstep(43.85, T_HEAD_IN, t),
+				"tilt": deg_to_rad(-19.0) * smoothstep(44.8, 45.95, t)}
 	return out
 
 
