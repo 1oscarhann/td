@@ -31,6 +31,13 @@ const DISTANT_BUS := &"Distant"                   # -> Creature (far-away calls)
 const MUFFLED_BUS := &"Muffled"                   # -> Creature
 ## The ambience bed under the water (the flooded section).
 const MUFFLED_AMB_BUS := &"MuffledAmbience"       # -> Ambience
+## THE TAPE: its audio track (the hiss; drops out with the picture) -> Effects;
+## the camcorder's own mic (band-limited, an AGC that pumps, a preamp that clips
+## on loud hits) -> Tape; the Thing through that mic, muffled -> TapeMic.
+## set_world_silent() leaves these alone.
+const TAPE_BUS := &"Tape"
+const TAPE_MIC_BUS := &"TapeMic"
+const TAPE_THING_BUS := &"TapeMicThing"
 ## Which category each sound plays in (anything not listed: effects).
 const CREATURE_SOUNDS := ["wet_click", "scrape", "thing_breath", "scrape_soft", "notice", "gurgle", "moan_distant",
 		"wail_distant", "growl", "call", "scream", "rattle", "crackle", "buzz", "ping", "pull_under",
@@ -89,6 +96,7 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_rng.seed = 1337
 	_setup_buses()
+	_setup_tape_buses()
 	_build_library()
 	_load_files()
 	_drone = AudioStreamPlayer.new()
@@ -166,6 +174,16 @@ func get_stream(sound: String) -> AudioStream:
 		i = (i + 1 + _rng.randi() % (list.size() - 1)) % list.size()
 	_last[sound] = i
 	return list[i]
+
+
+## Variant `i` of `sound` (wrapping): for scripted sound that has to be the
+## same every time (the tape).
+func get_variant(sound: String, i: int) -> AudioStream:
+	if not _streams.has(sound):
+		push_warning("AudioDirector: unknown sound '%s'" % sound)
+		return null
+	var list: Array = _streams[sound]
+	return list[posmod(i, list.size())]
 
 
 func variant_count(sound: String) -> int:
@@ -336,6 +354,52 @@ func _setup_buses() -> void:
 		mrev.dry = 0.8
 		mrev.wet = 0.3
 		AudioServer.add_bus_effect(m, mrev)
+
+
+## THE TAPE: a cheap camcorder's mic. Thin (no lows, no highs), an automatic
+## gain that ducks the room after every hit and swells it back, and a preamp
+## that hard-clips anything loud (pre-gain into a clip, back down after:
+## quiet sounds pass clean, hits square off). The Thing goes through a duller
+## filter and a little tunnel first.
+func _setup_tape_buses() -> void:
+	if AudioServer.get_bus_index(TAPE_BUS) != -1:
+		return
+	_add_bus(TAPE_BUS, EFFECTS_BUS)
+	var mic := _add_bus(TAPE_MIC_BUS, TAPE_BUS)
+	var hp := AudioEffectHighPassFilter.new()
+	hp.cutoff_hz = 140.0
+	hp.resonance = 0.6
+	AudioServer.add_bus_effect(mic, hp)
+	var agc := AudioEffectCompressor.new()
+	agc.threshold = -20.0
+	agc.ratio = 5.0
+	agc.gain = 3.0
+	agc.attack_us = 900.0
+	agc.release_ms = 420.0
+	AudioServer.add_bus_effect(mic, agc)
+	var clip := AudioEffectDistortion.new()
+	clip.mode = AudioEffectDistortion.MODE_CLIP
+	clip.pre_gain = 9.0
+	clip.drive = 0.08
+	clip.post_gain = -5.0
+	clip.keep_hf_hz = 16000.0
+	AudioServer.add_bus_effect(mic, clip)
+	var lp := AudioEffectLowPassFilter.new()
+	lp.cutoff_hz = 4600.0
+	lp.resonance = 0.7
+	AudioServer.add_bus_effect(mic, lp)
+	var th := _add_bus(TAPE_THING_BUS, TAPE_MIC_BUS)
+	var tlp := AudioEffectLowPassFilter.new()
+	tlp.cutoff_hz = 1900.0
+	tlp.resonance = 0.55
+	AudioServer.add_bus_effect(th, tlp)
+	var trev := AudioEffectReverb.new()
+	trev.room_size = 0.45
+	trev.damping = 0.7
+	trev.spread = 0.5
+	trev.dry = 1.0
+	trev.wet = 0.14
+	AudioServer.add_bus_effect(th, trev)
 
 
 ## Recordings replace the synth fallback for every name that has files.
