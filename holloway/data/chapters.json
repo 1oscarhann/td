@@ -1,0 +1,26 @@
+{
+	"_comment": "Chapter order and data. 'script' is the story logic (a ChapterScript). 'spawn' is a Marker2D name under World/Spawns. 'unlocks' are area ids opened when this chapter starts (cumulative: starting chapter N also opens everything from chapters 1..N). Objective 'marker': false hides the on-screen marker.",
+	"chapters": [
+		{
+			"id": "jamie",
+			"number": 1,
+			"title": "JAMIE",
+			"script": "res://chapters/chapter_01_jamie.gd",
+			"spawn": "ch1_start",
+			"unlocks": ["flat", "street"],
+			"objectives": [
+				{ "id": "check_street", "text": "Check the street" },
+				{ "id": "back_to_jamie", "text": "Get back to Jamie" },
+				{ "id": "explore", "text": "End of Phase 1 slice. Explore.", "marker": false }
+			]
+		},
+		{ "id": "alone", "number": 2, "title": "ALONE", "script": "", "spawn": "", "unlocks": [], "objectives": [] },
+		{ "id": "cordon", "number": 3, "title": "THE CORDON", "script": "", "spawn": "", "unlocks": [], "objectives": [] },
+		{ "id": "free_roads", "number": 4, "title": "THE FREE ROADS", "script": "", "spawn": "", "unlocks": [], "objectives": [] },
+		{ "id": "tash", "number": 5, "title": "TASH", "script": "", "spawn": "", "unlocks": [], "objectives": [] },
+		{ "id": "scratch", "number": 6, "title": "THE SCRATCH", "script": "", "spawn": "", "unlocks": [], "objectives": [] },
+		{ "id": "harrowfield", "number": 7, "title": "HARROWFIELD", "script": "", "spawn": "", "unlocks": [], "objectives": [] },
+		{ "id": "letter", "number": 8, "title": "THE LETTER", "script": "", "spawn": "", "unlocks": [], "objectives": [] },
+		{ "id": "gate", "number": 9, "title": "THE GATE", "script": "", "spawn": "", "unlocks": [], "objectives": [] }
+	]
+}

@@ -1,0 +1,82 @@
+[gd_scene load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://world/chunk.gd" id="1_chunk"]
+[ext_resource type="TileSet" path="res://art/placeholder/tileset.tres" id="2_tiles"]
+[ext_resource type="Script" path="res://world/ground_layer.gd" id="3_ground"]
+[ext_resource type="PackedScene" path="res://world/props/lamp.tscn" id="lamp"]
+[ext_resource type="PackedScene" path="res://actors/npc/jamie.tscn" id="jamie"]
+[ext_resource type="PackedScene" path="res://world/props/save_spot.tscn" id="save"]
+
+[node name="Flat" type="Node2D"]
+y_sort_enabled = true
+script = ExtResource("1_chunk")
+layout = "                                
+                                
+                                
+                                
+################################
+################################
+#..........TT..#TTTTTTT::::TTTT#
+#..............#:::::::::::::::#
+#...TTTT.......d:::::::::TT::::#
+#..............d:::::::::TT::::#
+#...rrrrrr.....#:::::::::::::::#
+#...rrrrrr..T..#######dd########
+#...rrrrrr.....#######dd########
+#...rrrrrr.....#TT.........rrTT#
+#..............#TT.........rrTT#
+#.....TT.......#TT.............#
+#..............#..............T#
+#..............#..............T#
+######dd##############dd########
+######dd##############dd########
+#TT............................#
+#..............................#
+#..............................#
+#..............................#
+#..............................#
+#..............................#
+#..............................#
+#........................TTT...#
+#........................TTT...#
+#..............................#
+###############dd###############
+###############dd###############"
+
+[node name="Ground" type="TileMapLayer" parent="." node_paths=PackedStringArray("solid_layer")]
+z_index = -10
+tile_set = ExtResource("2_tiles")
+script = ExtResource("3_ground")
+solid_layer = NodePath("../Walls")
+
+[node name="Walls" type="TileMapLayer" parent="."]
+z_index = -5
+tile_set = ExtResource("2_tiles")
+
+[node name="Props" type="Node2D" parent="."]
+y_sort_enabled = true
+
+[node name="TableLamp" parent="Props" instance=ExtResource("lamp")]
+position = Vector2(216, 124)
+color = Color(1, 0.78, 0.5, 1)
+energy = 0.9
+radius = 130.0
+flicker = 0.05
+show_post = false
+light_height = 8.0
+
+[node name="KitchenWindow" parent="Props" instance=ExtResource("lamp")]
+position = Vector2(424, 116)
+color = Color(0.55, 0.65, 0.95, 1)
+energy = 0.45
+radius = 100.0
+show_post = false
+light_height = 4.0
+
+[node name="Jamie" parent="Props" instance=ExtResource("jamie")]
+position = Vector2(168, 216)
+
+[node name="SaveSpot" parent="Props" instance=ExtResource("save")]
+position = Vector2(60, 410)
+
+[node name="Spawns" type="Node2D" parent="."]

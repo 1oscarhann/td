@@ -1,0 +1,43 @@
+{
+	"_comment": "Chapter 1 - JAMIE. Speaker ids live in data/speakers.json. Entry types: {speaker,text[,duration]}, {wait}, {rename,to}, {include}.",
+	"conversations": {
+		"intro": [
+			{ "wait": 0.8 },
+			{ "speaker": "jamie", "text": "Are you awake?" },
+			{ "speaker": "player", "text": "I am now. What's wrong?" },
+			{ "speaker": "jamie", "text": "There's someone in the street. They keep walking into the car." },
+			{ "speaker": "player", "text": "Stay away from the window." },
+			{ "speaker": "jamie", "text": "Is it one of them?" },
+			{ "speaker": "player", "text": "If it is, it doesn't know we're here. Let's keep it that way." },
+			{ "speaker": "player", "text": "I'll take a look. Stay here. Stay quiet." },
+			{ "speaker": "jamie", "text": "Be quick." }
+		],
+		"street": [
+			{ "wait": 0.4 },
+			{ "speaker": "cordon_voice", "text": "Remain in your homes. This district is under Cordon protection." },
+			{ "wait": 0.6 },
+			{ "speaker": "player", "text": "The Cordon. They actually came." },
+			{ "rename": "cordon_voice", "to": "CORDON LOUDHAILER" },
+			{ "speaker": "cordon_voice", "text": "Anyone found outside after curfew will be treated as infected." },
+			{ "speaker": "player", "text": "Right. Back inside." }
+		],
+		"back_with_jamie": [
+			{ "speaker": "jamie", "text": "Was it them? The soldiers?" },
+			{ "speaker": "player", "text": "The Cordon. They're setting up somewhere close." },
+			{ "speaker": "jamie", "text": "So we're safe now?" },
+			{ "speaker": "player", "text": "We go to them at first light. Get some sleep." },
+			{ "speaker": "jamie", "text": "Promise you'll wake me?" },
+			{ "speaker": "player", "text": "Promise." }
+		],
+		"jamie_idle_1": [
+			{ "speaker": "jamie", "text": "I'm not scared. I'm just cold." }
+		],
+		"jamie_idle_2": [
+			{ "speaker": "jamie", "text": "Can we leave the lamp on? Just a bit?" }
+		],
+		"jamie_idle_3": [
+			{ "speaker": "jamie", "text": "When this is over, can we get a dog?" },
+			{ "speaker": "player", "text": "Sure, Jamie. A big one." }
+		]
+	}
+}

@@ -1,0 +1,18 @@
+{
+	"_comment": "Press F2 in a debug build to play caption_test. Exercises timing, colours, ???, renaming, includes and bracket escaping.",
+	"conversations": {
+		"caption_test": [
+			{ "speaker": "player", "text": "Caption test. Short line." },
+			{ "speaker": "jamie", "text": "This one is a lot longer, so it should stay on screen noticeably longer than the first line did." },
+			{ "wait": 1.0 },
+			{ "speaker": "???", "text": "A literal question-mark speaker. No id needed." },
+			{ "speaker": "holloway", "text": "In the data I'm 'holloway', but you only see question marks." },
+			{ "rename": "holloway", "to": "HOLLOWAY" },
+			{ "speaker": "holloway", "text": "Same speaker id, renamed mid-conversation." },
+			{ "speaker": "player", "text": "Brackets [like this] should show as plain text." },
+			{ "include": "shared/jamie_last_line" },
+			{ "rename": "holloway", "to": "???" },
+			{ "speaker": "player", "text": "End of caption test.", "duration": 2.5 }
+		]
+	}
+}

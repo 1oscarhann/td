@@ -1,0 +1,74 @@
+[gd_scene load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://world/world.gd" id="1_world"]
+[ext_resource type="Script" path="res://world/chunk_streamer.gd" id="2_streamer"]
+[ext_resource type="PackedScene" path="res://actors/player/player.tscn" id="3_player"]
+[ext_resource type="Script" path="res://world/props/objective_target.gd" id="4_target"]
+[ext_resource type="Script" path="res://common/trigger_zone.gd" id="5_trigger"]
+[ext_resource type="PackedScene" path="res://ui/hud.tscn" id="6_hud"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_street"]
+size = Vector2(384, 128)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_jamie"]
+size = Vector2(160, 140)
+
+[node name="World" type="Node2D"]
+y_sort_enabled = true
+script = ExtResource("1_world")
+
+[node name="Darkness" type="CanvasModulate" parent="."]
+color = Color(0.11, 0.12, 0.2, 1)
+
+[node name="Chunks" type="Node2D" parent="." node_paths=PackedStringArray("target", "actors")]
+y_sort_enabled = true
+script = ExtResource("2_streamer")
+target = NodePath("../Actors/Player")
+actors = NodePath("../Actors")
+
+[node name="Actors" type="Node2D" parent="."]
+y_sort_enabled = true
+
+[node name="Player" parent="Actors" instance=ExtResource("3_player")]
+position = Vector2(88, 168)
+
+[node name="Spawns" type="Node2D" parent="."]
+
+[node name="ch1_start" type="Marker2D" parent="Spawns"]
+position = Vector2(88, 168)
+
+[node name="ObjectiveTargets" type="Node2D" parent="."]
+
+[node name="CheckStreet" type="Marker2D" parent="ObjectiveTargets"]
+position = Vector2(256, 600)
+script = ExtResource("4_target")
+objective_id = "check_street"
+
+[node name="BackToJamie" type="Marker2D" parent="ObjectiveTargets"]
+position = Vector2(168, 212)
+script = ExtResource("4_target")
+objective_id = "back_to_jamie"
+
+[node name="Triggers" type="Node2D" parent="."]
+
+[node name="ReachedStreet" type="Area2D" parent="Triggers"]
+position = Vector2(304, 640)
+collision_layer = 0
+collision_mask = 2
+script = ExtResource("5_trigger")
+trigger_id = "ch1_reached_street"
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Triggers/ReachedStreet"]
+shape = SubResource("RectangleShape2D_street")
+
+[node name="BackWithJamie" type="Area2D" parent="Triggers"]
+position = Vector2(152, 200)
+collision_layer = 0
+collision_mask = 2
+script = ExtResource("5_trigger")
+trigger_id = "ch1_back_with_jamie"
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Triggers/BackWithJamie"]
+shape = SubResource("RectangleShape2D_jamie")
+
+[node name="HUD" parent="." instance=ExtResource("6_hud")]

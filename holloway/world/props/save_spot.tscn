@@ -1,0 +1,37 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://world/props/save_spot.gd" id="1_save"]
+[ext_resource type="PackedScene" path="res://world/props/lamp.tscn" id="2_lamp"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_use"]
+size = Vector2(22, 18)
+
+[node name="SaveSpot" type="Area2D"]
+collision_layer = 8
+collision_mask = 0
+script = ExtResource("1_save")
+prompt = "Rest (save)"
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+position = Vector2(0, -4)
+shape = SubResource("RectangleShape2D_use")
+
+[node name="Crate" type="Polygon2D" parent="."]
+color = Color(0.36, 0.27, 0.19, 1)
+polygon = PackedVector2Array(-6, -8, 6, -8, 6, 0, -6, 0)
+
+[node name="Candle" type="Polygon2D" parent="."]
+color = Color(0.92, 0.88, 0.75, 1)
+polygon = PackedVector2Array(-1, -13, 1, -13, 1, -8, -1, -8)
+
+[node name="Flame" type="Polygon2D" parent="."]
+color = Color(1, 0.75, 0.3, 1)
+polygon = PackedVector2Array(0, -17, 1.5, -14, 0, -13, -1.5, -14)
+
+[node name="Glow" parent="." instance=ExtResource("2_lamp")]
+color = Color(1, 0.7, 0.4, 1)
+energy = 0.9
+radius = 64.0
+flicker = 0.12
+show_post = false
+light_height = 14.0

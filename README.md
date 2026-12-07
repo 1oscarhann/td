@@ -1,3 +1,5 @@
+> **Also in this repo:** [`holloway/`](holloway/), a Godot 4 top-down zombie game (see its README).
+
 # Neon Bastion
 
 A fast, juicy, "one more wave" tower defence game in a **single self-contained HTML file**: vanilla JS, canvas rendering, Web Audio synth sounds, no assets or libraries.

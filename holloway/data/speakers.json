@@ -1,0 +1,12 @@
+{
+	"_comment": "Speaker ids used by dialogue files. 'name' is what the caption shows and can be changed in-game with CaptionManager.set_speaker_name(id, name) (saved with the game). 'player' is a placeholder until the protagonist has a name.",
+	"default_color": "#e6e6e6",
+	"speakers": {
+		"player": { "name": "YOU", "color": "#e8e1cf" },
+		"jamie": { "name": "JAMIE", "color": "#8ec8ff" },
+		"holloway": { "name": "???", "color": "#e0574c" },
+		"rook": { "name": "???", "color": "#e3a548" },
+		"tash": { "name": "TASH", "color": "#c49cff" },
+		"cordon_voice": { "name": "???", "color": "#a3ad9c" }
+	}
+}

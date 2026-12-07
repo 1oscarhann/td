@@ -1,0 +1,4 @@
+# Godot 4 cache / import data (regenerated on open)
+.godot/
+# Half-written save temp files (saves themselves live in user://, not here)
+*.tmp

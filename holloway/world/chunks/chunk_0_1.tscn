@@ -1,0 +1,89 @@
+[gd_scene load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://world/chunk.gd" id="1_chunk"]
+[ext_resource type="TileSet" path="res://art/placeholder/tileset.tres" id="2_tiles"]
+[ext_resource type="Script" path="res://world/ground_layer.gd" id="3_ground"]
+[ext_resource type="PackedScene" path="res://world/props/lamp.tscn" id="lamp"]
+[ext_resource type="Script" path="res://world/props/zombie_spawn.gd" id="spawn"]
+[ext_resource type="PackedScene" path="res://world/props/area_gate.tscn" id="gate"]
+
+[node name="Street" type="Node2D"]
+y_sort_enabled = true
+script = ExtResource("1_chunk")
+layout = "X_________________________OO___X
+X______________________________X
+X______________________________X
+X______________________________X
+X------------------------------X
+X---------OOO------------------X
+X--OOO----OOO------------------X
+X--OOO-------------------------X
+X==--==--==--==--==--==--==--==X
+X--------------------OO--------X
+X--------------------OO--------X
+X------------------------------X
+X______________________________X
+X______________________________X
+XFFFFFFFFFFFFFFFF__FFFFFFFFFFFFX
+XggggggggggggggggggggggggggggggX
+XggggggggggggggggggggggggggggggX
+XgggggggOggggggggggggggggggggggX
+XggggggggggggggggggggggggggggggX
+XgggggggggggggggggggggggOggggggX
+XgggggggggggggOggggggggggggggggX
+XggggggggggggggggggggggggggggggX
+XFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFX
+                                
+                                
+                                
+                                
+                                
+                                
+                                
+                                
+                                "
+
+[node name="Ground" type="TileMapLayer" parent="." node_paths=PackedStringArray("solid_layer")]
+z_index = -10
+tile_set = ExtResource("2_tiles")
+script = ExtResource("3_ground")
+solid_layer = NodePath("../Walls")
+
+[node name="Walls" type="TileMapLayer" parent="."]
+z_index = -5
+tile_set = ExtResource("2_tiles")
+
+[node name="Props" type="Node2D" parent="."]
+y_sort_enabled = true
+
+[node name="LampByDoor" parent="Props" instance=ExtResource("lamp")]
+position = Vector2(216, 56)
+color = Color(1, 0.78, 0.45, 1)
+radius = 135.0
+
+[node name="DyingLamp" parent="Props" instance=ExtResource("lamp")]
+position = Vector2(424, 216)
+color = Color(1, 0.8, 0.5, 1)
+radius = 120.0
+flicker = 0.55
+
+[node name="OutskirtsBarricade" parent="Props" instance=ExtResource("gate")]
+position = Vector2(104, 112)
+area_id = "outskirts"
+
+[node name="Spawns" type="Node2D" parent="."]
+
+[node name="Z1" type="Marker2D" parent="Spawns"]
+position = Vector2(200, 136)
+script = ExtResource("spawn")
+start_state = &"Wander"
+
+[node name="Z2" type="Marker2D" parent="Spawns"]
+position = Vector2(408, 88)
+script = ExtResource("spawn")
+start_state = &"Idle"
+
+[node name="Z3" type="Marker2D" parent="Spawns"]
+position = Vector2(168, 296)
+script = ExtResource("spawn")
+start_state = &"Wander"

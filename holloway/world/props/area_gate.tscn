@@ -1,0 +1,22 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://world/props/area_gate.gd" id="1_gate"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_gate"]
+size = Vector2(12, 224)
+
+[node name="AreaGate" type="StaticBody2D"]
+collision_layer = 1
+collision_mask = 0
+script = ExtResource("1_gate")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+shape = SubResource("RectangleShape2D_gate")
+
+[node name="Planks" type="Polygon2D" parent="."]
+color = Color(0.4, 0.3, 0.2, 1)
+polygon = PackedVector2Array(-6, -112, 6, -112, 6, 112, -6, 112)
+
+[node name="Stripe" type="Polygon2D" parent="."]
+color = Color(0.7, 0.55, 0.2, 1)
+polygon = PackedVector2Array(-6, -40, 6, -52, 6, -44, -6, -32)
