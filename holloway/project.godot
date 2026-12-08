@@ -11,7 +11,7 @@ config_version=5
 [application]
 
 config/name="Holloway"
-config/description="2D top-down zombie game. Phase 1 vertical slice."
+config/description="2D top-down zombie game. Phase 2: cutscenes, Chapter 1 complete."
 run/main_scene="res://ui/main_menu.tscn"
 config/features=PackedStringArray("4.3", "GL Compatibility")
 config/icon="res://icon.svg"
@@ -22,6 +22,8 @@ Game="*res://autoload/game.gd"
 SaveManager="*res://autoload/save_manager.gd"
 CaptionManager="*res://autoload/caption_manager.gd"
 ChapterManager="*res://autoload/chapter_manager.gd"
+Audio="*res://autoload/audio.gd"
+ScreenFX="*res://autoload/screen_fx.gd"
 
 [display]
 

@@ -1,0 +1,12 @@
+{
+	"_comment": "Chapter 2 - ALONE. Placeholder opening until Chapter 2 is built.",
+	"conversations": {
+		"intro": [
+			{ "wait": 1.5 },
+			{ "speaker": "player", "text": "Jamie." },
+			{ "wait": 2.0 },
+			{ "speaker": "player", "text": "Holloway. Commander Holloway." },
+			{ "speaker": "player", "text": "I'm going to find you." }
+		]
+	}
+}

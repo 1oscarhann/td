@@ -1,8 +1,8 @@
 {
-	"_comment": "Lines reused across chapters. Jamie's last line is said in Ch1, repeated by Tash in Ch6 and flashed during the Ch7 cutscene, so it lives here ONCE and is pulled in with {\"include\": \"shared/jamie_last_line\"}. Write the real line here.",
+	"_comment": "Lines reused across chapters. Jamie's last line is said in Ch1, repeated word for word by Tash in Ch6 and flashed during the Ch7 cutscene, so it lives here ONCE and is pulled in with {\"include\": \"shared/jamie_last_line\"}. It is also one of Jamie's idle lines in Ch1, so the player may hear it before it matters. Change the text here and every use follows.",
 	"conversations": {
 		"jamie_last_line": [
-			{ "speaker": "jamie", "text": "TODO: Jamie's last line goes here." }
+			{ "speaker": "jamie", "text": "I'm not scared. I'm just cold." }
 		]
 	}
 }

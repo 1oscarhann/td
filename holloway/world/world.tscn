@@ -1,4 +1,4 @@
-[gd_scene load_steps=7 format=3]
+[gd_scene load_steps=8 format=3]
 
 [ext_resource type="Script" path="res://world/world.gd" id="1_world"]
 [ext_resource type="Script" path="res://world/chunk_streamer.gd" id="2_streamer"]
@@ -12,6 +12,9 @@ size = Vector2(384, 128)
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_jamie"]
 size = Vector2(160, 140)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_found"]
+size = Vector2(240, 72)
 
 [node name="World" type="Node2D"]
 y_sort_enabled = true
@@ -37,6 +40,9 @@ position = Vector2(88, 168)
 [node name="ch1_start" type="Marker2D" parent="Spawns"]
 position = Vector2(88, 168)
 
+[node name="ch2_start" type="Marker2D" parent="Spawns"]
+position = Vector2(272, 586)
+
 [node name="ObjectiveTargets" type="Node2D" parent="."]
 
 [node name="CheckStreet" type="Marker2D" parent="ObjectiveTargets"]
@@ -48,6 +54,11 @@ objective_id = "check_street"
 position = Vector2(168, 212)
 script = ExtResource("4_target")
 objective_id = "back_to_jamie"
+
+[node name="FindJamie" type="Marker2D" parent="ObjectiveTargets"]
+position = Vector2(296, 600)
+script = ExtResource("4_target")
+objective_id = "find_jamie"
 
 [node name="Triggers" type="Node2D" parent="."]
 
@@ -70,5 +81,15 @@ trigger_id = "ch1_back_with_jamie"
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Triggers/BackWithJamie"]
 shape = SubResource("RectangleShape2D_jamie")
+
+[node name="FoundJamie" type="Area2D" parent="Triggers"]
+position = Vector2(300, 556)
+collision_layer = 0
+collision_mask = 2
+script = ExtResource("5_trigger")
+trigger_id = "ch1_found_jamie"
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Triggers/FoundJamie"]
+shape = SubResource("RectangleShape2D_found")
 
 [node name="HUD" parent="." instance=ExtResource("6_hud")]

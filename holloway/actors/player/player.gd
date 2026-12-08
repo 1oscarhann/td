@@ -9,6 +9,8 @@ signal died
 signal move_mode_changed(mode: int)
 ## Every footstep/attack noise, for the HUD noise meter.
 signal noise_made(radius: float)
+## A cutscene-driven walk_path() reached its end.
+signal path_finished
 
 enum MoveMode { WALK, SNEAK, SPRINT }
 
@@ -52,6 +54,7 @@ var _step_timer := 0.0
 var _cooldown_timer := 0.0
 var _windup_timer := -1.0  # >= 0 while an attack is winding up
 var _invuln_timer := 0.0
+var _script_path: ScriptedPath  # set while a cutscene walks us somewhere
 
 @onready var visual: PlayerVisual = $Visual
 @onready var interact_area: Area2D = $InteractArea
@@ -66,9 +69,15 @@ func _ready() -> void:
 func _physics_process(delta: float) -> void:
 	_tick_timers(delta)
 	var input_dir := Vector2.ZERO
-	if can_act():
+	var speed := _speed_for(move_mode)
+	if _script_path:
+		# A cutscene is walking us: same movement code, scripted direction.
+		input_dir = _follow_script_path(delta)
+		speed = _script_path.speed if _script_path else 0.0
+	elif can_act():
 		input_dir = Input.get_vector("move_left", "move_right", "move_up", "move_down")
 		_update_move_mode()
+		speed = _speed_for(move_mode)
 		if Input.is_action_just_pressed("attack"):
 			_start_attack()
 		if Input.is_action_just_pressed("interact"):
@@ -78,7 +87,7 @@ func _physics_process(delta: float) -> void:
 	if input_dir != Vector2.ZERO:
 		# Snap facing to 8 directions (handy for 8-way sprites later).
 		facing = Vector2.RIGHT.rotated(snappedf(input_dir.angle(), PI / 4.0))
-	_move(input_dir, delta)
+	_move(input_dir, speed, delta)
 	_footsteps(delta)
 	visual.update_visual(facing, velocity, move_mode == MoveMode.SNEAK)
 
@@ -89,13 +98,49 @@ func can_act() -> bool:
 
 # --- Movement ---------------------------------------------------------------
 
-func _move(input_dir: Vector2, delta: float) -> void:
-	var speed := _speed_for(move_mode)
+func _move(input_dir: Vector2, speed: float, delta: float) -> void:
 	if _windup_timer >= 0.0:
 		speed *= 0.4  # commit to the swing a little
 	var rate := acceleration if input_dir != Vector2.ZERO else friction
 	velocity = velocity.move_toward(input_dir * speed, rate * delta)
 	move_and_slide()
+
+
+# --- Cutscene control ---------------------------------------------------------
+# Cutscenes puppet the player through these (see Cutscene.move_actor & co).
+
+func walk_path(points: PackedVector2Array, speed: float) -> void:
+	_script_path = ScriptedPath.new(points, speed, global_position)
+
+
+func is_walking() -> bool:
+	return _script_path != null
+
+
+func stop_walking() -> void:
+	_script_path = null
+
+
+func face_direction(dir: Vector2) -> void:
+	if dir != Vector2.ZERO:
+		facing = Vector2.RIGHT.rotated(snappedf(dir.angle(), PI / 4.0))
+
+
+## The swing animation + sound, without hitting anything (scripted kills).
+func play_attack_animation() -> void:
+	visual.play_attack(facing)
+	Audio.play("swing", -6.0)
+
+
+func _follow_script_path(delta: float) -> Vector2:
+	var dir := _script_path.step(global_position, delta)
+	if _script_path.timed_out():
+		global_position = _script_path.final_point()
+		dir = Vector2.ZERO
+	if dir == Vector2.ZERO:
+		_script_path = null
+		path_finished.emit()
+	return dir
 
 
 func _update_move_mode() -> void:
@@ -161,6 +206,7 @@ func _start_attack() -> void:
 	_cooldown_timer = attack_cooldown
 	_windup_timer = attack_windup
 	visual.play_attack(facing)
+	Audio.play("swing", -8.0, &"SFX", randf_range(0.9, 1.1))
 	make_noise(attack_noise)
 
 
@@ -197,6 +243,7 @@ func take_damage(amount: int, from_position: Vector2) -> void:
 	velocity += (global_position - from_position).normalized() * 160.0
 	camera.add_trauma(0.5)
 	visual.flash_hurt()
+	Audio.play("hit", -2.0, &"SFX", 0.8)
 	health_changed.emit(health, max_health)
 	if health == 0:
 		_die()

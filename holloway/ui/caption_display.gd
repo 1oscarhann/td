@@ -27,6 +27,17 @@ func show_line(speaker_name: String, line: String, color: Color, color_whole_lin
 	_fade_to(1.0)
 
 
+## Shows a line at full strength instantly, holds it, then fades it fast.
+func flash_line(speaker_name: String, line: String, color: Color, color_whole_line: bool, duration: float) -> void:
+	show_line(speaker_name, line, color, color_whole_line)
+	if _tween:
+		_tween.kill()
+	_text.modulate.a = 1.0
+	_tween = create_tween()
+	_tween.tween_interval(duration)
+	_tween.tween_property(_text, "modulate:a", 0.0, 0.3)
+
+
 ## Fades the current line out. Waits on a timer rather than the tween, so a
 ## killed tween can never leave the caller stuck.
 func hide_line() -> void:

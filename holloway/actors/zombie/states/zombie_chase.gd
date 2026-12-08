@@ -9,6 +9,8 @@ var _notice := 0.0
 
 func enter(msg: Dictionary) -> void:
 	_notice = NOTICE_TIME if msg.get("notice", false) else 0.0
+	if msg.get("notice", false):
+		Audio.play_at("zombie_groan", zombie.global_position, -4.0, randf_range(0.85, 1.1))
 
 
 func physics_update(delta: float) -> void:

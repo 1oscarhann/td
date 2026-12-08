@@ -42,6 +42,10 @@ const WORLD_MASK := 1
 var start_state: StringName = &""
 ## Stable id for saving ("chunk_0_1/Z1"). Empty for zombies not spawned by a chunk.
 var spawn_id := ""
+## Frozen zombies stand still and ignore everything (cutscenes). While
+## Game.cinematic is on, every zombie is frozen automatically; cutscenes
+## "release" the ones they want to act.
+var frozen := false
 
 var health := 3
 var dead := false
@@ -69,10 +73,16 @@ func _ready() -> void:
 	# change which state it starts in here.
 	if start_state != &"" and fsm.states.has(start_state):
 		fsm.initial_state = fsm.states[start_state]
+	Game.cinematic_changed.connect(set_frozen)
+	if Game.cinematic:
+		set_frozen(true)
 
 
 func _physics_process(delta: float) -> void:
 	if dead:
+		return
+	if frozen:
+		visual.update_visual(facing, velocity)
 		return
 	if not is_instance_valid(player):
 		player = get_tree().get_first_node_in_group("player") as Player
@@ -110,7 +120,7 @@ func has_line_of_sight(point: Vector2) -> bool:
 
 ## Called by NoiseBus for every noise in the world.
 func hear_noise(origin: Vector2, radius: float, source: Node) -> void:
-	if dead or source == self:
+	if dead or frozen or source == self:
 		return
 	var reach := radius
 	if not has_line_of_sight(origin):
@@ -196,6 +206,7 @@ func take_hit(damage: int, from_position: Vector2, knockback: float) -> void:
 		return
 	health -= damage
 	visual.flash_hit()
+	Audio.play_at("hit", global_position, -2.0, randf_range(0.9, 1.1))
 	last_known_player_pos = from_position
 	time_since_contact = 0.0
 	if health <= 0:
@@ -218,6 +229,27 @@ func die() -> void:
 	if spawn_id != "":
 		Game.set_object_state(spawn_id, "dead", true)
 	died.emit(self)
+
+
+func set_frozen(on: bool) -> void:
+	if dead:
+		return
+	frozen = on
+	fsm.set_physics_process(not on)
+	if on:
+		velocity = Vector2.ZERO
+		visual.set_telegraph(false)
+
+
+## Points the zombie straight at the player (cutscene release, scripted ambushes).
+func hunt_player() -> void:
+	set_frozen(false)
+	if not is_instance_valid(player):
+		player = get_tree().get_first_node_in_group("player") as Player
+	if player:
+		last_known_player_pos = player.global_position
+		time_since_contact = 0.0
+	fsm.transition_to(&"Chase", {"notice": true})
 
 
 ## True while actively hunting (used e.g. to block saving at safe spots).

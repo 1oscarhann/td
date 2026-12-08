@@ -1,0 +1,97 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://cutscenes/cutscene.gd" id="1_cutscene"]
+
+[sub_resource type="Animation" id="Animation_main"]
+resource_name = "main"
+length = 2.6
+tracks/0/type = "method"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath(".")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.01, 0.02, 0.03, 0.04, 0.3, 0.4, 0.5, 0.55, 1.1, 1.2, 1.3),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1),
+"values": [{
+"args": ["player", "PlayerWake"],
+"method": &"place_actor"
+}, {
+"args": ["jamie", "JamieWake"],
+"method": &"place_actor"
+}, {
+"args": ["jamie", "set_pose", ["stand"]],
+"method": &"actor_call"
+}, {
+"args": ["jamie", "player"],
+"method": &"face_actor"
+}, {
+"args": ["player", "jamie"],
+"method": &"face_actor"
+}, {
+"args": ["chapter_01/jamie_wakes"],
+"method": &"play_conversation"
+}, {
+"args": [],
+"method": &"hold_for_captions"
+}, {
+"args": ["jamie", "R1"],
+"method": &"face_actor"
+}, {
+"args": ["jamie", ["R1", "R2", "R3", "R4", "R5", "R6", "JamieStreet"], 105.0, false],
+"method": &"move_actor_path"
+}, {
+"args": ["player", "R2"],
+"method": &"face_actor"
+}, {
+"args": ["chapter_01/jamie_runs"],
+"method": &"play_conversation"
+}, {
+"args": [],
+"method": &"hold_for_captions"
+}]
+}
+
+[sub_resource type="AnimationLibrary" id="AnimationLibrary_main"]
+_data = {
+&"main": SubResource("Animation_main")
+}
+
+[node name="Ch1JamieRuns" type="Node2D"]
+y_sort_enabled = true
+script = ExtResource("1_cutscene")
+
+[node name="Markers" type="Node2D" parent="."]
+
+[node name="PlayerWake" type="Marker2D" parent="Markers"]
+position = Vector2(88, 168)
+
+[node name="JamieWake" type="Marker2D" parent="Markers"]
+position = Vector2(112, 170)
+
+[node name="R1" type="Marker2D" parent="Markers"]
+position = Vector2(150, 268)
+
+[node name="R2" type="Marker2D" parent="Markers"]
+position = Vector2(112, 302)
+
+[node name="R3" type="Marker2D" parent="Markers"]
+position = Vector2(112, 404)
+
+[node name="R4" type="Marker2D" parent="Markers"]
+position = Vector2(250, 410)
+
+[node name="R5" type="Marker2D" parent="Markers"]
+position = Vector2(256, 470)
+
+[node name="R6" type="Marker2D" parent="Markers"]
+position = Vector2(256, 530)
+
+[node name="JamieStreet" type="Marker2D" parent="Markers"]
+position = Vector2(296, 600)
+
+[node name="AnimationPlayer" type="AnimationPlayer" parent="."]
+libraries = {
+&"": SubResource("AnimationLibrary_main")
+}

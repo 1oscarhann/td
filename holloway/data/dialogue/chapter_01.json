@@ -1,5 +1,5 @@
 {
-	"_comment": "Chapter 1 - JAMIE. Speaker ids live in data/speakers.json. Entry types: {speaker,text[,duration]}, {wait}, {rename,to}, {include}.",
+	"_comment": "Chapter 1 - JAMIE. Speaker ids live in data/speakers.json. Entry types: {speaker,text[,duration]}, {wait}, {rename,to}, {include}. Cutscene timelines (res://cutscenes/ch1_*.tscn) play these by id and hold until they finish.",
 	"conversations": {
 		"intro": [
 			{ "wait": 0.8 },
@@ -29,8 +29,54 @@
 			{ "speaker": "jamie", "text": "Promise you'll wake me?" },
 			{ "speaker": "player", "text": "Promise." }
 		],
+		"jamie_wakes": [
+			{ "wait": 0.5 },
+			{ "speaker": "jamie", "text": "Wake up. WAKE UP." },
+			{ "speaker": "player", "text": "Jamie...? What time is it?" },
+			{ "speaker": "jamie", "text": "You said you'd wake me. You promised." },
+			{ "speaker": "jamie", "text": "There was a truck! Soldiers! They drove right past the window!" },
+			{ "speaker": "player", "text": "Okay. Okay, slow down." },
+			{ "speaker": "jamie", "text": "If we're quick they'll see us!" }
+		],
+		"jamie_runs": [
+			{ "speaker": "player", "text": "Jamie, WAIT!" }
+		],
+		"scratch_street": [
+			{ "speaker": "player", "text": "Jamie! Get back here!" },
+			{ "speaker": "jamie", "text": "They went that way! They'll come back, I know they will!" },
+			{ "speaker": "player", "text": "Inside. Now." }
+		],
+		"scratch_ambush": [
+			{ "speaker": "player", "text": "Jamie. Don't move." },
+			{ "speaker": "jamie", "text": "What?" }
+		],
+		"scratch_grabbed": [
+			{ "speaker": "jamie", "text": "GET IT OFF ME!", "duration": 1.6 }
+		],
+		"holloway_scratched": [
+			{ "wait": 0.6 },
+			{ "speaker": "jamie", "text": "It scratched me." },
+			{ "speaker": "player", "text": "Let me see." },
+			{ "speaker": "jamie", "text": "It's nothing. It's barely even bleeding." },
+			{ "speaker": "player", "text": "Yeah. It's nothing. You're fine." }
+		],
+		"holloway_arrives": [
+			{ "speaker": "holloway", "text": "Step away from the boy." },
+			{ "speaker": "player", "text": "We were coming to you. We were coming to find you!" },
+			{ "speaker": "soldier", "text": "Left arm, Commander Holloway. It's fresh." },
+			{ "rename": "holloway", "to": "HOLLOWAY" },
+			{ "speaker": "holloway", "text": "How long ago?" },
+			{ "speaker": "player", "text": "It's a scratch! It's just a scratch!" },
+			{ "speaker": "holloway", "text": "Then you already know." },
+			{ "wait": 1.0 },
+			{ "include": "shared/jamie_last_line" }
+		],
+		"holloway_leaves": [
+			{ "wait": 2.5 },
+			{ "speaker": "holloway", "text": "Curfew is at dark." }
+		],
 		"jamie_idle_1": [
-			{ "speaker": "jamie", "text": "I'm not scared. I'm just cold." }
+			{ "include": "shared/jamie_last_line" }
 		],
 		"jamie_idle_2": [
 			{ "speaker": "jamie", "text": "Can we leave the lamp on? Just a bit?" }

@@ -4,15 +4,19 @@ extends Node
 ## - a full-screen fader used by scene changes and death
 ## - new game / scene switching
 ## - persistent per-object world state (e.g. which zombies are dead)
+## - the "cinematic" flag (cutscenes: HUD hidden, zombies frozen)
 ## - debug keys (debug builds only)
 
 signal input_lock_changed(locked: bool)
 signal debug_toggled(enabled: bool)
 ## System messages ("Progress saved"). Captions are for speech only.
 signal notification_posted(text: String)
+## Cutscene mode on/off. The HUD hides and every zombie freezes while on.
+signal cinematic_changed(on: bool)
 
 const MAIN_MENU := "res://ui/main_menu.tscn"
 const WORLD := "res://world/world.tscn"
+const DEBUG_CUTSCENE := "res://cutscenes/test_snap.tscn"
 
 ## CanvasLayer order: HUD 10 < fader 90 < captions 95 < title card 100.
 ## Captions sit above the fader so lines can play over a black screen.
@@ -24,6 +28,7 @@ var loading_from_save := false
 ## Per-object persistent state, keyed by a stable id, e.g.
 ## {"chunk_0_1/Z1": {"dead": true}}. Saved with the game.
 var world_state: Dictionary = {}
+var cinematic := false
 
 var _input_locks: Dictionary = {}  # reason (String) -> true. Used as a set.
 var _fader: ColorRect
@@ -59,6 +64,12 @@ func is_input_locked() -> bool:
 func clear_input_locks() -> void:
 	_input_locks.clear()
 	input_lock_changed.emit(false)
+
+
+func set_cinematic(on: bool) -> void:
+	if on != cinematic:
+		cinematic = on
+		cinematic_changed.emit(on)
 
 
 # --- Fader ------------------------------------------------------------------
@@ -134,6 +145,10 @@ func change_scene(path: String) -> void:
 	# (CaptionManager.clear() tells any waiting scripts their lines were cut.)
 	CaptionManager.clear()
 	clear_input_locks()
+	set_cinematic(false)
+	# A cutscene cut short (death, load) must not leave the screen grey or the world muted.
+	ScreenFX.reset()
+	Audio.reset()
 	get_tree().paused = false
 	get_tree().change_scene_to_file(path)
 	# change_scene_to_file is deferred: give the new scene a couple of frames to enter the tree.
@@ -188,7 +203,8 @@ func load_save_data(data: Dictionary) -> void:
 
 
 # --- Debug keys (debug builds only) ----------------------------------------
-# F2 caption test | F3 debug overlay | F5 quick save | F7 loud noise | F9 load latest
+# F2 caption test | F3 debug overlay | F4 Ch7 "snap" effect demo | F5 quick save
+# F7 loud noise | F9 load latest
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not OS.is_debug_build():
@@ -204,6 +220,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		KEY_F2:
 			if is_in_world():
 				CaptionManager.play("test/caption_test")
+		KEY_F4:
+			var world := get_tree().get_first_node_in_group("world")
+			if world and not world.is_cutscene_playing() and not is_input_locked():
+				world.play_cutscene(DEBUG_CUTSCENE)
 		KEY_F5:
 			if is_in_world() and SaveManager.save_game(SaveManager.MANUAL):
 				notify("Quick-saved (debug)")

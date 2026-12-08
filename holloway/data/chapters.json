@@ -11,10 +11,21 @@
 			"objectives": [
 				{ "id": "check_street", "text": "Check the street" },
 				{ "id": "back_to_jamie", "text": "Get back to Jamie" },
-				{ "id": "explore", "text": "End of Phase 1 slice. Explore.", "marker": false }
+				{ "id": "find_jamie", "text": "Go after Jamie" },
+				{ "id": "kill_ambusher", "text": "Get it off him!" }
 			]
 		},
-		{ "id": "alone", "number": 2, "title": "ALONE", "script": "", "spawn": "", "unlocks": [], "objectives": [] },
+		{
+			"id": "alone",
+			"number": 2,
+			"title": "ALONE",
+			"script": "res://chapters/chapter_02_alone.gd",
+			"spawn": "ch2_start",
+			"unlocks": ["outskirts"],
+			"objectives": [
+				{ "id": "explore", "text": "End of Phase 2. Explore.", "marker": false }
+			]
+		},
 		{ "id": "cordon", "number": 3, "title": "THE CORDON", "script": "", "spawn": "", "unlocks": [], "objectives": [] },
 		{ "id": "free_roads", "number": 4, "title": "THE FREE ROADS", "script": "", "spawn": "", "unlocks": [], "objectives": [] },
 		{ "id": "tash", "number": 5, "title": "TASH", "script": "", "spawn": "", "unlocks": [], "objectives": [] },

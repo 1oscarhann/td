@@ -1,0 +1,133 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://cutscenes/cutscene.gd" id="1_cutscene"]
+
+[sub_resource type="Animation" id="Animation_main"]
+resource_name = "main"
+length = 3.6
+tracks/0/type = "method"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath(".")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.01, 0.02, 0.03, 0.04, 0.05, 0.06, 0.07, 0.3, 0.4, 1.5, 1.6, 1.7, 1.75, 2.2, 2.4, 2.5, 2.6, 2.7, 2.8, 2.81, 2.82, 2.83, 2.9, 3, 3.1),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1),
+"values": [{
+"args": ["player", "PlayerStart"],
+"method": &"place_actor"
+}, {
+"args": ["player", "JamieStreet"],
+"method": &"face_actor"
+}, {
+"args": ["jamie", "JamieStreet"],
+"method": &"place_actor"
+}, {
+"args": ["jamie", "set_pose", ["stand"]],
+"method": &"actor_call"
+}, {
+"args": ["jamie", "set_talk_enabled", [false]],
+"method": &"actor_call"
+}, {
+"args": ["jamie", "LookEast"],
+"method": &"face_actor"
+}, {
+"args": ["Ambusher", "ZombieHide"],
+"method": &"spawn_zombie"
+}, {
+"args": ["Ambusher", "JamieStreet"],
+"method": &"face_actor"
+}, {
+"args": ["player", "PlayerStep", 50.0, false],
+"method": &"move_actor"
+}, {
+"args": ["chapter_01/scratch_street"],
+"method": &"play_conversation"
+}, {
+"args": ["jamie", "player"],
+"method": &"face_actor"
+}, {
+"args": [],
+"method": &"hold_for_captions"
+}, {
+"args": ["Ambusher", "ZombieCreep", 22.0, false],
+"method": &"move_actor"
+}, {
+"args": ["zombie_groan", "Ambusher", -6.0],
+"method": &"sfx_at"
+}, {
+"args": ["player", "Ambusher"],
+"method": &"face_actor"
+}, {
+"args": ["chapter_01/scratch_ambush"],
+"method": &"play_conversation"
+}, {
+"args": [],
+"method": &"hold_for_captions"
+}, {
+"args": ["jamie", "Ambusher"],
+"method": &"face_actor"
+}, {
+"args": ["Ambusher", "ZombieGrab", 95.0, true],
+"method": &"move_actor"
+}, {
+"args": ["hit", 0.0],
+"method": &"sfx"
+}, {
+"args": [0.45],
+"method": &"kick"
+}, {
+"args": ["jamie", "flash_hurt"],
+"method": &"actor_call"
+}, {
+"args": ["jamie", "set_pose", ["down"]],
+"method": &"actor_call"
+}, {
+"args": ["chapter_01/scratch_grabbed"],
+"method": &"play_conversation"
+}, {
+"args": [],
+"method": &"hold_for_captions"
+}, {
+"args": ["Ambusher"],
+"method": &"release_zombie"
+}]
+}
+
+[sub_resource type="AnimationLibrary" id="AnimationLibrary_main"]
+_data = {
+&"main": SubResource("Animation_main")
+}
+
+[node name="Ch1Scratch" type="Node2D"]
+y_sort_enabled = true
+script = ExtResource("1_cutscene")
+
+[node name="Markers" type="Node2D" parent="."]
+
+[node name="PlayerStart" type="Marker2D" parent="Markers"]
+position = Vector2(256, 536)
+
+[node name="PlayerStep" type="Marker2D" parent="Markers"]
+position = Vector2(264, 556)
+
+[node name="JamieStreet" type="Marker2D" parent="Markers"]
+position = Vector2(296, 600)
+
+[node name="LookEast" type="Marker2D" parent="Markers"]
+position = Vector2(500, 600)
+
+[node name="ZombieHide" type="Marker2D" parent="Markers"]
+position = Vector2(182, 640)
+
+[node name="ZombieCreep" type="Marker2D" parent="Markers"]
+position = Vector2(238, 622)
+
+[node name="ZombieGrab" type="Marker2D" parent="Markers"]
+position = Vector2(284, 606)
+
+[node name="AnimationPlayer" type="AnimationPlayer" parent="."]
+libraries = {
+&"": SubResource("AnimationLibrary_main")
+}

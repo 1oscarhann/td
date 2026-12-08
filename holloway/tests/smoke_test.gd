@@ -1,5 +1,5 @@
 extends Node
-## Automated Phase 1 smoke test. Plays the slice with simulated input and
+## Automated smoke test (Phase 1 systems + the Phase 2 Chapter 1 story). Plays the slice with simulated input and
 ## checks each system. Run headless (fast, fixed timestep):
 ##   godot --headless --path . --fixed-fps 60 res://tests/smoke_test.tscn
 ## Exit code 0 = all passed. WARNING: deletes your saves in user://saves/.
@@ -116,12 +116,100 @@ func _run() -> void:
 		ids.append(zz.spawn_id)
 	_check(not target_id in ids, "dead zombie did not respawn (alive: %s)" % [ids])
 
-	_log("--- Back to Jamie -> end of slice, area unlock")
-	_check(not ChapterManager.is_area_unlocked("outskirts"), "outskirts locked before the end")
+	_log("--- Back to Jamie -> the promise -> time skip")
+	_check(not ChapterManager.is_area_unlocked("outskirts"), "outskirts locked in chapter 1")
 	world.teleport_player(Vector2(150, 230))
-	await _until(func() -> bool: return ChapterManager.current_objective_id == "explore", 40.0)
-	_check(ChapterManager.current_objective_id == "explore", "objective -> explore")
-	_check(ChapterManager.is_area_unlocked("outskirts"), "outskirts unlocked")
+	await _until(func() -> bool: return ChapterManager.has_flag("ch1_time_skip"), 60.0)
+	_check(ChapterManager.has_flag("ch1_time_skip"), "promise -> time skip")
+	var street_alive := 0
+	for zz in get_tree().get_nodes_in_group("zombies"):
+		if not zz.is_queued_for_deletion() and str(zz.spawn_id).begins_with("chunk_0_1/"):
+			street_alive += 1
+	_check(street_alive == 0, "street cleared overnight (%d left)" % street_alive)
+	_check(SaveManager.read_save("autosave")["chapter"]["flags"].has("ch1_time_skip"), "checkpoint saved at the time skip")
+
+	_log("--- Cutscene: Jamie wakes you and runs")
+	await _until(func() -> bool: return world.is_cutscene_playing(), 20.0)
+	_check(world.is_cutscene_playing(), "jamie-runs cutscene started")
+	_check(Game.is_input_locked() and Game.cinematic, "cutscene locks input + cinematic mode")
+	_check(not world.get_node("HUD").visible, "HUD hidden during cutscene")
+	await _frames(60)
+	_check(ScreenFX.letterbox > 0.9, "letterbox bars in")
+	await _until(func() -> bool: return ChapterManager.current_objective_id == "find_jamie", 60.0)
+	_check(ChapterManager.current_objective_id == "find_jamie", "objective -> find_jamie")
+	_check(not Game.is_input_locked() and not Game.cinematic, "control handed back after cutscene")
+	var jamie: Npc = _actor("jamie")
+	await _until(func() -> bool: return not jamie.is_walking(), 15.0)
+	print("    jamie at %v" % jamie.global_position.round())
+	_check(jamie.global_position.distance_to(Vector2(296, 600)) < 6.0, "Jamie ran out to the street")
+	_check(Game.get_object_state("jamie", "position") != null, "Jamie's position remembered")
+
+	_log("--- Cutscene: the ambush")
+	world.teleport_player(Vector2(256, 540))
+	await _until(func() -> bool: return ChapterManager.current_objective_id == "kill_ambusher", 40.0)
+	_check(ChapterManager.current_objective_id == "kill_ambusher", "objective -> kill_ambusher")
+	_check(SaveManager.read_save("autosave")["chapter"]["objective"] == "find_jamie", "checkpoint saved before the ambush")
+	var ambusher := world.actors.get_node_or_null("Ambusher") as Zombie
+	_check(ambusher != null and not ambusher.frozen, "ambusher released after the cutscene")
+	if ambusher:
+		print("    ambusher state: %s" % ambusher.fsm.current_name())
+	_check(jamie.pose == "down", "Jamie is down")
+
+	_log("--- Dying in the ambush reloads the checkpoint at the door")
+	var ambush_world := world.get_instance_id()
+	player._invuln_timer = 0.0
+	player.take_damage(1000, player.global_position + Vector2.RIGHT)
+	await _until_new_world(ambush_world, 20.0)
+	world = get_tree().current_scene
+	player = world.player
+	_check(ChapterManager.current_index == 0 and ChapterManager.has_flag("ch1_jamie_ran"), "reloaded mid-chapter, not from the start")
+	await _until(func() -> bool: return ChapterManager.current_objective_id == "kill_ambusher", 40.0)
+	_check(ChapterManager.current_objective_id == "kill_ambusher", "ambush replayed after reload")
+	jamie = _actor("jamie")
+	ambusher = world.actors.get_node_or_null("Ambusher") as Zombie
+	_check(ambusher != null and jamie != null, "fresh ambusher + Jamie after reload")
+	player._invuln_timer = 9999.0
+	for i in 20:
+		if ambusher == null or ambusher.dead:
+			break
+		if player.global_position.distance_to(ambusher.global_position) > 18.0:
+			world.teleport_player(ambusher.global_position + Vector2(-14, 0))
+		player.facing = player.global_position.direction_to(ambusher.global_position)
+		player._start_attack()
+		await _frames(30)
+	_check(ambusher != null and ambusher.dead, "ambusher killed")
+	player._invuln_timer = 0.0
+
+	_log("--- Cutscene: Holloway")
+	await _until(func() -> bool: return ScreenFX.greyscale > 0.5, 120.0)
+	_check(ScreenFX.greyscale > 0.5, "the shot: colour drained")
+	await _frames(10)  # the drop takes a few frames to bottom out
+	_check(Audio.get_bus_db(&"World") < -20.0, "the shot: world audio dropped (%.1f dB)" % Audio.get_bus_db(&"World"))
+	_check(jamie.pose == "dead", "Jamie is dead")
+	_check(Game.get_object_state("jamie", "pose") == "dead", "Jamie's death remembered")
+	_check(CaptionManager.get_speaker("holloway")["name"] == "HOLLOWAY", "Holloway named mid-conversation")
+
+	_log("--- Chapter 2")
+	await _until(func() -> bool: return ChapterManager.current_index == 1, 90.0)
+	_check(ChapterManager.current_index == 1, "rolled into chapter 2")
+	_check(Game.is_input_locked(), "title card up")
+	_check(ScreenFX.greyscale == 0.0 and Audio.get_bus_db(&"World") == 0.0, "screen + audio reset for chapter 2")
+	_check(ChapterManager.is_area_unlocked("outskirts"), "chapter 2 unlocked the outskirts")
+	await _until(func() -> bool: return ChapterManager.current_objective_id == "explore", 60.0)
+	_check(ChapterManager.current_objective_id == "explore", "chapter 2 intro -> objective explore")
+	_check(is_instance_valid(jamie) and jamie.pose == "dead", "Jamie's body still in the street")
+	_check(int(SaveManager.read_save("autosave")["chapter"]["index"]) == 1, "autosave at chapter 2 start")
+	_check(not Game.is_input_locked() and not Game.cinematic and world.get_node("HUD").visible, "control back in chapter 2")
+
+	_log("--- Debug cutscene (Ch7 snap effect)")
+	world.play_cutscene("res://cutscenes/test_snap.tscn")
+	await _until(func() -> bool: return ScreenFX.greyscale > 0.9, 20.0)
+	_check(ScreenFX.greyscale > 0.9, "snap: colour drained to grey")
+	_check(Audio.get_bus_db(&"World") < -30.0, "snap: world audio gone")
+	await _until(func() -> bool: return not world.is_cutscene_playing(), 30.0)
+	await _frames(90)  # the restore tweens take 1s
+	_check(ScreenFX.greyscale < 0.01 and absf(Audio.get_bus_db(&"World")) < 0.5, "snap: everything restored after")
+	_check(not Game.is_input_locked() and not Game.cinematic, "snap: control back")
 
 	_log("--- Death reloads the latest save")
 	player.take_damage(1000, player.global_position + Vector2.RIGHT)
@@ -131,6 +219,9 @@ func _run() -> void:
 	await _frames(30)
 	_check(get_tree().current_scene.get_instance_id() != dead_world_id, "world reloaded after death")
 	_check(not get_tree().current_scene.player.is_dead, "player alive after reload")
+	_check(ChapterManager.current_index == 1, "reloaded into chapter 2")
+	var reloaded_jamie: Npc = _actor("jamie")
+	_check(reloaded_jamie != null and reloaded_jamie.pose == "dead", "Jamie still dead after reload")
 
 	_log("=== %s (%d failures)" % ["PASS" if _failures == 0 else "FAIL", _failures])
 	for slot in SaveManager.SLOTS:
@@ -139,6 +230,13 @@ func _run() -> void:
 
 
 # --- helpers ----------------------------------------------------------------
+
+func _actor(actor_id: String) -> Node:
+	for node in get_tree().get_nodes_in_group("actors"):
+		if node.get("actor_id") == actor_id:
+			return node
+	return null
+
 
 func _walk_to(player: Player, point: Vector2, tolerance: float) -> void:
 	var dirs := {"move_left": Vector2.LEFT, "move_right": Vector2.RIGHT, "move_up": Vector2.UP, "move_down": Vector2.DOWN}

@@ -1,0 +1,141 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://cutscenes/cutscene.gd" id="1_cutscene"]
+[ext_resource type="PackedScene" path="res://actors/npc/holloway.tscn" id="2_holloway"]
+
+[sub_resource type="Animation" id="Animation_main"]
+resource_name = "main"
+length = 9
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath(".:shake")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 4, 6.2, 6.6),
+"transitions": PackedFloat32Array(1, 2, 1, 1),
+"update": 0,
+"values": [0.0, 0.6, 0.6, 0.0]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath(".:world_volume_db")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0, 3, 8.5),
+"transitions": PackedFloat32Array(1, 0.5, 1),
+"update": 0,
+"values": [0.0, -40.0, -40.0]
+}
+tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath(".:greyscale")
+tracks/2/interp = 1
+tracks/2/loop_wrap = true
+tracks/2/keys = {
+"times": PackedFloat32Array(0, 2, 5),
+"transitions": PackedFloat32Array(1, 1, 0.5),
+"update": 0,
+"values": [0.0, 0.0, 1.0]
+}
+tracks/3/type = "value"
+tracks/3/imported = false
+tracks/3/enabled = true
+tracks/3/path = NodePath(".:vignette")
+tracks/3/interp = 1
+tracks/3/loop_wrap = true
+tracks/3/keys = {
+"times": PackedFloat32Array(0, 3, 5),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 0,
+"values": [0.0, 0.0, 0.9]
+}
+tracks/4/type = "method"
+tracks/4/imported = false
+tracks/4/enabled = true
+tracks/4/path = NodePath(".")
+tracks/4/interp = 1
+tracks/4/loop_wrap = true
+tracks/4/keys = {
+"times": PackedFloat32Array(0, 0.01, 0.05, 0.1, 2, 2.01, 2.3, 4.5, 4.6, 4.62, 4.64, 4.66, 5.1, 5.12, 5.14, 5.16, 5.4),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1),
+"values": [{
+"args": ["Holloway", "player"],
+"method": &"face_actor"
+}, {
+"args": ["player", "Holloway"],
+"method": &"face_actor"
+}, {
+"args": ["heartbeat", "heartbeat", -14.0, "Cutscene"],
+"method": &"start_loop"
+}, {
+"args": ["heartbeat", -2.0, 4.0],
+"method": &"fade_loop"
+}, {
+"args": ["gunshot", -2.0, "Echo"],
+"method": &"sfx"
+}, {
+"args": [0.4],
+"method": &"kick"
+}, {
+"args": ["shared/jamie_last_line", 0.9],
+"method": &"flash_conversation"
+}, {
+"args": ["player", "Strike", 38.0, true],
+"method": &"move_actor"
+}, {
+"args": ["player", "play_attack_animation"],
+"method": &"actor_call"
+}, {
+"args": [0.5],
+"method": &"kick"
+}, {
+"args": ["Holloway", "flash_hurt"],
+"method": &"actor_call"
+}, {
+"args": ["hit", 0.0],
+"method": &"sfx"
+}, {
+"args": ["player", "play_attack_animation"],
+"method": &"actor_call"
+}, {
+"args": [0.7],
+"method": &"kick"
+}, {
+"args": ["Holloway", "set_pose", ["dead"]],
+"method": &"actor_call"
+}, {
+"args": ["hit", 0.0, "SFX", 0.8],
+"method": &"sfx"
+}, {
+"args": ["heartbeat", 2.0],
+"method": &"stop_loop"
+}]
+}
+
+[sub_resource type="AnimationLibrary" id="AnimationLibrary_main"]
+_data = {
+&"main": SubResource("Animation_main")
+}
+
+[node name="TestSnap" type="Node2D"]
+y_sort_enabled = true
+script = ExtResource("1_cutscene")
+anchor_to_player = true
+
+[node name="Markers" type="Node2D" parent="."]
+
+[node name="Strike" type="Marker2D" parent="Markers"]
+position = Vector2(0, -16)
+
+[node name="Holloway" parent="." instance=ExtResource("2_holloway")]
+position = Vector2(0, -44)
+
+[node name="AnimationPlayer" type="AnimationPlayer" parent="."]
+libraries = {
+&"": SubResource("AnimationLibrary_main")
+}

@@ -24,6 +24,8 @@ func _ready() -> void:
 	_prompt.text = ""
 	ChapterManager.objective_changed.connect(_on_objective_changed)
 	Game.notification_posted.connect(show_toast)
+	Game.cinematic_changed.connect(_on_cinematic_changed)
+	visible = not Game.cinematic
 	_on_objective_changed(ChapterManager.get_current_objective())
 	_player = get_tree().get_first_node_in_group("player") as Player
 	if _player:
@@ -74,6 +76,10 @@ func _on_move_mode_changed(mode: int) -> void:
 			_mode.text = "SPRINTING"
 		_:
 			_mode.text = ""
+
+
+func _on_cinematic_changed(on: bool) -> void:
+	visible = not on
 
 
 func _on_objective_changed(objective: Dictionary) -> void:

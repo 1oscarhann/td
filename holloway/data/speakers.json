@@ -7,6 +7,7 @@
 		"holloway": { "name": "???", "color": "#e0574c" },
 		"rook": { "name": "???", "color": "#e3a548" },
 		"tash": { "name": "TASH", "color": "#c49cff" },
-		"cordon_voice": { "name": "???", "color": "#a3ad9c" }
+		"cordon_voice": { "name": "???", "color": "#a3ad9c" },
+		"soldier": { "name": "CORDON SOLDIER", "color": "#9fb08a" }
 	}
 }

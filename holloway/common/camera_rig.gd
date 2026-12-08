@@ -13,6 +13,7 @@ var trauma := 0.0
 var _sustained := 0.0
 var _noise := FastNoiseLite.new()
 var _time := 0.0
+var _focus_tween: Tween
 
 
 func _ready() -> void:
@@ -27,6 +28,23 @@ func add_trauma(amount: float) -> void:
 ## Keeps trauma from decaying below this level until set back to 0.
 func set_sustained_trauma(amount: float) -> void:
 	_sustained = clampf(amount, 0.0, 1.0)
+
+
+## Pans the camera to look at a world point (cutscenes). It stays relative
+## to the player, so keep the player still while focused elsewhere.
+func focus_on(point: Vector2, duration := 1.0) -> void:
+	_tween_position(point - get_parent().global_position, duration)
+
+
+func clear_focus(duration := 1.0) -> void:
+	_tween_position(Vector2.ZERO, duration)
+
+
+func _tween_position(target: Vector2, duration: float) -> void:
+	if _focus_tween:
+		_focus_tween.kill()
+	_focus_tween = create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	_focus_tween.tween_property(self, "position", target, maxf(duration, 0.01))
 
 
 func _process(delta: float) -> void:

@@ -77,6 +77,36 @@ func play_and_wait(dialogue_id: String) -> bool:
 	return false
 
 
+## Shows a line instantly for a split second, outside the queue (a memory
+## flashing through someone's head). Use when no conversation is playing:
+## a queued line finishing would hide it early.
+func flash(speaker_id: String, text: String, duration := 0.7) -> void:
+	var info := get_speaker(speaker_id)
+	_display.flash_line(info["name"], text, info["color"], color_whole_line, duration)
+
+
+## flash() the first line of a conversation, e.g. "shared/jamie_last_line",
+## so the line is written once in the data and reused everywhere.
+func flash_conversation(dialogue_id: String, duration := 0.7) -> void:
+	var line := first_line_of(dialogue_id)
+	if not line.is_empty():
+		flash(line["speaker"], line["text"], duration)
+
+
+## The first spoken line of a conversation (following includes), or {}.
+func first_line_of(dialogue_id: String, depth := 0) -> Dictionary:
+	if depth > 8:
+		return {}
+	for entry in _get_conversation(dialogue_id):
+		if entry is Dictionary and entry.has("text"):
+			return {"speaker": str(entry.get("speaker", "???")), "text": str(entry["text"])}
+		if entry is Dictionary and entry.has("include"):
+			var included := first_line_of(str(entry["include"]), depth + 1)
+			if not included.is_empty():
+				return included
+	return {}
+
+
 ## Stops everything immediately and empties the queue.
 func clear() -> void:
 	_generation += 1

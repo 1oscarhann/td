@@ -28,3 +28,32 @@ func wait(seconds: float) -> void:
 	timer.start()
 	await timer.timeout
 	timer.queue_free()
+
+
+## The World this script lives under.
+func world() -> Node:
+	return get_parent()
+
+
+func player() -> Player:
+	return get_tree().get_first_node_in_group("player") as Player
+
+
+## Plays res://cutscenes/<...>.tscn and waits. False if it didn't finish.
+func play_cutscene(path: String) -> bool:
+	return await world().play_cutscene(path)
+
+
+## Mid-chapter autosave. Dying reloads the newest save, so call this right
+## before a beat that can kill the player, while the flags/objective still
+## describe "about to start this beat" (so begin() can replay it).
+func checkpoint() -> void:
+	SaveManager.save_game(SaveManager.AUTOSAVE)
+
+
+## Finds an NPC by actor_id (see Npc), or null if it isn't loaded.
+func find_actor(actor_id: String) -> Node2D:
+	for node in get_tree().get_nodes_in_group("actors"):
+		if node.get("actor_id") == actor_id:
+			return node
+	return null
