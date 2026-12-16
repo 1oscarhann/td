@@ -72,6 +72,18 @@ const FILES := {
 			CREATURE + "creature_taps_3.ogg"],
 	# The ending: his breath, choked.
 	"wheeze": [CREATURE + "creature_wheeze.ogg"],
+	# (THE TAPE: its breath right on the lens, faster)
+	"thing_breath_fast": [CREATURE + "creature_breath_fast.ogg"],
+}
+## THE TAPE's own sounds (tools/gen_tape_audio.py writes them): name -> how
+## many variants (audio/tape/<name>_<i>.ogg, or <name>.ogg for one). They play
+## as "tape_<name>". Loaded the first time the tape plays, not at boot.
+const TAPE_DIR := "res://audio/tape/"
+const TAPE_FILES := {
+	"pant_in": 6, "pant_out": 6, "nerv_in": 4, "nerv_out": 4, "gasp": 3, "catch": 3, "leak": 3, "release": 2,
+	"winded": 3, "strain": 1, "run_step": 8, "walk_step": 8, "scuff": 4, "handle": 5, "glitch": 2, "drag": 3,
+	"nails": 3, "slap": 2, "cam_hit": 1, "slam": 1, "door_thud": 1, "door_burst": 1, "body_fall": 1, "jaw": 1,
+	"room": 1,
 }
 ## Recordings that loop (also flagged loop=true in their .import files).
 const LOOPS := ["hum", "scrape", "thing_breath", "scrape_soft"]
@@ -90,6 +102,7 @@ var _last: Dictionary = {}        # name -> index played last (no immediate repe
 var _rng := RandomNumberGenerator.new()
 var _drone: AudioStreamPlayer
 var _drone_hush := 0.0            # seconds the drone stays silent
+var _tape_loaded := false
 
 
 func _ready() -> void:
@@ -188,6 +201,52 @@ func get_variant(sound: String, i: int) -> AudioStream:
 
 func variant_count(sound: String) -> int:
 	return (_streams[sound] as Array).size() if _streams.has(sound) else 0
+
+
+## THE TAPE's own sounds (TAPE_FILES), loaded on first use. Safe to call
+## every time the tape starts.
+func ensure_tape_library() -> void:
+	if _tape_loaded:
+		return
+	_tape_loaded = true
+	for sound: String in TAPE_FILES:
+		var n: int = TAPE_FILES[sound]
+		var list: Array = []
+		for i in n:
+			var path := TAPE_DIR + (sound if n == 1 else "%s_%d" % [sound, i]) + ".ogg"
+			if ResourceLoader.exists(path):
+				var st := load(path) as AudioStream
+				if st != null:
+					list.append(st)
+		if list.is_empty():
+			push_warning("AudioDirector: no tape sound '%s'" % sound)
+			continue
+		_streams["tape_" + sound] = list
+	if _streams.has("tape_room"):
+		(_streams["tape_room"][0] as AudioStream).set("loop", true)
+
+
+## THE TAPE: how muffled the Thing is through the camcorder's mic (its
+## lowpass, Hz) and how much room there is on it (reverb wet 0..1). Further
+## away, or through a door: duller, more room.
+func set_tape_thing_muffle(cutoff_hz: float, wet: float) -> void:
+	var idx := AudioServer.get_bus_index(TAPE_THING_BUS)
+	if idx == -1:
+		return
+	var lpf := AudioServer.get_bus_effect(idx, 0) as AudioEffectLowPassFilter
+	if lpf != null:
+		lpf.cutoff_hz = cutoff_hz
+	var rev := AudioServer.get_bus_effect(idx, 1) as AudioEffectReverb
+	if rev != null:
+		rev.wet = wet
+
+
+func tape_thing_muffle() -> Vector2:
+	var idx := AudioServer.get_bus_index(TAPE_THING_BUS)
+	if idx == -1:
+		return Vector2.ZERO
+	return Vector2((AudioServer.get_bus_effect(idx, 0) as AudioEffectLowPassFilter).cutoff_hz,
+			(AudioServer.get_bus_effect(idx, 1) as AudioEffectReverb).wet)
 
 
 ## The drone drops to silence for `seconds` (right before a big moment), then
@@ -356,11 +415,11 @@ func _setup_buses() -> void:
 		AudioServer.add_bus_effect(m, mrev)
 
 
-## THE TAPE: a cheap camcorder's mic. Thin (no lows, no highs), an automatic
-## gain that ducks the room after every hit and swells it back, and a preamp
-## that hard-clips anything loud (pre-gain into a clip, back down after:
-## quiet sounds pass clean, hits square off). The Thing goes through a duller
-## filter and a little tunnel first.
+## THE TAPE: a cheap camcorder's mic. Thin (no lows, no highs), an
+## automatic gain that ducks after every hit and swells back, then a
+## converter that hard-clips anything loud (a lot of gain into a clip, back
+## down after: quiet sounds pass clean, hits square off). The Thing goes through a duller filter and a little room first
+## (set_tape_thing_muffle: duller the further it is).
 func _setup_tape_buses() -> void:
 	if AudioServer.get_bus_index(TAPE_BUS) != -1:
 		return
@@ -370,24 +429,24 @@ func _setup_tape_buses() -> void:
 	hp.cutoff_hz = 140.0
 	hp.resonance = 0.6
 	AudioServer.add_bus_effect(mic, hp)
-	var agc := AudioEffectCompressor.new()
-	agc.threshold = -20.0
-	agc.ratio = 5.0
-	agc.gain = 3.0
-	agc.attack_us = 900.0
-	agc.release_ms = 420.0
-	AudioServer.add_bus_effect(mic, agc)
-	var clip := AudioEffectDistortion.new()
-	clip.mode = AudioEffectDistortion.MODE_CLIP
-	clip.pre_gain = 9.0
-	clip.drive = 0.08
-	clip.post_gain = -5.0
-	clip.keep_hf_hz = 16000.0
-	AudioServer.add_bus_effect(mic, clip)
 	var lp := AudioEffectLowPassFilter.new()
 	lp.cutoff_hz = 4600.0
 	lp.resonance = 0.7
 	AudioServer.add_bus_effect(mic, lp)
+	var agc := AudioEffectCompressor.new()
+	agc.threshold = -16.0
+	agc.ratio = 2.0
+	agc.gain = 0.0
+	agc.attack_us = 2000.0
+	agc.release_ms = 600.0
+	AudioServer.add_bus_effect(mic, agc)
+	var clip := AudioEffectDistortion.new()
+	clip.mode = AudioEffectDistortion.MODE_CLIP
+	clip.pre_gain = 12.0
+	clip.drive = 0.02
+	clip.post_gain = -3.5
+	clip.keep_hf_hz = 16000.0
+	AudioServer.add_bus_effect(mic, clip)
 	var th := _add_bus(TAPE_THING_BUS, TAPE_MIC_BUS)
 	var tlp := AudioEffectLowPassFilter.new()
 	tlp.cutoff_hz = 1900.0
@@ -464,16 +523,14 @@ func _build_library() -> void:
 	_streams["heartbeat"] = _to_wav(_synth_heartbeat())
 	_streams["torch_clatter"] = _to_wav(_synth_torch_clatter())
 	_streams["torch_roll"] = _to_wav(_synth_torch_roll())
-	# THE TAPE: the camcorder's beep, and the tape's own sound (hiss, muffled
-	# steps, slow breathing close behind the mic).
+	# THE TAPE: the camcorder's beep, and the tape's own hiss (everything the
+	# mic heard is in audio/tape/: ensure_tape_library).
 	_streams["cam_beep"] = _to_wav(_synth_cam_beep())
 	_streams["tape_hiss"] = _to_wav(_synth_tape_hiss(), true)
-	_streams["tape_step"] = _to_wav(_synth_tape_step())
-	_streams["tape_breath_in"] = _to_wav(_synth_tape_breath(true))
-	_streams["tape_breath_out"] = _to_wav(_synth_tape_breath(false))
 	# Everything is a list of variants.
 	for k in _streams:
-		_streams[k] = [_streams[k]]
+		if not _streams[k] is Array:
+			_streams[k] = [_streams[k]]
 
 
 # --------------------------------------------------------------------- synthesis
@@ -948,38 +1005,6 @@ func _synth_tape_hiss() -> PackedFloat32Array:
 		var hum := sin(TAU * 50.0 * t) * 0.05 + sin(TAU * 100.0 * t) * 0.02
 		var crackle := (_noise() * 0.6) if _rng.randf() < 0.0009 else 0.0
 		s[i] = (hp * 0.16 * wow + hum + crackle) * 0.9
-	return s
-
-
-## A footstep heard through the camera's own mic: a dull thud, the cloth rub
-## of a step, nothing bright.
-func _synth_tape_step() -> PackedFloat32Array:
-	var s := _buffer(0.22)
-	var lp := 0.0
-	var lp2 := 0.0
-	for i in s.size():
-		var t := float(i) / RATE
-		lp += (_noise() - lp) * 0.06
-		lp2 += (lp - lp2) * 0.06
-		var thump := sin(TAU * 62.0 * t) * exp(-t * 30.0) * 0.8
-		s[i] = (lp2 * 3.0 * exp(-t * 18.0) + thump) * 0.7
-	return s
-
-
-## Breathing right behind the mic: slow, close, wet at the edges. Long.
-func _synth_tape_breath(inhale: bool) -> PackedFloat32Array:
-	var dur := 1.5 if inhale else 2.0
-	var s := _buffer(dur)
-	var lp := 0.0
-	var lp2 := 0.0
-	var k := 0.16 if inhale else 0.09
-	for i in s.size():
-		var t := float(i) / RATE
-		var env := pow(sin(PI * t / dur), 1.5)
-		lp += (_noise() - lp) * k
-		lp2 += (lp - lp2) * k
-		var rasp := sin(TAU * 90.0 * t) * 0.06 * env if not inhale else 0.0
-		s[i] = ((lp - lp2 * 0.5) * 2.4 + rasp) * env
 	return s
 
 

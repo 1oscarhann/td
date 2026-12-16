@@ -9,6 +9,8 @@ extends CanvasLayer
 ##    clock) and a time a few minutes AFTER now. One take. Never explained.
 ##  - Esc or E stops it any time (E only once you've let go of the E that
 ##    started it). You miss the end.
+##  - The sound (TapeSound): everything the camcorder's mic heard, on the
+##    footage's clock. None in manual mode (tests, screenshots).
 ## The whole thing (the 3D world, its textures, the viewport) is built at
 ## start() and freed with this node when it closes: no cost to the game.
 
@@ -33,9 +35,7 @@ var _screen: TextureRect
 var _mat: ShaderMaterial
 var _stamp: Label
 var _osd: Control
-var _hiss: AudioStreamPlayer
-var _steps: AudioStreamPlayer
-var _last_step := -999
+var sound: TapeSound
 var _closing := false
 var _armed := false
 var _now_local := 0
@@ -97,21 +97,14 @@ func start() -> void:
 	_build_osd()
 	# Sound: the world goes quiet, the tape takes over.
 	AudioDirector.set_world_silent(true)
-	_hiss = _player("tape_hiss", -17.0)
-	_steps = _player("tape_step", -11.0)
+	sound = TapeSound.new()
+	sound.name = "TapeSound"
+	add_child(sound)
+	sound.build(world)
 	if not manual:
-		_hiss.play()
+		sound.start()
 	playing = true
 	_tick()
-
-
-func _player(sound: String, db: float) -> AudioStreamPlayer:
-	var p := AudioStreamPlayer.new()
-	p.stream = AudioDirector.get_stream(sound)
-	p.volume_db = db
-	p.bus = AudioDirector.EFFECTS_BUS
-	add_child(p)
-	return p
 
 
 ## The VCR's on-screen display: PLAY and a triangle (VT323 has no ▶, so the
@@ -148,7 +141,7 @@ func _process(delta: float) -> void:
 		return
 	t += delta
 	_tick()
-	_audio()
+	sound.update(t)
 	if t >= world.length:
 		stop(true)
 
@@ -185,25 +178,6 @@ func stamp_text(at: float) -> String:
 	return "%s %d %d\n%d:%02d:%02d %s" % [MONTHS[int(d.month) - 1], int(d.day), int(d.year), h12, int(d.minute), int(d.second), ap]
 
 
-func _audio() -> void:
-	var g: float = world.glitch(t)
-	var silent: bool = t >= world.silent_from and t < world.silent_to
-	_hiss.volume_db = -17.0 + g * 9.0
-	if world.blue(t) > 0.5 or silent:
-		if _hiss.playing:
-			_hiss.stop()
-	elif not _hiss.playing:
-		_hiss.play()
-	# A footstep each stride (muffled: the mic's on the camera).
-	var si: int = world.step_index(t)
-	if si != _last_step:
-		if _last_step != -999 and si >= 0 and world.speed(t) > 0.3 and g < 0.5:
-			_steps.pitch_scale = randf_range(0.86, 1.08)
-			_steps.volume_db = -11.0 + randf_range(-2.0, 1.0)
-			_steps.play()
-		_last_step = si
-
-
 func _input(event: InputEvent) -> void:
 	if not playing or _closing:
 		return
@@ -219,9 +193,8 @@ func stop(completed: bool) -> void:
 		return
 	_closing = true
 	playing = false
-	for p in [_hiss, _steps]:
-		if p != null:
-			p.stop()
+	if sound != null:
+		sound.stop_all()
 	AudioDirector.set_world_silent(false)
 	closed.emit(t, completed)
 	queue_free()
@@ -237,4 +210,4 @@ func debug_line() -> String:
 	return "%.1f/%.1f s  %s  focus %.2f  tracking %.2f  gain %.2f  torch %.2f%s%s  |  %s" % [t, world.length,
 			world.beat(t), world.focus(t), world.tracking(t), world.gain(t), world.torch_power(t),
 			"  GLITCH" if world.glitch(t) > 0.5 else "", "  BLUE" if world.blue(t) > 0.5 else "",
-			world.thing.debug(t)]
+			world.thing.debug(t)] + ("\n    " + sound.debug(t) if sound != null else "")

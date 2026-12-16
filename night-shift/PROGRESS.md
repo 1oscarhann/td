@@ -48,13 +48,16 @@ It lives in project.godot (`application/config/version`).
 
 Phased; each part is committed as it lands.
 
-**Newest: part 3c, the Thing is a mystery now** (you: "looks too human.
-should be mystery, not entirely seen"). Its head is black and wet, and you
-only ever see pieces of it: two points of eyeshine, glints. In the last three
-seconds the torch dies and stutters back on a few frames at a time. Watch:
-- the door burst (~31 s);
-- look back 3 (~35 s);
-- 43.3 to the end.
+**Newest: part 5, the tape has sound.** Everything the camcorder's mic heard,
+in sync with the picture. Play it with headphones:
+- the walk (quiet; you hear him breathing);
+- 12 s, the taps from the dark; then him holding his breath;
+- 18 s, it moves;
+- the chase, the door (29.9-31 s), the fall (38.5 s);
+- 43-44.5 s, dead silence; then the head.
+
+There's also a recording of the whole tape with sound (`tools/record_tape.gd`
+makes it), so you can hear it without playing to the side room.
 
 - [x] **Part 1, remove.**
   - Gone: the old footage, all of it. That's the four clips of your route,
@@ -314,7 +317,113 @@ seconds the torch dies and stutters back on a few frames at a time. Watch:
     - **The look-backs:** its eyes are only 1-2 px there, so on a dim
       screen you may barely see anything. The sound (part 5) has to carry
       those.
-- [ ] Part 5, audio.
+- [x] **Part 5, audio.** Everything the camcorder's mic heard, laid out on the
+  footage's own clock (`scenes/tape/tape_sound.gd`), so it's the same every
+  time and always in sync.
+  - **The mic** (AudioDirector's `TapeMic` bus): thin (high-pass 140 Hz,
+    low-pass 4.6 kHz), an AGC that ducks after hits and swells back, then a
+    converter that hard-clips anything loud. Quiet things pass clean; the
+    hits square off.
+    - The Thing goes through `TapeMicThing` first: duller and roomier the
+      further away it is (its low-pass slides 2.6 kHz -> 700 Hz), and
+      muffled to 520 Hz while it's behind the door.
+    - The hiss and the tape breaking up are on `Tape`, not the mic.
+  - **His sounds are new** (`tools/gen_tape_audio.py`: all synthesised in
+    numpy, no samples; `audio/tape/`, 77 files, 770 KB). Deterministic: run it
+    again and you get the same files.
+    - Steps: 8 running (heel, weight, grit, the camera jolting in his hand,
+      his jacket) and 8 careful walking; 4 scuffs/stumbles.
+    - The camera in his hand (5), the door slam, it hitting the door from the
+      far side (the latch chattering), the door bursting in (wood splitting,
+      the door smashing into the wall, bits coming down).
+    - The fall: his body hitting the floor (the air forced out of him), the
+      camera hitting the concrete (the loudest thing on the tape: it's
+      overloaded before the bus even sees it), the torch clattering and
+      rolling (the game's own).
+    - Dragged: three yanks of his body over the concrete, his nails
+      scratching by the lens.
+    - Breathing: panting in/out (6 each), nervous in/out (4 each), gasps,
+      catches, held-breath leaks, a shaky release, winded pulls at the air,
+      the strain of shoving the door. **No words, no screams, no voice**
+      (a breath of creak in two of them at most).
+  - **The Thing is the game's own creature sounds**, through the mic:
+    - a tap (`tap`) for **every limb it plants**, worked out from its gait,
+      as loud as that plant is close to the camera. At a run that's twenty
+      a second, staggered ta-ta-ta-tap. They get their own 10 voices so they
+      never steal his breathing;
+    - the scrape of its body (`scrape`, the drag recording), as loud as it's
+      fast and close;
+    - its breath (`thing_breath`), as close as its head is;
+    - the taps from the dark at 12 s (`rattle`);
+    - pieces of growls and gurgles cut to the moment: the lurch, the chase,
+      behind the door, the burst, on him, over the camera;
+    - two new ones it had no recording for: its hands slammed down by the
+      lens (a heavy wet smack), and its jaw coming down (gristle creaking,
+      wet strings, a pop as it unhinges).
+  - **His breathing, by what he's doing:**
+    - walking: nervous, in through the nose, out shaky; a whip of the camera
+      catches it;
+    - the taps: a catch, held, let out shaking once;
+    - **backing away (14.95-18.07): HELD**, a little air leaking out, a catch
+      at each of its twitches;
+    - it moves: a gasp, then fast and ragged;
+    - running: a breath on nearly every stride, catching now and then,
+      **held through each look back** and let out hard after it;
+    - the door; the trip (a gasp); winded on the floor; a gasp at each yank,
+      further away each time; then fainter, then none.
+  - **Dead silence 43.0-44.5:** every voice cut and the whole tape bus muted,
+    even the hiss, so it reads as the track dying. It comes back with its
+    breath right on the mic, then the jaw, then a gurgle into the lens, cut
+    by the blue screen (silent).
+  - **Seeks and stalls:** a jump of more than 0.25 s skips cues; it never
+    fires a backlog. Manual mode (tests, screenshots) builds the cues but
+    plays nothing.
+  - **Levels, measured from a full recording** (dBFS RMS; nothing clips at
+    the master):
+
+    | stretch | RMS | |
+    |---|---|---|
+    | the walk | -30.5 | quiet, his breathing up front |
+    | backing away, held | -30.4 | nearly nothing |
+    | it moves | -18.5 | a 12 dB jump |
+    | the chase | -20 | |
+    | the door | -14.7 | slam +8 dB over the second before |
+    | the fall | -15.6 | |
+    | silence | -88 | dead |
+    | the head | -14.6 | from dead silence |
+
+  - **F3:** the TAPE line gets a second line: `audio on/SILENT`, voices in
+    use, cues fired, his breath (`nervous` / `caught` / `HELD` / `panting` /
+    `the door` / `trip` / `winded` / `dragged` / `gone`), the last cue, how
+    far its head is and how muffled it is.
+  - **New tool:** `tools/record_tape.gd` records the whole tape with its
+    sound (Godot's movie maker), for hearing a change without playing.
+  - **Test** (`_smoketest/tape_sound_play.gd`, 9/9 pass). Run it under the
+    movie writer: headless has no real audio mixing, so sounds never end
+    there.
+    - Plays the whole tape and checks: dead silence and the blue are really
+      muted, the voices never run out (9 of 24 at most), and every breath
+      state happens.
+    - On close, the buses are put back.
+    - The cues: only leaks and catches while he's holding his breath, no
+      screams, a step for every stride, and a seek fires nothing.
+  - **Known, for part 6:** the old `tape_test.gd` is from 0.7. It still asks
+    the footage for the hidden things (`in_frame`), which part 1 removed, so
+    it stops there. Part 6 rewrites it for the new footage.
+  - **Honest critique:**
+    - **I can't hear any of this.** I tuned it by measuring a full recording
+      (levels per beat, how much each hit stands out, spectrograms), not by
+      ear. Your ears are the real test, so listen to the recording.
+    - **Synth breathing is the weakest part.** It's shaped noise through a
+      mouth filter. It reads as breathing in context, but next to a real
+      recording it may sound like hissy static. If it does, real breath
+      recordings dropped into `audio/tape/` (same names) replace them, no
+      code change.
+    - **The taps:** twenty a second in the chase is a lot of clicking. If it
+      sounds like a typewriter rather than a thing on the walls, halve them
+      (`_thing_feet`).
+    - **The slaps** jump 10-15 dB out of the 100 ms before them, but the
+      yanks just before are as loud, so they don't read as *the* hit.
 - [ ] Part 6, tests, frame rate, screenshots.
 
 ## Earlier: Build 0.7, THE TAPE (the first version, replaced in 0.8)
