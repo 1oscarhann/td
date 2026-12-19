@@ -75,15 +75,19 @@ const FILES := {
 	# (THE TAPE: its breath right on the lens, faster)
 	"thing_breath_fast": [CREATURE + "creature_breath_fast.ogg"],
 }
-## THE TAPE's own sounds (tools/gen_tape_audio.py writes them): name -> how
-## many variants (audio/tape/<name>_<i>.ogg, or <name>.ogg for one). They play
-## as "tape_<name>". Loaded the first time the tape plays, not at boot.
+## THE TAPE's own sounds: recordings cut by tools/cut_tape_audio.py (his
+## breathing, feet, the door, the fall, the Thing's limbs and hands) and a few
+## synths from tools/gen_tape_audio.py (the tape breaking up, nails, scuffs,
+## room tone). name -> how many variants (audio/tape/<name>_<i>.ogg, or
+## <name>.ogg for one). They play as "tape_<name>". Loaded the first time the
+## tape plays, not at boot. pant_out_i / pant_in_i are his real breaths, in
+## the order he breathed them (out, in, out, in...); same for nerv_*.
 const TAPE_DIR := "res://audio/tape/"
 const TAPE_FILES := {
-	"pant_in": 6, "pant_out": 6, "nerv_in": 4, "nerv_out": 4, "gasp": 3, "catch": 3, "leak": 3, "release": 2,
-	"winded": 3, "strain": 1, "run_step": 8, "walk_step": 8, "scuff": 4, "handle": 5, "glitch": 2, "drag": 3,
-	"nails": 3, "slap": 2, "cam_hit": 1, "slam": 1, "door_thud": 1, "door_burst": 1, "body_fall": 1, "jaw": 1,
-	"room": 1,
+	"pant_out": 17, "pant_in": 17, "nerv_out": 10, "nerv_in": 10, "gasp": 3, "catch": 3, "leak": 3, "release": 2,
+	"winded": 3, "strain": 1, "run_step": 10, "walk_step": 10, "scuff": 4, "handle": 5, "glitch": 2, "drag": 3,
+	"nails": 3, "slap": 2, "limb": 8, "cam_hit": 1, "slam": 1, "door_thud": 1, "door_burst": 1, "body_fall": 1,
+	"jaw": 1, "room": 1,
 }
 ## Recordings that loop (also flagged loop=true in their .import files).
 const LOOPS := ["hum", "scrape", "thing_breath", "scrape_soft"]
@@ -415,38 +419,51 @@ func _setup_buses() -> void:
 		AudioServer.add_bus_effect(m, mrev)
 
 
-## THE TAPE: a cheap camcorder's mic. Thin (no lows, no highs), an
-## automatic gain that ducks after every hit and swells back, then a
-## converter that hard-clips anything loud (a lot of gain into a clip, back
-## down after: quiet sounds pass clean, hits square off). The Thing goes through a duller filter and a little room first
-## (set_tape_thing_muffle: duller the further it is).
+## THE TAPE: a cheap camcorder's mic, in the order a real one does it. The
+## preamp first: a hard clip that only the hits reach (the slam, the burst,
+## the fall, the camera hitting the floor square off; breathing and steps pass
+## clean). Then the band it can hear (no real lows, nothing above ~7 kHz:
+## that also takes the fizz off the clipping), a little less boom around
+## 300 Hz, a little more bite at 3 kHz. Then the automatic gain: it ducks
+## after every hit and swells back. The Thing goes through a duller filter
+## and a little room first (set_tape_thing_muffle: duller the further it is).
 func _setup_tape_buses() -> void:
 	if AudioServer.get_bus_index(TAPE_BUS) != -1:
 		return
 	_add_bus(TAPE_BUS, EFFECTS_BUS)
 	var mic := _add_bus(TAPE_MIC_BUS, TAPE_BUS)
 	var hp := AudioEffectHighPassFilter.new()
-	hp.cutoff_hz = 140.0
-	hp.resonance = 0.6
+	hp.cutoff_hz = 100.0
+	hp.resonance = 0.5
 	AudioServer.add_bus_effect(mic, hp)
-	var lp := AudioEffectLowPassFilter.new()
-	lp.cutoff_hz = 4600.0
-	lp.resonance = 0.7
-	AudioServer.add_bus_effect(mic, lp)
-	var agc := AudioEffectCompressor.new()
-	agc.threshold = -16.0
-	agc.ratio = 2.0
-	agc.gain = 0.0
-	agc.attack_us = 2000.0
-	agc.release_ms = 600.0
-	AudioServer.add_bus_effect(mic, agc)
 	var clip := AudioEffectDistortion.new()
 	clip.mode = AudioEffectDistortion.MODE_CLIP
-	clip.pre_gain = 12.0
-	clip.drive = 0.02
-	clip.post_gain = -3.5
+	clip.pre_gain = 0.0
+	clip.drive = 0.0
+	clip.post_gain = -1.0
 	clip.keep_hf_hz = 16000.0
 	AudioServer.add_bus_effect(mic, clip)
+	var lp := AudioEffectLowPassFilter.new()
+	lp.cutoff_hz = 7000.0
+	lp.resonance = 0.5
+	AudioServer.add_bus_effect(mic, lp)
+	var eq := AudioEffectEQ6.new()
+	eq.set_band_gain_db(0, -6.0)     # 32 Hz
+	eq.set_band_gain_db(2, -3.0)     # 320 Hz (the mud)
+	eq.set_band_gain_db(4, 2.0)      # 3.2 kHz
+	AudioServer.add_bus_effect(mic, eq)
+	var agc := AudioEffectCompressor.new()
+	agc.threshold = -7.0
+	agc.ratio = 3.0
+	agc.gain = 0.0
+	agc.attack_us = 12000.0     # (slow enough that a hit's first crack gets through)
+	agc.release_ms = 320.0
+	AudioServer.add_bus_effect(mic, agc)
+	# (the filters ring on a squared-off hit: nothing leaves the mic over full scale)
+	var ceiling := AudioEffectHardLimiter.new()
+	ceiling.ceiling_db = -0.5
+	ceiling.release = 0.05
+	AudioServer.add_bus_effect(mic, ceiling)
 	var th := _add_bus(TAPE_THING_BUS, TAPE_MIC_BUS)
 	var tlp := AudioEffectLowPassFilter.new()
 	tlp.cutoff_hz = 1900.0

@@ -9,13 +9,17 @@ extends Node
 ##  - TapeMic: the camcorder's mic (thin, clips on hits, an AGC that pumps):
 ##    his feet, his breathing, the camera in his hand, the door, the fall,
 ##    its hands slammed down by the lens, its jaw at the lens.
-##  - TapeMicThing: the Thing through that mic, the game's own creature
-##    recordings (a tap for every limb it plants, the scrape of its body, its
-##    breath, growls, gurgles). Duller and roomier the further it is; through
-##    the door, duller still.
+##  - TapeMicThing: the Thing through that mic: a heavy, wet blow for every
+##    cluster of limbs it lands (they come down in fours, a flam, never a
+##    click each), the game's own creature recordings (the scrape of its body,
+##    its breath, growls, gurgles). Duller and roomier the further it is;
+##    through the door, duller still. Close, it's clear and loud.
+## His breathing, his feet, the door, the fall, its hands and jaw are real
+## recordings (tools/cut_tape_audio.py): his breaths are one man's breaths
+## played in the order he breathed them, never two at once.
 ## Cues are [time, sound, variant, dB, pitch, bus, from, length]: built once
-## (his steps from his stride, its taps from its gait, his breathing from what
-## he's doing), then fired as the tape plays. A seek or a stall (dt > 0.25 s)
+## (his steps from his stride, its limbs from its gait, his breathing from
+## what he's doing), then fired as the tape plays. A seek or a stall (dt > 0.25 s)
 ## skips cues: it never fires a backlog.
 ## Dead silence from silent_from to silent_to (every voice cut, the whole tape
 ## bus muted: even the hiss), and at the blue screen. No words, no screams.
@@ -23,11 +27,14 @@ extends Node
 enum { TAPE, MIC, THING }
 const BUS_NAMES := [&"Tape", &"TapeMic", &"TapeMicThing"]
 const VOICES := 34
-## Its taps get voices of their own (the last TAP_VOICES): at a run it lands
-## twenty limbs a second, and they must never steal his breathing.
-const TAP_VOICES := 10
-## A tap is cut short (its tail is only room).
-const TAP_LEN := 0.3
+## Its limbs get voices of their own (the last TAP_VOICES): they must never
+## steal his breathing.
+const TAP_VOICES := 8
+## Landings this close together are one blow (its limbs land in fours, 13 ms
+## apart at a run: one heavy flam, not four clicks).
+const CLUSTER := 0.07
+## Past this, its limbs aren't heard over his own feet.
+const LIMB_FAR := 13.0
 const JUMP := 0.25
 
 ## His look-backs while running (held breath through each), the door.
@@ -40,6 +47,8 @@ var world = null
 var cues: Array = []
 ## For tests / F3: his run steps, the cue last fired.
 var run_steps: PackedFloat32Array = PackedFloat32Array()
+var limb_hits := 0
+var breaths := 0
 var last_cue := ""
 var last_cue_t := -1.0
 var fired := 0
@@ -131,10 +140,10 @@ func _feet() -> void:
 		if sp < 0.12:
 			continue
 		if world.run_amount(t) >= 0.5:
-			_cue(t, "tape_run_step", i, -12.0 + _rng.randf_range(-1.5, 1.0), MIC, _rng.randf_range(0.92, 1.08))
+			_cue(t, "tape_run_step", i, -18.0 + _rng.randf_range(-1.5, 1.0), MIC, _rng.randf_range(0.92, 1.08))
 			run_steps.append(t)
 		else:
-			_cue(t, "tape_walk_step", i, -29.0 + 8.0 * clampf(sp / 0.7, 0.0, 1.0) + _rng.randf_range(-1.5, 1.0), MIC,
+			_cue(t, "tape_walk_step", i, -23.0 + 8.0 * clampf(sp / 0.7, 0.0, 1.0) + _rng.randf_range(-1.5, 1.0), MIC,
 					_rng.randf_range(0.9, 1.08))
 		i += 1
 	for s in [[18.45, 0, -22.0], [20.2, 1, -16.0], [29.55, 2, -14.0], [31.1, 3, -13.0], [37.86, 0, 0.0]]:
@@ -143,9 +152,10 @@ func _feet() -> void:
 
 # ----------------------------------------------------------------- its feet
 
-## A tap every time one of its limbs lands (a hand flat on a wall, a spike in
-## the concrete): its gait, plant by plant, as loud as it is close to the
-## camera. Groups of four land a little staggered: ta-ta-ta-tap.
+## Every time a cluster of its limbs lands (they come down in fours, a few
+## hundredths apart: a hand flat on a wall, a spike in the concrete): one
+## heavy, wet blow, as loud as the nearest of them is close to the camera.
+## At a run that's a gallop, about six a second.
 func _thing_feet() -> void:
 	var th: TapeThing = world.thing
 	var was: Array[bool] = []
@@ -154,9 +164,8 @@ func _thing_feet() -> void:
 		var u: float = th.gait(0.0) + float(TapeThing.PHASE[k])
 		was.append(u - floorf(u) < 1.0 - TapeThing.DUTY)
 		idx.append(floori(u))
+	var lands: Array = []          # [t, distance]
 	var t := 0.0
-	var n := 0
-	var last_tap := -1.0
 	while t < world.silent_from:
 		t += 1.0 / 240.0
 		var g: float = th.gait(t)
@@ -170,16 +179,23 @@ func _thing_feet() -> void:
 			idx[k] = floori(u)
 			if not landed or (t >= 38.2 and k < 2):    # (after he's down, its arms are scripted)
 				continue
-			var p: Vector3 = th.plant(k, floori(u))[0]
-			var d := cam.distance_to(p)
-			if d > 16.0:
-				continue
-			if t - last_tap < 0.012:
-				continue                                # (two at once: one tap)
-			last_tap = t
-			_cue(t, "tap", n, minf(-5.0 + linear_to_db(1.0 / maxf(d, 0.45)), -15.0) + _rng.randf_range(-2.0, 1.0), THING,
-					_rng.randf_range(0.78, 1.0) if k < 2 else _rng.randf_range(0.9, 1.2), 0.0, TAP_LEN)
+			lands.append([t, cam.distance_to(th.plant(k, floori(u))[0])])
+	limb_hits = 0
+	var i := 0
+	while i < lands.size():
+		var t0: float = lands[i][0]
+		var d: float = lands[i][1]
+		var n := 1
+		i += 1
+		while i < lands.size() and float(lands[i][0]) - t0 < CLUSTER:
+			d = minf(d, float(lands[i][1]))
 			n += 1
+			i += 1
+		if d > LIMB_FAR:
+			continue
+		var db := -3.0 + linear_to_db(1.0 / maxf(d, 0.7)) + 1.5 * log(float(n)) / log(2.0)
+		_cue(t0, "tape_limb", limb_hits, minf(db - 3.0, -10.0) + _rng.randf_range(-1.5, 1.0), THING, _rng.randf_range(0.88, 1.06))
+		limb_hits += 1
 
 
 # ----------------------------------------------------------------- his breathing
@@ -193,102 +209,103 @@ func _thing_feet() -> void:
 ## gasp, the wind knocked out of him, thin pulls at the air. Dragged: a gasp
 ## at every yank, further away each time. Then less, then none.
 func _breathing() -> void:
-	# a: nervous walking
+	breaths = 0
+	# a: nervous walking, in through the nose and out, a little fast
 	var t := 0.35
-	var i := 0
+	var j := 0
+	var out := false
 	while t < 11.7:
 		var pan := -1.0
 		for p: float in PANS:
 			if t > p - 0.3 and t < p + 0.55:
 				pan = p
 		if pan > 0.0:
-			_cue(pan - 0.04, "tape_catch", i, -24.0)
+			_cue(pan - 0.04, "tape_catch", int(pan) % 3, -22.0)
 			t = pan + 0.8
+			out = false
 			continue
-		var lin := _len("tape_nerv_in", i)
-		_cue(t, "tape_nerv_in", i, -27.0 + _rng.randf_range(-1.5, 1.0))
-		var t_out := t + lin * 0.92 + 0.06
-		_cue(t_out, "tape_nerv_out", i, -28.0 + _rng.randf_range(-1.5, 1.0))
-		t = t_out + _len("tape_nerv_out", i) * 0.9 + _rng.randf_range(0.15, 0.45)
-		i += 1
+		var snd := "tape_nerv_out" if out else "tape_nerv_in"
+		var pitch := _rng.randf_range(1.06, 1.14)
+		var dur := _len(snd, j) / pitch
+		_cue(t, snd, j, -15.0 + _rng.randf_range(-1.5, 1.0), MIC, pitch)
+		breaths += 1
+		t += dur * 0.95 + (_rng.randf_range(0.05, 0.3) if out else 0.02)
+		if out:
+			j += 1
+		out = not out
 	# b: the taps ahead. Caught, held, let out once; then held backing away.
-	_cue(12.1, "tape_catch", 0, -20.0)
-	_cue(12.85, "tape_leak", 0, -32.0)
-	_cue(13.3, "tape_catch", 1, -26.0)                     # (its first twitch)
-	_cue(13.85, "tape_release", 0, -27.0)
-	_cue(14.25, "tape_nerv_in", 2, -29.0)
-	_cue(14.95, "tape_catch", 2, -24.0)                    # (the second: held from here)
-	_cue(15.85, "tape_leak", 1, -33.0)
-	_cue(16.8, "tape_leak", 2, -28.0)                      # (the third)
-	_cue(17.45, "tape_leak", 0, -33.0)
-	# c: it moves
-	_cue(18.07, "tape_gasp", 0, -12.0)
-	t = 18.5
-	i = 0
-	while t < 20.0:
-		_cue(t, "tape_pant_out" if i % 2 == 0 else "tape_pant_in", i, -18.0 + _rng.randf_range(-1.5, 1.0))
-		t += _rng.randf_range(0.23, 0.3)
-		i += 1
-	# d: running. A half-breath per stride (now and then two strides), out on
-	# the first; a catch now and then; held through the look-backs.
-	var out_next := true
-	var skip := 0
-	i = 0
-	for st in run_steps:
-		if st > 37.75 or (st >= DOOR[0] - 0.1 and st < DOOR[1] + 0.08):
-			continue
-		var held := false
-		for lb in LOOK_BACKS:
-			if st >= float(lb[0]) - 0.15 and st < float(lb[1]) + 0.15:
-				held = true
-		if held:
-			out_next = true
-			continue
-		if skip > 0:
-			skip -= 1
-			continue
-		if out_next:
-			_cue(st + 0.012, "tape_pant_out", i, -16.0 + _rng.randf_range(-1.5, 1.0), MIC, _rng.randf_range(0.95, 1.06))
-		elif _rng.randf() < 0.14:
-			_cue(st + 0.02, "tape_catch", i, -18.0)
-			_cue(st + 0.16, "tape_pant_in", i, -17.0, MIC, _rng.randf_range(1.0, 1.1))
-		else:
-			_cue(st + 0.03, "tape_pant_in", i, -17.0 + _rng.randf_range(-1.5, 1.0), MIC, _rng.randf_range(0.95, 1.08))
-		out_next = not out_next
-		if _rng.randf() < 0.28:
-			skip = 1
-		i += 1
+	_cue(12.1, "tape_catch", 0, -17.0)
+	_cue(12.85, "tape_leak", 0, -23.0)
+	_cue(13.3, "tape_catch", 1, -22.0)                     # (its first twitch)
+	_cue(13.85, "tape_release", 0, -18.0)
+	_cue(14.4, "tape_nerv_in", 7, -21.0, MIC, 1.1, 0.0, 0.6)
+	_cue(14.95, "tape_catch", 2, -20.0)                    # (the second: held from here)
+	_cue(15.85, "tape_leak", 1, -24.0)
+	_cue(16.8, "tape_leak", 2, -20.0)                      # (the third)
+	_cue(17.45, "tape_leak", 0, -24.0)
+	# c: it moves: a gasp, and he's panting
+	_cue(18.07, "tape_gasp", 0, -8.0)
+	var k := 0
+	k = _pant(18.45, 20.1, k, -15.0)
+	# d: running. Panting the whole way (his own breaths, one after another,
+	# a little faster than he breathed them): held through each look back,
+	# gasped in before it and let out hard after it; the door; on to the trip.
+	var spans := [[20.1, 23.34]]
+	for w in [[24.35, 27.02], [27.98, DOOR[0]], [DOOR[1], 34.55], [35.5, 37.85]]:
+		spans.append(w)
+	for w in spans:
+		k = _pant(float(w[0]) + 0.05, float(w[1]), k, -13.0)
 	for lb in LOOK_BACKS:
-		_cue(float(lb[0]) - 0.06, "tape_gasp", 1 + int(lb[0]) % 2, -15.0)
-		_cue(float(lb[1]) + 0.02, "tape_pant_out", 0 if int(lb[0]) % 2 == 0 else 2, -12.0)
+		_cue(float(lb[0]) - 0.08, "tape_gasp", 1 + int(lb[0]) % 2, -11.0)
+		_cue(float(lb[1]) + 0.02, "tape_pant_out", (int(lb[0]) * 3) % 17, -9.0, MIC, 1.05)
 	# the door: shoving it shut, panting against it; it hits it: a gasp, held;
 	# it bursts: a catch; he runs
-	_cue(29.58, "tape_pant_in", 1, -17.0)
-	_cue(29.86, "tape_strain", 0, -12.0)
-	_cue(30.08, "tape_pant_in", 3, -17.0)
-	_cue(30.3, "tape_gasp", 2, -11.0)
-	_cue(30.89, "tape_catch", 0, -14.0)
-	_cue(31.18, "tape_pant_out", 4, -12.0)
-	# e: he trips; the floor knocks the air out of him (in the fall itself)
-	_cue(37.92, "tape_gasp", 0, -10.0)
-	_cue(38.9, "tape_winded", 0, -17.0)
-	_cue(39.5, "tape_winded", 1, -18.0)
-	_cue(39.9, "tape_catch", 1, -19.0)
+	_cue(29.5, "tape_pant_in", 4, -14.0, MIC, 1.15, 0.0, 0.32)
+	_cue(29.84, "tape_strain", 0, -9.0)
+	_cue(30.12, "tape_pant_in", 9, -14.0, MIC, 1.15, 0.0, 0.18)
+	_cue(30.3, "tape_gasp", 2, -7.0)
+	_cue(30.89, "tape_catch", 0, -10.0)
+	_cue(31.1, "tape_pant_out", 6, -9.0, MIC, 1.1)
+	# e: he trips; the floor knocks the air out of him
+	_cue(37.9, "tape_gasp", 0, -6.0, MIC, 1.05)
+	_cue(38.85, "tape_winded", 0, -11.0)
+	_cue(39.45, "tape_winded", 1, -12.0)
+	_cue(39.9, "tape_catch", 1, -14.0)
 	# dragged: a gasp at each yank, further off each time; then fainter,
 	# faster, and then nothing
-	_cue(40.02, "tape_gasp", 1, -13.0)
-	_cue(40.3, "tape_pant_out", 1, -18.0)
-	_cue(40.47, "tape_catch", 2, -17.0)
-	_cue(40.68, "tape_pant_out", 3, -20.0)
-	_cue(40.97, "tape_gasp", 2, -18.0)
-	_cue(41.35, "tape_pant_out", 5, -22.0)
+	_cue(40.02, "tape_gasp", 1, -9.0)
+	_cue(40.3, "tape_pant_out", 11, -14.0, MIC, 1.1, 0.0, 0.2)
+	_cue(40.47, "tape_winded", 2, -13.0)
+	_cue(40.97, "tape_gasp", 2, -15.0, MIC, 1.05)
+	_cue(41.35, "tape_pant_out", 13, -18.0, MIC, 1.1, 0.0, 0.25)
 	t = 41.6
-	i = 0
+	var n := 0
 	while t < 42.15:
-		_cue(t, "tape_pant_in" if i % 2 == 0 else "tape_pant_out", i + 2, -25.0 - i * 1.2, MIC, 1.06)
+		var snd := "tape_pant_in" if n % 2 == 0 else "tape_pant_out"
+		_cue(t, snd, 14 + n, -21.0 - n * 1.5, MIC, 1.18, 0.0, 0.24)
 		t += 0.21
-		i += 1
-	_cue(42.2, "tape_catch", 0, -31.0)
+		n += 1
+	_cue(42.2, "tape_catch", 0, -27.0)
+
+
+## His panting from `t0` to `t1`: his real breaths in the order he breathed
+## them (out, in, out...) from breath `k`, a little faster than he breathed
+## them, each cut where the next one starts. Returns where it got to.
+func _pant(t0: float, t1: float, k: int, db: float) -> int:
+	var t := t0
+	while t < t1 - 0.12:
+		var out := k % 2 == 0
+		var snd := "tape_pant_out" if out else "tape_pant_in"
+		var v := (k / 2) % 17
+		var pitch := _rng.randf_range(1.1, 1.17)
+		var dur := _len(snd, v) / pitch
+		var step := dur * _rng.randf_range(0.84, 0.92)
+		var end := minf(t + step + 0.07, t1 + 0.1)
+		_cue(t, snd, v, db + _rng.randf_range(-1.2, 1.2), MIC, pitch, 0.0, end - t)
+		breaths += 1
+		t += step
+		k += 1
+	return k
 
 
 ## True while he's holding his breath (F3, tests): backing away from it, and
@@ -323,72 +340,74 @@ func breath_state(t: float) -> String:
 # ----------------------------------------------------------------- the rest
 
 ## The hits, the door, the fall, and the Thing's voice (the game's growls and
-## gurgles: pieces of them, cut to the moment).
+## gurgles: pieces of them, cut to the moment). The hits are driven well past
+## what the mic's preamp takes: they square off. Nothing else does.
 func _scripted() -> void:
 	# the tape starting: the track breaking up
-	_cue(0.0, "tape_glitch", 0, -14.0, TAPE)
+	_cue(0.0, "tape_glitch", 0, -16.0, TAPE)
 	# the camera whipped round, walking; looking back, running; on the floor
 	for p: float in PANS:
-		_cue(p - 0.02, "tape_handle", int(p), -26.0)
+		_cue(p - 0.02, "tape_handle", int(p) % 5, -16.0)
 	for lb in LOOK_BACKS:
-		_cue(float(lb[0]) - 0.04, "tape_handle", 1 + int(lb[0]) % 3, -17.0)
-		_cue(float(lb[1]) - 0.06, "tape_handle", 2 + int(lb[0]) % 3, -18.0)
-	# b: taps from the dark ahead; it twitches
-	_cue(TapeWorld.T_TAPS, "rattle", 0, -11.0, THING, 1.0, 0.0, 4.6)
+		_cue(float(lb[0]) - 0.04, "tape_handle", 1 + int(lb[0]) % 4, -12.0)
+		_cue(float(lb[1]) - 0.06, "tape_handle", int(lb[0]) % 5, -13.0)
+	# b: taps from the dark ahead; it twitches (a limb flinching, wet)
+	_cue(TapeWorld.T_TAPS, "rattle", 0, -10.0, THING, 1.0, 0.0, 2.6)
+	_cue(14.2, "rattle", 2, -17.0, THING, 0.95, 0.4, 1.4)
 	for k in TapeThing.TWITCH.size():
 		var tw: float = TapeThing.TWITCH[k]
-		_cue(tw, "wet_click", k, -24.0, THING, 0.8)
-		_cue(tw + 0.03, "tap", k + 2, -24.0, THING, 0.85)
-	_cue(15.6, "gurgle", 2, -30.0, THING, 0.95, 0.3, 2.2)
+		_cue(tw, "wet_click", k, -20.0, THING, 0.8)
+		_cue(tw + 0.03, "tape_limb", k + 3, -16.0, THING, 0.8)
+	_cue(15.6, "gurgle", 2, -24.0, THING, 0.95, 0.3, 2.2)
 	# c: it moves
-	_cue(TapeWorld.T_LURCH, "rattle", 1, -10.0, THING, 1.05, 0.2, 2.0)
-	_cue(TapeWorld.T_LURCH + 0.05, "growl", 1, -12.0, THING, 1.0, 0.0, 2.4)
+	_cue(TapeWorld.T_LURCH, "rattle", 1, -10.0, THING, 1.05, 0.2, 1.2)
+	_cue(TapeWorld.T_LURCH + 0.05, "growl", 1, -6.0, THING, 1.0, 0.0, 2.4)
 	# d: the chase
-	_cue(22.7, "growl", 2, -11.0, THING, 1.0, 4.5, 1.7)
-	_cue(25.9, "gurgle", 0, -16.0, THING, 1.0, 0.6, 1.5)
-	_cue(28.3, "growl", 0, -10.0, THING, 1.0, 2.4, 1.4)
+	_cue(22.7, "growl", 2, -6.0, THING, 1.0, 4.5, 1.7)
+	_cue(25.9, "gurgle", 0, -10.0, THING, 1.0, 0.6, 1.5)
+	_cue(28.3, "growl", 0, -5.0, THING, 1.0, 2.4, 1.4)
 	# the door: shoved, slammed; it hits it from the far side; it growls
 	# through it; it bursts in
-	_cue(29.66, "tape_handle", 4, -14.0)
+	_cue(29.66, "tape_handle", 4, -10.0)
 	_cue(TapeWorld.T_SLAM, "tape_slam", 0, 12.0)
 	_cue(TapeWorld.T_SLAM + 0.01, "tape_glitch", 1, -22.0, TAPE)
-	_cue(29.95, "growl", 1, -8.0, THING, 0.92, 2.7, 1.0)
-	_cue(TapeWorld.T_THUD, "tape_door_thud", 0, 10.0)
+	_cue(29.95, "growl", 1, -9.0, THING, 0.92, 2.7, 1.0)
+	_cue(TapeWorld.T_THUD, "tape_door_thud", 0, 12.0)
 	_cue(30.6, "gurgle", 1, -12.0, THING, 0.9, 0.2, 0.4)
-	_cue(TapeWorld.T_BURST, "tape_door_burst", 0, 12.0)
+	_cue(TapeWorld.T_BURST, "tape_door_burst", 0, 13.0)
 	_cue(TapeWorld.T_BURST + 0.02, "tape_glitch", 0, -22.0, TAPE, 1.2, 0.1, 0.25)
-	_cue(30.9, "tape_handle", 0, -16.0)
-	_cue(30.95, "growl", 2, -6.0, THING, 1.0, 5.6, 1.3)
-	_cue(33.4, "gurgle", 2, -14.0, THING, 1.0, 0.35, 1.3)
-	_cue(36.2, "growl", 0, -9.0, THING, 1.0, 7.2, 1.6)
+	_cue(30.9, "tape_handle", 0, -10.0)
+	_cue(30.95, "growl", 2, -2.0, THING, 1.0, 5.6, 1.3)
+	_cue(33.4, "gurgle", 2, -8.0, THING, 1.0, 0.35, 1.3)
+	_cue(36.2, "growl", 0, -4.0, THING, 1.0, 7.2, 1.6)
 	# e: the trip, the torch, him, the camera (the loudest thing on the tape)
-	_cue(TapeWorld.T_TORCH_LAND, "torch_clatter", 0, 2.0)
-	_cue(TapeWorld.T_TORCH_LAND + 0.12, "torch_roll", 0, -20.0)
-	_cue(38.47, "tape_body_fall", 0, 7.0)
+	_cue(TapeWorld.T_TORCH_LAND, "torch_clatter", 0, 0.0)
+	_cue(TapeWorld.T_TORCH_LAND + 0.12, "torch_roll", 0, -18.0)
+	_cue(38.47, "tape_body_fall", 0, 11.0)
 	_cue(TapeWorld.T_LAND, "tape_cam_hit", 0, 16.0)
-	_cue(TapeWorld.T_LAND + 0.01, "tape_glitch", 1, -10.0, TAPE)
-	_cue(38.8, "tape_handle", 3, -22.0)
-	_cue(38.7, "gurgle", 1, -10.0, THING, 1.0, 0.25, 1.6)
-	_cue(39.6, "growl", 0, -11.0, THING, 1.0, 10.0, 1.4)
+	_cue(TapeWorld.T_LAND + 0.01, "tape_glitch", 1, -12.0, TAPE)
+	_cue(38.8, "tape_handle", 3, -16.0)
+	_cue(38.7, "gurgle", 1, -5.0, THING, 1.0, 0.25, 1.6)
+	_cue(39.6, "growl", 0, -5.0, THING, 1.0, 10.0, 1.4)
 	# dragged: three yanks, his nails on the concrete by the lens
 	var yanks := [TapeWorld.T_DRAG, 40.45, 40.95]
 	for k in 3:
-		_cue(yanks[k], "tape_drag", k, -1.0 - 2.0 * k)
-		_cue(yanks[k] + 0.03, "tape_nails", k, -4.0 - 2.5 * k)
+		_cue(yanks[k], "tape_drag", k, 0.0 - 2.5 * k)
+		_cue(yanks[k] + 0.03, "tape_nails", k, -6.0 - 2.5 * k)
 	# its limbs past the lens; its hands slammed down by it; it settles over
 	# the camera, growling, and the sound dies mid-growl
-	_cue(41.4, "gurgle", 0, -14.0, THING, 1.0, 0.6, 1.5)
-	_cue(TapeWorld.T_SLAP_A, "tape_slap", 0, 10.0)
-	_cue(42.0, "scrape_soft", 0, -12.0, THING, 1.0, 5.0, 1.0)
-	_cue(TapeWorld.T_SLAP_B, "tape_slap", 1, 11.0)
-	_cue(42.35, "growl", 1, -8.0, THING, 0.9, 0.0, 1.0)
+	_cue(41.4, "gurgle", 0, -8.0, THING, 1.0, 0.6, 1.5)
+	_cue(TapeWorld.T_SLAP_A, "tape_slap", 0, 12.0)
+	_cue(42.0, "scrape_soft", 0, -8.0, THING, 1.0, 5.0, 1.0)
+	_cue(TapeWorld.T_SLAP_B, "tape_slap", 1, 13.0)
+	_cue(42.35, "growl", 1, -2.0, THING, 0.9, 0.0, 1.0)
 	# f: (silence) then its head in the lens: its breath right on the mic,
 	# something wet, its jaw coming down and down; a gurgle into the lens,
 	# cut by the blue
-	_cue(world.silent_to, "thing_breath_fast", 0, -4.0, THING, 1.0, 2.75, 1.5)
-	_cue(world.silent_to + 0.02, "wet_click", 0, -12.0, THING, 0.7)
-	_cue(44.72, "tape_jaw", 0, -2.0)
-	_cue(45.55, "gurgle", 1, -2.0, THING, 0.95, 0.15, 0.5)
+	_cue(world.silent_to, "thing_breath_fast", 0, 0.0, THING, 1.0, 2.75, 1.5)
+	_cue(world.silent_to + 0.02, "wet_click", 0, -8.0, THING, 0.7)
+	_cue(44.72, "tape_jaw", 0, 2.0)
+	_cue(45.55, "gurgle", 1, 2.0, THING, 0.95, 0.15, 0.5)
 
 
 # ----------------------------------------------------------------- play
@@ -429,7 +448,7 @@ func _fire(c: Array, t: float) -> void:
 	if stream == null:
 		return
 	# (a free voice in its pool, else the next one round)
-	var tap := str(c[1]) == "tap"
+	var tap := str(c[1]) == "tape_limb"
 	var lo := VOICES - TAP_VOICES if tap else 0
 	var n := TAP_VOICES if tap else VOICES - TAP_VOICES
 	var rr := _rr_tap if tap else _rr
@@ -485,26 +504,27 @@ func _stop_voices() -> void:
 ## how muffled it all is.
 func _update_loops(t: float) -> void:
 	var trk: float = world.tracking(t)
-	_hiss.volume_db = -21.0 + float(world.glitch(t)) * 10.0 + trk * 4.0
-	_room.volume_db = -40.0
+	_hiss.volume_db = -28.0 + float(world.glitch(t)) * 12.0 + trk * 5.0
+	_room.volume_db = -42.0
 	var th: TapeThing = world.thing
 	var cam: Vector3 = world.cam.global_position
 	var chest: Vector3 = world.path_pos(th.chest_s(t)) + Vector3.UP * 1.75
 	var dc := cam.distance_to(chest)
 	var mv := clampf(th.speed(t) / 2.5, 0.0, 1.0)
 	# (capped: right over the lens it would bury its own hands slamming down)
-	_scrape.volume_db = clampf(-7.0 + linear_to_db(maxf(mv, 0.001)) + linear_to_db(1.0 / maxf(dc, 0.8)), -80.0, -15.0)
+	_scrape.volume_db = clampf(-4.0 + linear_to_db(maxf(mv, 0.001)) + linear_to_db(1.0 / maxf(dc, 0.8)), -80.0, -11.0)
 	_thing_d = cam.distance_to(th.eye_pos)
-	var bd := -20.0 + linear_to_db(1.0 / maxf(_thing_d, 0.35))
+	var bd := -15.0 + linear_to_db(1.0 / maxf(_thing_d, 0.35))
 	if t >= world.silent_to:
 		bd = -80.0          # (the head: its breath is the one-shot, right on the mic)
 	_breath.volume_db = bd
-	# duller, roomier, the further away it is; through the door, duller still
+	# duller, roomier, the further away it is (close: clear, right there);
+	# through the door, duller still
 	var far := clampf((minf(dc, _thing_d) - 0.5) / 8.0, 0.0, 1.0)
-	_cut = lerpf(2600.0, 700.0, far)
+	_cut = lerpf(5200.0, 800.0, sqrt(far))
 	if t >= TapeWorld.T_SLAM and t < TapeWorld.T_BURST:
 		_cut = 520.0
-	AudioDirector.set_tape_thing_muffle(_cut, 0.08 + 0.26 * far)
+	AudioDirector.set_tape_thing_muffle(_cut, 0.06 + 0.24 * far)
 	# the track wavers when the tape tracks badly
 	var tape := AudioServer.get_bus_index(BUS_NAMES[TAPE])
 	AudioServer.set_bus_volume_db(tape, -float(world.dropout(t)) * 6.0 * (0.6 + 0.4 * sin(t * 47.0)))
@@ -534,6 +554,6 @@ func playing_voices() -> int:
 
 ## F3: what's sounding.
 func debug(t: float) -> String:
-	return "audio %s  voices %d/%d  cues %d/%d  breath %s  last %s@%.1f  thing %.1f m lp %d Hz" % [
+	return "audio %s  voices %d/%d  cues %d/%d  breath %s (%d real)  limbs %d  last %s@%.1f  thing %.1f m lp %d Hz" % [
 			"SILENT" if _silent else ("on" if _started else "off"), playing_voices(), VOICES, _next, cues.size(),
-			breath_state(t), last_cue.trim_prefix("tape_"), last_cue_t, _thing_d, int(_cut)]
+			breath_state(t), breaths, limb_hits, last_cue.trim_prefix("tape_"), last_cue_t, _thing_d, int(_cut)]
