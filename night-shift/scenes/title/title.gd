@@ -129,15 +129,15 @@ func _build_ui() -> void:
 	ver.position = Vector2(640 - 44, 360 - 24)
 	_ui.add_child(ver)
 	# The yes / no question (new shift over a save), on the pack's text block.
-	_panel = PsxUi.panel(_ui, Rect2(110, 128, 420, 104))
+	_panel = PsxUi.panel(_ui, Rect2(90, 118, 460, 126))
 	_panel.visible = false
 	_confirm_label = Label.new()
-	_confirm_label.text = SAVE_CONFIRM
+	_confirm_label.text = SAVE_CONFIRM.replace("? ", "?\n")     # (two lines: the question, then what it costs)
 	PsxUi.style(_confirm_label, PsxUi.SIZE_ROW, PsxUi.COL_SEL)
 	_confirm_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_confirm_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_confirm_label.position = Vector2(20, 20)
-	_confirm_label.size = Vector2(380, 24)
+	_confirm_label.position = Vector2(20, 16)
+	_confirm_label.size = Vector2(420, 54)
 	_panel.add_child(_confirm_label)
 	_confirm = MenuList.new()
 	_confirm.horizontal = true
@@ -147,7 +147,7 @@ func _build_ui() -> void:
 	_confirm.font_size = PsxUi.SIZE_MENU
 	_confirm.spacing = 30.0
 	_confirm.set_items([{"id": "yes", "text": "yes"}, {"id": "no", "text": "no"}])
-	_confirm.position = Vector2(210 - 64, 58)
+	_confirm.position = Vector2(230 - 70, 80)
 	_confirm.selected = 1
 	_confirm.activated.connect(_on_confirm)
 	_panel.add_child(_confirm)
@@ -159,8 +159,7 @@ func _build_ui() -> void:
 	_ui.add_child(settings_menu)
 	_controls = Label.new()
 	_controls.position = Vector2(40, 84)
-	PsxUi.style(_controls, PsxUi.SIZE_LIST, PsxUi.COL_TEXT)
-	_controls.add_theme_constant_override("line_spacing", -5)   # (Source Sans has tall lines)
+	PsxUi.style_list(_controls)
 	_controls.visible = false
 	_ui.add_child(_controls)
 
@@ -187,7 +186,7 @@ func _draw_title() -> void:
 	PsxUi.draw_heading(_title, Vector2(22, 50), text)
 	# The block cursor, blinking (still, after the ending).
 	if finished or fmod(_t, 1.06) < 0.53:
-		var w := roundf(PsxUi.bold().get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, PsxUi.SIZE_HEAD).x)
+		var w := roundf(PsxUi.font().get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, PsxUi.SIZE_HEAD).x)
 		_title.draw_rect(Rect2(22 + w + 6, 22, 12, 28), PsxUi.COL_HEAD)
 
 

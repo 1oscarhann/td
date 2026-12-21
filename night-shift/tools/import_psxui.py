@@ -6,7 +6,6 @@ dark rust one). Writes art/ui/psx/:
                        (our words are drawn over it in the game: MenuList)
   panel.png   576x160  the plain text block (yes / no, the controls, notes):
                        a NinePatchRect
-  pause.png            the "PAUSE" header, as is
 
 Everything comes from the 1440p set, scaled down by exactly 3 (box filter), so
 one game pixel is a 3x3 block of the source: no smearing, no half pixels.
@@ -156,8 +155,8 @@ def main():
     save(down(band), os.path.join(OUT, "bg.png"))
     panel = load(src, SKIN + "-Cropped_Text-Block")
     save(down(panel), os.path.join(OUT, "panel.png"), alpha=True)
-    pause = load(src, "Cropped_Pause-Text")
-    save(down(pause), os.path.join(OUT, "pause.png"), alpha=True)
+    # (The pack's "PAUSE" lettering isn't used: the menus draw their words,
+    # PAUSE included, in the game's pixel font.)
 
 
 if __name__ == "__main__":

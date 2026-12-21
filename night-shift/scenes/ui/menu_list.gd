@@ -224,7 +224,7 @@ func _draw() -> void:
 		var sel: bool = i == selected and bool(it.enabled)
 		if float(it.slider) >= 0.0:
 			var mid := at.y - _f().get_ascent(font_size) * 0.36
-			PsxUi.draw_slider(self, Vector2(value_x, mid), value_w - 58.0, float(it.slider), sel)
+			PsxUi.draw_slider(self, Vector2(value_x, mid), value_w - 74.0, float(it.slider), sel)
 			_draw_right(at.y, it.value, col if sel else PsxUi.COL_DIM, 0.0)
 		elif not (it.choices as Array).is_empty():
 			_draw_choices(at.y, it, sel)

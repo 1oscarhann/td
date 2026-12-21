@@ -44,7 +44,40 @@ It lives in project.godot (`application/config/version`).
   exe. If it doesn't start on yours, tell me what it does.
 - `export_presets.cfg`: the exe version is bumped to 0.7.0.0.
 
-## Test this first: THE TAPE is out of the game (kept for later)
+## Test this first: the menus in the pixel font
+
+You picked "pixel font menus". Every menu word is now the game's own pixel
+fonts, still on the PSX pack's art:
+- **Pixelify Sans** (the game's display font) for the items, rows, headings
+  and notes. Only at 11, 22 and 44 px: Pixelify is only even at multiples of
+  11 (see GameFonts). Items and settings rows are 22, headings 44, notes 11.
+- **VT323** (the bottom-text font) at 20 for the controls list. Pixelify at
+  11 was too small and at 22 too wide for those long lines.
+- No tracking, no antialiasing.
+- **The selected item's halo is stepped now:** three hard rings, one font
+  pixel each, fainter outward. The pack's soft halo doesn't exist in a pixel
+  font.
+- **Headings** keep the light rim, offset half a font pixel. A whole one
+  (4 px at 44) read as a double image.
+- **PAUSE** is drawn in Pixelify too. The pack's smooth "PAUSE" lettering
+  clashed, so it's gone (and `import_psxui.py` no longer cuts it).
+- **The yes / no:** the question is two lines ("start a new shift?" /
+  "your last one will be lost.") on a wider block. At 22 px it no longer
+  fit on one line.
+- Sliders: more gap before the "100%".
+- **Source Sans 3 is deleted** (the font files and its credit). Nothing uses
+  it.
+- The title still says the name in plain Pixelify for now. The real logo is
+  the next part.
+
+Check: title, the yes / no, controls, settings, keys, pause, pause > controls
+and settings, credits.
+
+Honest: it now matches the game, but the pack's art was drawn for soft
+lettering, and chunky pixel text on a smooth smear is a style mix. It reads
+fine in the shots. If it looks cheap in motion on your screen, say so.
+
+## Before that: THE TAPE is out of the game (kept for later)
 
 You asked for it gone completely and kept for later. Done:
 - **In the game, nothing of it is left.** No camcorder, no footage, no
@@ -103,11 +136,8 @@ You asked for it gone completely and kept for later. Done:
   - The yes / no is "YES  NO" side by side on the pack's text block.
   - Pause: the game dimmed behind, the pack's "PAUSE" lettering, ">>"
     items. Controls and settings from pause are full screens on the smear.
-- **The font is Source Sans 3** (Adobe, OFL), the closest free match to the
-  pack's lettering, which looks like Myriad. It's tracked tight (-1 px) at
-  the big sizes, like the pack, and plain at small sizes; tight small text
-  ate the spaces. It's antialiased, unlike the pixel fonts: the pack's
-  lettering is soft too.
+- **The font was Source Sans 3** here; it's now the game's pixel fonts (see
+  "menus in the pixel font" above).
 - **The live crack title scene is gone**, as you OK'd. That took the
   after-ending title with it (his torch on the step). Instead, after the
   ending:
@@ -152,10 +182,6 @@ credited). `tools/import_obsydianx.py` copies only what's used, cut down:
   better, but other games will have this exact backdrop.
 - **The pack has no "it's warm down here".** The game's name is drawn in the
   pack's heading style, so there's no logo.
-- **Antialiased text is new for this game.** Every other screen is pixel
-  fonts. The pack's lettering is soft at its native res, so matching it
-  meant going soft. If it bugs you, the menus can go back to Pixelify, but
-  they won't match the pack.
 - **The drones are loud-ish under a chase** (-12 dB at full tension, on top
   of the synth). That's on purpose, but if the creature sounds get buried,
   turn down HIGH_MAX_DB in `autoload/audio_director.gd`.

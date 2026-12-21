@@ -5,33 +5,27 @@ extends RefCounted
 ## lettering: ">> new game", a soft pink-grey glow on the selected item, dark
 ## embossed capitals for headings, "[ ON / OFF ]" choices and tick-bar sliders.
 ## Its words are baked into its pictures, so tools/import_psxui.py wipes them
-## off and the game draws its own here, in Source Sans 3 (OFL: the closest free
-## match to the pack's lettering), tracked tight like the pack's.
+## off and the game draws its own here, in the game's own pixel font (Pixelify
+## Sans, GameFonts.DISPLAY), so the menus match every other screen.
 ##
 ## Used by the title, the pause menu, the settings, the controls, the credits
 ## and the yes / no question (MenuList draws the items).
 
 const BG := "res://art/ui/psx/bg.png"
 const PANEL := "res://art/ui/psx/panel.png"
-const PAUSE := "res://art/ui/psx/pause.png"
-const FONT_PATH := "res://fonts/SourceSans3-Regular.ttf"
-const FONT_BOLD_PATH := "res://fonts/SourceSans3-Semibold.ttf"
 
-## The sizes (px at 640x360). Antialiased, so any size is clean, but these are
-## the only ones used: the menus' item sizes, a heading, small notes.
-const SIZE_TITLE_MENU := 30
-const SIZE_MENU := 24
-const SIZE_ROW := 19
-const SIZE_HEAD := 40
-const SIZE_NOTE := 15
-const SIZE_LIST := 16          # the controls list
-const SIZES := [SIZE_NOTE, SIZE_LIST, SIZE_ROW, SIZE_MENU, SIZE_TITLE_MENU, SIZE_HEAD]
-
-## The pack's lettering is tracked tight: -1 px a letter at the big sizes
-## (TIGHT_FROM and up). Below that, -1 px eats the spaces ("atahidingspot"),
-## so small text keeps the font's own spacing.
-const TRACKING := -1
-const TIGHT_FROM := 22
+## The sizes (px at 640x360). Pixelify is only even at multiples of 11 (one,
+## two or four game pixels per font pixel: see GameFonts), so these are the
+## only ones used: items, a heading, small notes.
+const SIZE_TITLE_MENU := 22
+const SIZE_MENU := 22
+const SIZE_ROW := 22
+const SIZE_HEAD := 44
+const SIZE_NOTE := 11
+const SIZES := [SIZE_NOTE, SIZE_ROW, SIZE_MENU, SIZE_TITLE_MENU, SIZE_HEAD]
+## The controls list is long lines of small print: the game's terminal font
+## (VT323, GameFonts.TEXT) at its clean size, like the checklist.
+const SIZE_LIST := GameFonts.TEXT_SIZE
 
 const COL_TEXT := Color(0.80, 0.77, 0.78)        # an item
 const COL_SEL := Color(1.0, 0.98, 0.98)          # the selected item
@@ -40,38 +34,37 @@ const COL_OFF := Color(0.36, 0.31, 0.33)         # greyed out
 const COL_DIM := Color(0.58, 0.53, 0.55)         # notes, hints, the other choice
 const COL_HEAD := Color(0.27, 0.20, 0.22)        # a heading on the bright smear: dark
 const COL_HEAD_RIM := Color(0.96, 0.92, 0.93, 0.55)  # ...with a light rim under it
+const HEAD_LIGHT := Color(0.86, 0.83, 0.84)        # PAUSE, over the dimmed game
+const HEAD_LIGHT_RIM := Color(0.0, 0.0, 0.0, 0.7)
 
-static var _font: FontVariation
-static var _bold: FontVariation
-
-
-## The tight one (big sizes).
+## The menu font (one weight: a pixel font has no bold).
 static func font() -> Font:
-	if _font == null:
-		_font = FontVariation.new()
-		_font.base_font = load(FONT_PATH)
-		_font.spacing_glyph = TRACKING
-	return _font
+	return GameFonts.display()
 
 
-## The right one for `size`: tight from TIGHT_FROM up, plain below.
-static func font_for(size: int) -> Font:
-	return font() if size >= TIGHT_FROM else load(FONT_PATH)
+## The controls list's font (style_list()).
+static func list_font() -> Font:
+	return GameFonts.text()
 
 
-static func bold() -> Font:
-	if _bold == null:
-		_bold = FontVariation.new()
-		_bold.base_font = load(FONT_BOLD_PATH)
-		_bold.spacing_glyph = TRACKING
-	return _bold
+## Every size uses the same font (kept so callers can ask by size).
+static func font_for(_size: int) -> Font:
+	return font()
 
 
 ## A Label in the menu font.
-static func style(l: Control, size := SIZE_ROW, col := COL_TEXT, heavy := false) -> void:
-	l.add_theme_font_override("font", bold() if heavy else font_for(size))
+static func style(l: Control, size := SIZE_ROW, col := COL_TEXT) -> void:
+	l.add_theme_font_override("font", font())
 	l.add_theme_font_size_override("font_size", size)
 	l.add_theme_color_override("font_color", col)
+
+
+## A Label as the controls list: the terminal font, its own line height.
+static func style_list(l: Control, col := COL_TEXT) -> void:
+	l.add_theme_font_override("font", list_font())
+	l.add_theme_font_size_override("font_size", SIZE_LIST)
+	l.add_theme_color_override("font_color", col)
+	l.add_theme_constant_override("line_spacing", 0)
 
 
 ## The smear, full screen, at the back of `parent`.
@@ -105,25 +98,28 @@ static func panel(parent: Node, rect: Rect2) -> NinePatchRect:
 
 
 ## A heading like the pack's "OPTIONS": capitals, dark, with a light rim under
-## them so they read on the bright smear (top left of every screen).
+## them (half a font pixel down and right: a whole one reads as a double image)
+## so they read on the bright smear (top left of every screen). PAUSE uses it
+## light on dark (HEAD_LIGHT / HEAD_LIGHT_RIM).
 static func draw_heading(ci: CanvasItem, pos: Vector2, text: String, size := SIZE_HEAD,
 		col := COL_HEAD, rim := COL_HEAD_RIM) -> void:
-	var f := bold()
-	ci.draw_string(f, pos + Vector2(1, 1), text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, rim)
+	var f := font()
+	var px := float(maxi(1, size / 22))
+	ci.draw_string(f, pos + Vector2(px, px), text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, rim)
 	ci.draw_string(f, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, col)
 
 
-## The selected item's soft halo, then the item (the pack's selection layer).
+## The selected item's halo, then the item (the pack's selection layer). The
+## pack's is soft; in a pixel font it's stepped: three hard rings, each one font
+## pixel wider and fainter.
 static func draw_glow_string(ci: CanvasItem, f: Font, pos: Vector2, text: String, size: int,
 		col: Color, glow: float) -> void:
 	if glow > 0.01:
 		var g := COL_GLOW
-		ci.draw_string_outline(f, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, 7,
-				Color(g.r, g.g, g.b, 0.16 * glow))
-		ci.draw_string_outline(f, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, 4,
-				Color(g.r, g.g, g.b, 0.32 * glow))
-		ci.draw_string_outline(f, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, 2,
-				Color(g.r, g.g, g.b, 0.45 * glow))
+		var px := maxi(1, size / 11)
+		for ring in [[3, 0.14], [2, 0.26], [1, 0.42]]:
+			ci.draw_string_outline(f, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, int(ring[0]) * px * 2,
+					Color(g.r, g.g, g.b, float(ring[1]) * glow))
 	ci.draw_string(f, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, col)
 
 

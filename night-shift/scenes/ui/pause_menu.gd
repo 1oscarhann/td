@@ -37,11 +37,13 @@ func _ready() -> void:
 	_box.size = Vector2(320, 190)
 	_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_box)
-	var title := TextureRect.new()
+	# PAUSE, in the pixel font like everything else (light: it's over the game).
+	var title := Control.new()
 	title.name = "PauseText"
-	title.texture = load(PsxUi.PAUSE)
-	title.position = Vector2(-4, 0)
+	title.size = Vector2(320, 44)
 	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	title.draw.connect(func(): PsxUi.draw_heading(title, Vector2(0, 34), "PAUSE", PsxUi.SIZE_HEAD,
+			PsxUi.HEAD_LIGHT, PsxUi.HEAD_LIGHT_RIM))
 	_box.add_child(title)
 	menu = MenuList.new()
 	menu.position = Vector2(0, 48)
@@ -67,8 +69,7 @@ func _ready() -> void:
 	add_child(_sub_head)
 	_controls = Label.new()
 	_controls.position = Vector2(40, 84)
-	PsxUi.style(_controls, PsxUi.SIZE_LIST, PsxUi.COL_TEXT)
-	_controls.add_theme_constant_override("line_spacing", -5)   # (Source Sans has tall lines)
+	PsxUi.style_list(_controls)
 	_controls.visible = false
 	add_child(_controls)
 	settings_menu = SettingsMenu.new()

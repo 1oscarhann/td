@@ -41,16 +41,14 @@ the floor.
 
 ## fonts
 
-source sans 3: the menus, the title, the credits
-copyright 2010-2023 adobe (www.adobe.com), with reserved font name 'source'
-sil open font license 1.1: fonts/SourceSans3-OFL.txt
-
-pixelify sans: the signs, the licence wall, the debug overlays
+pixelify sans: the menus, the title, the credits, the signs, the licence
+wall, the debug overlays
 copyright 2021 the pixelify sans project authors
 (github.com/eifetx/pixelify-sans)
 sil open font license 1.1: fonts/PixelifySans-OFL.txt
 
-vt323: the words at the bottom of the screen, the checklist, the cameras
+vt323: the words at the bottom of the screen, the checklist, the cameras,
+the controls list
 copyright 2011 the vt323 project authors (peter hull)
 sil open font license 1.1: fonts/VT323-OFL.txt
 
