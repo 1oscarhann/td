@@ -44,7 +44,52 @@ It lives in project.godot (`application/config/version`).
   exe. If it doesn't start on yours, tell me what it does.
 - `export_presets.cfg`: the exe version is bumped to 0.7.0.0.
 
-## Test this first: the title logo
+## Test this first: the menu sounds
+
+You picked "menu sounds". Every menu now sounds like the game, cut from the
+ObsydianX packs (`tools/import_obsydianx.py`, the CUTS table), played by
+`AudioDirector.menu_sound(kind)`:
+
+| when | sound | from |
+|---|---|---|
+| the selection moves (keys or hover) | a 25 ms glitch grain, 3 variants, a few cents of wander | synth glitch stinger 3 |
+| enter on an item | the attack of a high piano cluster (semitones around C6), 0.75 s | piano stinger 2 |
+| back (esc, "back", "resume", "no") | the same cluster an octave down | piano stinger 1 |
+| a choice flips (on / off, text size) | a short drum glitch | drum glitch stinger 4 |
+| a slider moves | a synth grain, **pitched by the new value**; the volume sliders play it **on the bus they set**, so you hear the level you picked | synth glitch stinger 5 |
+| the pause menu opens | a low piano cluster, 1.2 s | piano stinger 6 |
+| clicking a greyed-out item (continue with no save) | the drum glitch, down a sixth | drum glitch stinger 4 |
+
+- No doubles. Items whose handler plays its own sound are `"quiet"` in
+  MenuList: continue / new shift (the start hit), yes (the start hit), no,
+  back, resume (the back cluster).
+- A rebind that takes plays confirm; esc out of it plays back. Leaving
+  brightness plays back.
+- The pause menu's sounds play while the game is paused (AudioDirector runs
+  always).
+- The old synth "tick" isn't played anywhere now (it's still in the library).
+- **F4:** "MENU SOUNDS (ObsydianX): n, last: kind".
+- Levels: the moves are cut at -16 dBFS and play at 0 dB. At -6 the title
+  drone buried them; I measured that in the recording.
+
+Check: the title (move, click the grey continue, enter settings, sliders,
+vsync, keys and esc, back, controls and esc, new shift), then in the game:
+esc (pause), controls, esc, resume.
+
+Tests: menu_sounds 18/18 (new: every sound, the right one once, the right
+bus and pitch, pause while paused), title 16/16, pause_settings 18/18,
+controls 7/7, flow 20/20, savegame 20/20, obsydianx 14/14, after 17/17.
+
+Honest:
+- **I can't hear these.** I picked them from spectrograms and onset scans,
+  and set the levels by measuring the recording. Listen to
+  `menu_sounds.mp4`. If the move blip sounds like a broken speaker instead
+  of a glitch, say so and I'll swap the grain.
+- The piano clusters are dissonant on purpose. Enter and back are pretty
+  loud for a menu: if they get annoying after the tenth time, the fix is
+  quieter (-20 / -22), not different sounds.
+
+## Before that: the title logo
 
 You picked "real title logo". The plain name at the top of the title is now a
 drawn logo, `art/ui/logo.png`, made by `tools/make_logo.py` (Pixelify Sans
@@ -87,7 +132,7 @@ Honest:
 - Pixelify's e is boxy, so "here" reads a bit like "hErE" up close.
 - The shimmer is subtle on purpose. You might not notice it at all.
 
-## Before that: the menus in the pixel font
+## Earlier: the menus in the pixel font
 
 You picked "pixel font menus". Every menu word is now the game's own pixel
 fonts, still on the PSX pack's art:

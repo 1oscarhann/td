@@ -363,6 +363,8 @@ func _pacing_text() -> String:
 	lines.append("DRONES (ObsydianX): low %s, high %s   STINGS: %d%s" % [
 			"off" if dl[0] <= -79.0 else "%.0f dB" % dl[0], "off" if dl[1] <= -79.0 else "%.0f dB" % dl[1],
 			AudioDirector.stings, " (next in %.0f s)" % dl[2] if dl[2] > 0.0 else ""])
+	lines.append("MENU SOUNDS (ObsydianX): %d, last: %s" % [AudioDirector.menu_sounds,
+			AudioDirector.last_menu_sound if AudioDirector.last_menu_sound != "" else "-"])
 	lines.append("SINCE LAST ENCOUNTER: %.0f s" % pc.seconds_since_encounter())
 	var alarm := ""
 	if GameState.zone < 1:

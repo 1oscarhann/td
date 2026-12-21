@@ -33,6 +33,10 @@ loop by tools/import_obsydianx.py (audio/obsydianx/)
 - when it sees you: sting_0 to 3 (stinger impact 1, 3, 4 and 5)
 - caught: caught_hit_0 (stinger drum 1, 3)
 - the credits after the ending: credits_piano_0 (piano ring mod stinger 12)
+- the menus: ui_move_0 to 2 (glitches cut from synth glitch stinger 3),
+  ui_adjust_0 (synth glitch stinger 5), ui_toggle_0 (drum glitch stinger 4),
+  ui_confirm_0, ui_back_0, ui_pause_0 (the attacks of piano stingers 2, 1
+  and 6)
 
 everything else you hear is made by the game itself, from noise and sine
 waves: the doors, the footsteps, the typing, the drone, the water, the lever,

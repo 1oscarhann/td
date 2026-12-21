@@ -170,7 +170,7 @@ func _build_ui() -> void:
 	_confirm.item_w = 80.0
 	_confirm.font_size = PsxUi.SIZE_MENU
 	_confirm.spacing = 30.0
-	_confirm.set_items([{"id": "yes", "text": "yes"}, {"id": "no", "text": "no"}])
+	_confirm.set_items([{"id": "yes", "text": "yes", "quiet": true}, {"id": "no", "text": "no", "quiet": true}])
 	_confirm.position = Vector2(230 - 70, 80)
 	_confirm.selected = 1
 	_confirm.activated.connect(_on_confirm)
@@ -190,8 +190,8 @@ func _build_ui() -> void:
 
 func _refresh_menu() -> void:
 	menu.set_items([
-		{"id": "continue", "text": "continue", "enabled": SaveStates.has_save()},
-		{"id": "new", "text": "new shift"},
+		{"id": "continue", "text": "continue", "enabled": SaveStates.has_save(), "quiet": true},
+		{"id": "new", "text": "new shift", "quiet": true},
 		{"id": "settings", "text": "settings"},
 		{"id": "controls", "text": "controls"},
 		{"id": "credits", "text": "credits"},
@@ -235,6 +235,7 @@ func _on_menu(id: String) -> void:
 			SaveStates.continue_game()
 		"new":
 			if SaveStates.has_save():
+				AudioDirector.menu_sound("confirm")
 				_show_menu(false)
 				_panel.visible = true
 				_confirm_label.visible = true
@@ -266,6 +267,7 @@ func _on_confirm(id: String) -> void:
 	if id == "yes":
 		_new_shift()
 	else:
+		AudioDirector.menu_sound("back")
 		_back_to_menu()
 		menu.select_id("new")
 
@@ -301,6 +303,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not back:
 		return
 	if _controls.visible:
+		AudioDirector.menu_sound("back")
 		_back_to_menu()
 		menu.select_id("controls")
 	elif _confirm.visible:

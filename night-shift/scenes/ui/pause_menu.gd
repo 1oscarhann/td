@@ -51,7 +51,7 @@ func _ready() -> void:
 	menu.spacing = 27.0
 	_box.add_child(menu)
 	menu.set_items([
-		{"id": "resume", "text": "resume"},
+		{"id": "resume", "text": "resume", "quiet": true},
 		{"id": "restart", "text": "restart from checkpoint"},
 		{"id": "controls", "text": "controls"},
 		{"id": "settings", "text": "settings"},
@@ -95,7 +95,7 @@ func _on_menu(id: String) -> void:
 		"resume":
 			close()
 		"restart":
-			close()
+			close(true)
 			restart_requested.emit()
 		"controls":
 			_show_controls()
@@ -139,11 +139,16 @@ func open() -> void:
 	menu.active = true
 	menu.select(0, false)
 	get_tree().paused = true
+	AudioDirector.menu_sound("pause")
 
 
-func close() -> void:
+## Back out one level (the controls), or close. `quiet`: no back sound (the
+## restart plays its own confirm).
+func close(quiet := false) -> void:
 	if settings_open():
 		return                              # (the settings handle their own Esc)
+	if not quiet:
+		AudioDirector.menu_sound("back")
 	if controls_open():
 		_controls.visible = false          # back to the menu first
 		_sub.visible = false

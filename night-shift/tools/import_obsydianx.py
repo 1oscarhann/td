@@ -15,6 +15,9 @@ runs straight into the start. 32 kHz stereo (they're wide; the stereo is most
 of what makes them big), Vorbis q3.
 Stingers (HITS): trimmed to where they've died away (-60 dB), a short fade
 out, 32 kHz stereo, q4.
+Menu sounds (CUTS): pieces cut out of the stingers by hand (times found with
+an onset scan: the glitch stingers stutter, and each stutter is a clean
+20-50 ms grain). A 2 ms fade in, then a fade out over the last part.
 """
 import os
 import subprocess
@@ -53,6 +56,34 @@ HITS = {
     # The credits after the ending: one long ring-mod piano note.
     "credits_piano": ["horror_01_stinger_piano_ring_mod_12.ogg"],
 }
+
+# name_N: (source file, start s, end s, fade out s). The menus' sounds.
+CUTS = {
+    # The selection moves: a tiny glitch of the synth stinger, three of them.
+    "ui_move": [("horror_01_stinger_synth_1_glitch_03.ogg", 0.196, 0.230, 0.012),
+                ("horror_01_stinger_synth_1_glitch_03.ogg", 0.222, 0.258, 0.012),
+                ("horror_01_stinger_synth_1_glitch_03.ogg", 0.600, 0.632, 0.012)],
+    # A value changes (sliders: pitched by the value, MenuList / SettingsMenu).
+    "ui_adjust": [("horror_01_stinger_synth_1_glitch_05.ogg", 0.286, 0.330, 0.014)],
+    # A toggle flips (and, pitched down, a greyed-out item clicked).
+    "ui_toggle": [("horror_01_stinger_drum_1_glitch_04.ogg", 0.120, 0.184, 0.020)],
+    # Confirm: the attack of a high piano cluster (C6-ish semitones), cut short.
+    "ui_confirm": [("horror_01_stinger_piano_02.ogg", 0.0, 0.75, 0.35)],
+    # Back: the same kind of cluster an octave down.
+    "ui_back": [("horror_01_stinger_piano_01.ogg", 0.0, 0.75, 0.35)],
+    # The pause menu opens: a low cluster, longer.
+    "ui_pause": [("horror_01_stinger_piano_06.ogg", 0.0, 1.2, 0.6)],
+}
+
+
+def cut(x, a, b, fade):
+    y = x[int(a * SR):int(b * SR)].copy()
+    n_in = min(int(0.002 * SR), len(y))
+    if a > 0.0:
+        y[:n_in] *= np.linspace(0.0, 1.0, n_in)[:, None]
+    n = min(int(fade * SR), len(y))
+    y[len(y) - n:] *= (np.cos(np.linspace(0.0, np.pi / 2, n)) ** 2)[:, None]
+    return y
 
 
 def find(root, name):
@@ -128,6 +159,9 @@ def main():
     for name, srcs in HITS.items():
         for i, src in enumerate(srcs):
             write("%s_%d" % (name, i), hit(load(find(root, src))), 4)
+    for name, parts in CUTS.items():
+        for i, (src, a, b, fade) in enumerate(parts):
+            write("%s_%d" % (name, i), cut(load(find(root, src)), a, b, fade), 5)
 
 
 if __name__ == "__main__":

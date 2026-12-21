@@ -83,6 +83,25 @@ const FILES := {
 	"caught_hit": [OBX + "caught_hit_0.ogg"],
 	# The credits after the ending: one long ring-mod piano note.
 	"credits_piano": [OBX + "credits_piano_0.ogg"],
+	# The menus (menu_sound()): glitch grains cut from the synth and drum
+	# stingers, and the attacks of the piano clusters.
+	"ui_move": [OBX + "ui_move_0.ogg", OBX + "ui_move_1.ogg", OBX + "ui_move_2.ogg"],
+	"ui_adjust": [OBX + "ui_adjust_0.ogg"],
+	"ui_toggle": [OBX + "ui_toggle_0.ogg"],
+	"ui_confirm": [OBX + "ui_confirm_0.ogg"],
+	"ui_back": [OBX + "ui_back_0.ogg"],
+	"ui_pause": [OBX + "ui_pause_0.ogg"],
+}
+## The menus' sounds (menu_sound(kind)): [sound, dB, pitch].
+## deny: a greyed-out item clicked (the toggle's drum, down a sixth).
+const MENU_SOUNDS := {
+	"move": ["ui_move", 0.0, 1.0],          # (the grains are cut at -16 dBFS:
+	"adjust": ["ui_adjust", -3.0, 1.0],     # at -6 the drone buried them)
+	"toggle": ["ui_toggle", -10.0, 1.0],
+	"confirm": ["ui_confirm", -16.0, 1.0],
+	"back": ["ui_back", -18.0, 1.0],
+	"pause": ["ui_pause", -14.0, 1.0],
+	"deny": ["ui_toggle", -12.0, 0.6],
 }
 ## Recordings that loop (also flagged loop=true in their .import files).
 const LOOPS := ["hum", "scrape", "thing_breath", "scrape_soft", "menu_drone", "menu_drone_after", "drone_low", "drone_high"]
@@ -117,6 +136,8 @@ var _drone_low: AudioStreamPlayer
 var _drone_high: AudioStreamPlayer
 var _sting_cd := 0.0
 var stings := 0                   # (F4: how many this session)
+var menu_sounds := 0              # (F4: menu sounds this session, and the last)
+var last_menu_sound := ""
 
 
 func _ready() -> void:
@@ -241,6 +262,22 @@ func sting(volume_db := -6.0) -> AudioStreamPlayer:
 	_sting_cd = STING_GAP
 	stings += 1
 	return play_ui("sting", volume_db)
+
+
+## A menu sound (MENU_SOUNDS: move, adjust, toggle, confirm, back, pause,
+## deny). `pitch` scales its own (a slider's sound rises with the value); `bus`
+## plays it on another bus (the volume sliders: you hear the new level).
+## Moves wander a few cents so scrolling doesn't machine-gun.
+func menu_sound(kind: String, pitch := 1.0, bus := &"") -> AudioStreamPlayer:
+	if not MENU_SOUNDS.has(kind):
+		return null
+	var m: Array = MENU_SOUNDS[kind]
+	var ps: float = float(m[2]) * pitch
+	if kind == "move":
+		ps *= _rng.randf_range(0.97, 1.03)
+	menu_sounds += 1
+	last_menu_sound = kind
+	return play_ui(m[0], float(m[1]), ps, bus)
 
 
 ## The title's drone: a player under `parent`, silent (fade it in), looping.
@@ -372,14 +409,15 @@ func play_at(sound: String, pos: Vector2, volume_db := 0.0, pitch_jitter := 0.08
 
 
 ## Non-positional sound (UI, the death sting).
-func play_ui(sound: String, volume_db := 0.0) -> AudioStreamPlayer:
+func play_ui(sound: String, volume_db := 0.0, pitch := 1.0, bus := &"") -> AudioStreamPlayer:
 	var stream := get_stream(sound)
 	if stream == null:
 		return null
 	var p := AudioStreamPlayer.new()
 	p.stream = stream
 	p.volume_db = volume_db
-	p.bus = CREATURE_BUS if sound in CREATURE_SOUNDS else (AMBIENCE_BUS if sound in AMBIENCE_SOUNDS else EFFECTS_BUS)
+	p.pitch_scale = pitch
+	p.bus = bus if bus != &"" else (CREATURE_BUS if sound in CREATURE_SOUNDS else (AMBIENCE_BUS if sound in AMBIENCE_SOUNDS else EFFECTS_BUS))
 	add_child(p)
 	p.finished.connect(p.queue_free)
 	p.play()

@@ -105,7 +105,7 @@ func _onoff(b: bool) -> String:
 ## A volume row: the slider and its percentage.
 func _vol(id: String, text: String) -> Dictionary:
 	var v := float(Settings.volume[id])
-	return {"id": id, "text": text, "value": _pct(v), "slider": v}
+	return {"id": id, "text": text, "value": _pct(v), "slider": v, "quiet": true}
 
 
 func _toggle(id: String, text: String, on: bool) -> Dictionary:
@@ -125,7 +125,7 @@ func _refresh() -> void:
 		{"id": "text_size", "text": "text size", "value": Settings.text_size, "choices": ["normal", "large"]},
 		_toggle("screen_shake", "screen shake", Settings.screen_shake),
 		{"id": "keys", "text": "keys"},
-		{"id": "back", "text": "back"},
+		{"id": "back", "text": "back", "quiet": true},
 	])
 	if sel >= 0:
 		list.selected = sel
@@ -134,7 +134,7 @@ func _refresh() -> void:
 		var k := "[press a key]" if capturing == a else Controls.keys_text([a])
 		rows.append({"id": a, "text": Settings.action_name(a), "value": k})
 	rows.append({"id": "reset", "text": "reset to defaults"})
-	rows.append({"id": "back", "text": "back"})
+	rows.append({"id": "back", "text": "back", "quiet": true})
 	var ksel := keys.selected
 	keys.set_items(rows)
 	if ksel >= 0:
@@ -162,7 +162,8 @@ func _on_adjusted(id: String, dir: int) -> void:
 	match id:
 		"master", "effects", "ambience", "creature":
 			Settings.set_volume(id, snappedf(float(Settings.volume[id]) + 0.1 * dir, 0.1))
-			AudioDirector.play_ui("tick", -10.0)
+			# on the bus it sets, pitched by the new level: you hear it
+			AudioDirector.menu_sound("adjust", 0.75 + 0.5 * float(Settings.volume[id]), Settings.VOLUME_BUSES[id])
 		"fullscreen":
 			Settings.set_fullscreen(not Settings.fullscreen)
 		"vsync":
@@ -190,6 +191,7 @@ func open_brightness() -> void:
 	_bright = BrightnessScreen.new()
 	add_child(_bright)
 	_bright.done.connect(func():
+		AudioDirector.menu_sound("back")
 		_bright.queue_free()
 		_bright = null
 		list.active = true
@@ -202,6 +204,7 @@ func _on_key_row(id: String) -> void:
 		"reset":
 			Settings.reset_keys()
 		"back":
+			AudioDirector.menu_sound("back")
 			_show_keys(false)
 			list.select_id("keys")
 		_:
@@ -211,6 +214,7 @@ func _on_key_row(id: String) -> void:
 
 
 func close() -> void:
+	AudioDirector.menu_sound("back")
 	visible = false
 	capturing = ""
 	closed.emit()
@@ -223,6 +227,7 @@ func _input(event: InputEvent) -> void:
 	var ev: InputEvent = null
 	if event is InputEventKey and event.pressed and not event.echo:
 		if (event as InputEventKey).keycode == KEY_ESCAPE and capturing != "pause":
+			AudioDirector.menu_sound("back")
 			_end_capture()
 			get_viewport().set_input_as_handled()
 			return
@@ -236,6 +241,7 @@ func _input(event: InputEvent) -> void:
 	if ev == null:
 		return
 	Settings.rebind(capturing, ev)
+	AudioDirector.menu_sound("confirm")
 	_end_capture()
 	get_viewport().set_input_as_handled()
 
@@ -251,6 +257,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event.is_action_pressed("pause") or event.is_action_pressed("ui_cancel"):
 		if keys.visible:
+			AudioDirector.menu_sound("back")
 			_show_keys(false)
 			list.select_id("keys")
 		else:

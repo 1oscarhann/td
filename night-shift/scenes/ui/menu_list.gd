@@ -1,12 +1,17 @@
 class_name MenuList
 extends Control
 ## The menus' one look, the PSX UI pack's (PsxUi): ">>  new shift" in light
-## grey; the selected item goes white with a soft pink-grey halo, and a quiet
-## tick plays when the selection moves. Greyed-out items are dark.
+## grey; the selected item goes white with a soft pink-grey halo. Greyed-out
+## items are dark.
+## Sounds (AudioDirector.menu_sound, ObsydianX): a glitch grain when the
+## selection moves, a piano cluster on enter, the drum grain when a choice
+## flips, the synth grain when a slider moves, the drum low when a greyed-out
+## item is clicked. An item with "quiet": true makes none on enter or change:
+## whoever handles it plays its own (a new shift's hit, back's lower cluster).
 ## Used by the title, the pause menu, the settings and the yes / no question.
 ##
 ## Items: {id, text, value ("" = none), enabled, slider (0..1, a tick bar),
-## choices (["on", "off"]: drawn "[ ON / OFF ]", the current one lit)}.
+## choices (["on", "off"]: drawn "[ ON / OFF ]", the current one lit), quiet}.
 ## Items with a value change with left / right or a click on the value.
 ## Keys: up / down (W / S, arrows), enter / space / E, left / right (A / D).
 ## A horizontal list (yes / no) moves with left / right as well.
@@ -46,7 +51,8 @@ func set_items(list: Array) -> void:
 	for it in list:
 		var d: Dictionary = {"id": str(it.get("id", "")), "text": str(it.get("text", "")),
 				"value": str(it.get("value", "")), "enabled": bool(it.get("enabled", true)),
-				"slider": float(it.get("slider", -1.0)), "choices": it.get("choices", [])}
+				"slider": float(it.get("slider", -1.0)), "choices": it.get("choices", []),
+				"quiet": bool(it.get("quiet", false))}
 		items.append(d)
 	_warm.resize(items.size())
 	for i in _warm.size():
@@ -112,7 +118,7 @@ func select(i: int, sound := true) -> void:
 	if i < 0 or i >= items.size() or not items[i].enabled:
 		return
 	if i != selected and sound:
-		AudioDirector.play_ui("tick", -16.0)
+		AudioDirector.menu_sound("move")
 	selected = i
 	queue_redraw()
 
@@ -137,7 +143,27 @@ func move(step: int) -> void:
 
 func activate() -> void:
 	if selected >= 0 and items[selected].enabled:
-		activated.emit(items[selected].id)
+		_fire(selected)
+
+
+## Enter (or a click) on item i: its sound, then the signal.
+func _fire(i: int) -> void:
+	if not items[i].quiet:
+		AudioDirector.menu_sound("confirm")
+	activated.emit(items[i].id)
+
+
+## Left / right (or a click on the value) on item i.
+func _adjust(i: int, dir: int) -> void:
+	var it: Dictionary = items[i]
+	if not it.quiet:
+		if not (it.choices as Array).is_empty():
+			AudioDirector.menu_sound("toggle")
+		elif float(it.slider) >= 0.0:
+			AudioDirector.menu_sound("adjust", 0.75 + 0.5 * clampf(float(it.slider) + 0.1 * dir, 0.0, 1.0))
+		else:
+			AudioDirector.menu_sound("confirm")
+	adjusted.emit(it.id, dir)
 
 
 func _has_value(i: int) -> bool:
@@ -171,13 +197,17 @@ func _gui_input(event: InputEvent) -> void:
 	var mb := event as InputEventMouseButton
 	if mb != null and mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
 		var i := _row_at(mb.position)
-		if i < 0 or not items[i].enabled:
+		if i < 0:
+			return
+		if not items[i].enabled:
+			AudioDirector.menu_sound("deny")
+			accept_event()
 			return
 		select(i, false)
 		if _has_value(i):
-			adjusted.emit(items[i].id, -1 if mb.position.x < value_x + value_w * 0.5 else 1)
+			_adjust(i, -1 if mb.position.x < value_x + value_w * 0.5 else 1)
 		else:
-			activated.emit(items[i].id)
+			_fire(i)
 		accept_event()
 
 
@@ -198,12 +228,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		move(-1 if left else 1)
 	elif left or right:
 		if _has_value(selected):
-			adjusted.emit(items[selected].id, -1 if left else 1)
+			_adjust(selected, -1 if left else 1)
 		else:
 			return
 	elif not key.echo and (kc in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE] or event.is_action_pressed("interact")):
 		if _has_value(selected):
-			adjusted.emit(items[selected].id, 1)
+			_adjust(selected, 1)
 		else:
 			activate()
 	else:
