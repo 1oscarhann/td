@@ -1,15 +1,17 @@
 extends Node2D
 ## The title, in the PSX UI pack's look (PsxUi): its dark rust smear full
-## screen, the name top left in dark capitals-style lettering over the bright
-## part of the smear (with the old blinking block cursor), and the menu as the
-## pack draws it: ">>  new shift", the selected one white with a soft halo.
+## screen, the logo top left (art/ui/logo.png, tools/make_logo.py): "it's
+## warm" cold on the bright part of the smear, "down here" sunk into the dark
+## part, melting, with a heat shimmer (logo_heat.gdshader) and the old
+## blinking block cursor after it. The menu as the pack draws it:
+## ">>  new shift", the selected one white with a soft halo.
 ## (The live crack scene this replaced is gone, on purpose.)
 ## Sound: a low drone (ObsydianX), the hum and far drips under it. Once per
 ## launch, after 60 s without input: three slow taps from below.
 ## Never anything of the Thing, here or in any menu.
-## Once you've finished it (Settings.finished): the name reads "it's warm in
-## here" (like the window), the smear has gone warm, and the cursor has
-## stopped blinking.
+## Once you've finished it (Settings.finished): the logo reads "it's warm in
+## here" (like the window), the shimmer has taken the whole name, the smear
+## has gone warm, and the cursor has stopped blinking.
 
 const IDLE_TAPS := 60.0
 const SAVE_CONFIRM := "start a new shift? your last one will be lost."
@@ -17,7 +19,16 @@ const NAME := "it's warm down here"
 const NAME_AFTER := "it's warm in here"
 ## The smear after the ending: the cold white at the top has gone warm.
 const WARM_TINT := Color(1.0, 0.80, 0.66)
-const MENU_AT := Vector2(40, 116)
+const MENU_AT := Vector2(40, 124)
+const LOGO := "res://art/ui/logo.png"
+const LOGO_AFTER := "res://art/ui/logo_after.png"
+const LOGO_AT := Vector2(20, 8)
+## The block cursor, in the logo's own pixels (make_logo.py prints these):
+## after the warm line's last letter, on its baseline.
+const LOGO_CURSOR := Rect2(267, 36, 12, 28)
+const LOGO_AFTER_CURSOR := Rect2(184, 34, 12, 28)
+const CURSOR_COL := Color8(190, 58, 30)
+const CURSOR_EDGE := Color8(20, 6, 8, 200)
 
 var idle := 0.0
 var taps_played := false
@@ -29,6 +40,7 @@ var _ui: CanvasLayer
 var _bg: TextureRect
 var menu: MenuList
 var _title: Control
+var logo: TextureRect
 var _panel: NinePatchRect
 var _confirm: MenuList
 var _confirm_label: Label
@@ -110,6 +122,18 @@ func _build_ui() -> void:
 	back.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_ui.add_child(back)
 	_bg = PsxUi.backdrop(back, WARM_TINT if finished else Color.WHITE)
+	logo = TextureRect.new()
+	logo.texture = load(LOGO_AFTER if finished else LOGO)
+	logo.position = LOGO_AT
+	logo.size = logo.texture.get_size()
+	logo.stretch_mode = TextureRect.STRETCH_KEEP
+	logo.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	logo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var heat := ShaderMaterial.new()
+	heat.shader = load("res://scenes/title/logo_heat.gdshader")
+	heat.set_shader_parameter("warm_from", 0.0 if finished else 0.40)
+	logo.material = heat
+	_ui.add_child(logo)
 	_title = Control.new()
 	_title.position = Vector2.ZERO
 	_title.size = Vector2(640, 100)
@@ -175,19 +199,24 @@ func _refresh_menu() -> void:
 	])
 
 
-## The name (or "CONTROLS" over the controls) top left, over the bright smear.
+## The logo's cursor (or "CONTROLS" over the controls) top left.
 func _draw_title() -> void:
+	var on_menu := not (settings_menu != null and settings_menu.visible) and not (_controls != null and _controls.visible)
+	if logo != null:
+		logo.visible = on_menu
 	if settings_menu != null and settings_menu.visible:
 		return                                # (the settings draw their own)
 	if _controls != null and _controls.visible:
 		PsxUi.draw_heading(_title, Vector2(22, 50), "CONTROLS")
 		return
-	var text := NAME_AFTER if finished else NAME
-	PsxUi.draw_heading(_title, Vector2(22, 50), text)
-	# The block cursor, blinking (still, after the ending).
+	# The block cursor, blinking (still, after the ending), ember like the
+	# warm line, with its dark edge.
 	if finished or fmod(_t, 1.06) < 0.53:
-		var w := roundf(PsxUi.font().get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, PsxUi.SIZE_HEAD).x)
-		_title.draw_rect(Rect2(22 + w + 6, 22, 12, 28), PsxUi.COL_HEAD)
+		var r := LOGO_AFTER_CURSOR if finished else LOGO_CURSOR
+		r.position += LOGO_AT
+		_title.draw_rect(r.grow(1), CURSOR_EDGE)
+		_title.draw_rect(r, CURSOR_COL)
+		_title.draw_rect(Rect2(r.position, Vector2(r.size.x, 1)), CURSOR_COL.lightened(0.3))
 
 
 func _show_menu(on: bool) -> void:

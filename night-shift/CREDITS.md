@@ -41,8 +41,8 @@ the floor.
 
 ## fonts
 
-pixelify sans: the menus, the title, the credits, the signs, the licence
-wall, the debug overlays
+pixelify sans: the menus, the title and its logo, the credits, the signs,
+the licence wall, the debug overlays
 copyright 2021 the pixelify sans project authors
 (github.com/eifetx/pixelify-sans)
 sil open font license 1.1: fonts/PixelifySans-OFL.txt
@@ -60,9 +60,11 @@ github.com/googlefonts/opensans
 
 ## art
 
-the menus' backdrop, the text box and the "pause" lettering: free psx ui by
-rohhsa (rohhsa.itch.io), skin 01. its words wiped off and cut to the
-screen by tools/import_psxui.py (art/ui/psx/). free, from the pack's readme.
+the menus' backdrop and the text box: free psx ui by rohhsa
+(rohhsa.itch.io), skin 01. its words wiped off and cut to the screen by
+tools/import_psxui.py (art/ui/psx/). free, from the pack's readme.
+
+the title logo: pixelify sans, sunk and melted by tools/make_logo.py.
 
 every tile, sprite and creature, and his face at the end, is drawn by the
 game's own tools (tools/).

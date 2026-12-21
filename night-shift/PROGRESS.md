@@ -44,7 +44,50 @@ It lives in project.godot (`application/config/version`).
   exe. If it doesn't start on yours, tell me what it does.
 - `export_presets.cfg`: the exe version is bumped to 0.7.0.0.
 
-## Test this first: the menus in the pixel font
+## Test this first: the title logo
+
+You picked "real title logo". The plain name at the top of the title is now a
+drawn logo, `art/ui/logo.png`, made by `tools/make_logo.py` (Pixelify Sans
+at 44 px, so it matches every other heading):
+- **"it's warm"** stays flat and cold: dark ash with the headings' light rim,
+  on the bright part of the smear.
+- **"down here"** sits under it, a little to the right, and has sunk. Every
+  letter drops whole, by its own amount (deepest mid-word, a pixel or two of
+  unevenness), with one font pixel of extra tracking so no two letters touch.
+  It's shaded rust to ember downward, with a dark edge.
+- **Drips** run off the feet of its stems only (d, w, n, h, the last e),
+  thinning to 2 px with a hot bead at the end. Drips off arms or bowls made
+  r read as n and e as g, so those are off. One tiny drip starts off the
+  cold line.
+- **Heat shimmer** (`scenes/title/logo_heat.gdshader`): rows of the warm line
+  slide one pixel sideways and back in slow bands that rise, and its embers
+  breathe. Whole pixels only, so it never smears.
+- **The blinking block cursor** is back, ember-coloured, after "here", on its
+  baseline.
+- **After the ending:** "it's warm" over "in here" (`logo_after.png`). The
+  shimmer covers the whole name, and the cursor stays lit.
+- The menu moved down 8 px to make room. CONTROLS and the settings headings
+  are unchanged, and the logo hides behind them.
+- The logo's word positions are baked: if you change the words or seed,
+  re-run `make_logo.py` and copy the cursor rects it prints into title.gd
+  (`LOGO_CURSOR`, `LOGO_AFTER_CURSOR`).
+
+Check: the title (watch it for ~5 s for the shimmer and blink), the title
+after the ending, controls and settings (the logo makes way).
+
+Tests: title 16/16, after 17/17, fonts 18/18, flow 20/20.
+
+Honest:
+- It's the same size as the old heading (264 x 96 of 640 x 360). A title
+  logo could be twice that, but at 88 px "it's warm down here" eats the
+  screen and fights the menu.
+- On the mid-grey of the smear the warm line reads as **blood**, not heat.
+  That's arguably scarier, but it isn't "warm". If you want it hotter
+  (orange glowing on black), the smear's dark band has to come up behind it.
+- Pixelify's e is boxy, so "here" reads a bit like "hErE" up close.
+- The shimmer is subtle on purpose. You might not notice it at all.
+
+## Before that: the menus in the pixel font
 
 You picked "pixel font menus". Every menu word is now the game's own pixel
 fonts, still on the PSX pack's art:
@@ -67,8 +110,7 @@ fonts, still on the PSX pack's art:
 - Sliders: more gap before the "100%".
 - **Source Sans 3 is deleted** (the font files and its credit). Nothing uses
   it.
-- The title still says the name in plain Pixelify for now. The real logo is
-  the next part.
+- (The title's name was plain Pixelify here. The logo replaced it, above.)
 
 Check: title, the yes / no, controls, settings, keys, pause, pause > controls
 and settings, credits.
@@ -77,7 +119,7 @@ Honest: it now matches the game, but the pack's art was drawn for soft
 lettering, and chunky pixel text on a smooth smear is a style mix. It reads
 fine in the shots. If it looks cheap in motion on your screen, say so.
 
-## Before that: THE TAPE is out of the game (kept for later)
+## Earlier: THE TAPE is out of the game (kept for later)
 
 You asked for it gone completely and kept for later. Done:
 - **In the game, nothing of it is left.** No camcorder, no footage, no
