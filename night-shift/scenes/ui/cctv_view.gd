@@ -89,6 +89,9 @@ func open() -> void:
 	check_count += 1
 	for f in get_tree().get_nodes_in_group("cctv_figure"):
 		f.on_check(check_count)
+		# He's somewhere new: a glitch under the feed (once per place, per shift).
+		if f.stage != "":
+			AudioDirector.story_sting("cctv", "cctv_" + f.stage)
 	for vp: SubViewport in _viewports:
 		vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	visible = true

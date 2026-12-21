@@ -14,6 +14,9 @@ extends Node2D
 
 ## name -> [world position, pose ("side" or "front")]. Set by the level.
 var stages: Dictionary = {}
+## Where he is this check ("" = not on the feeds). CCTVView plays the glitch
+## the first time each one's seen (AudioDirector.story_sting).
+var stage := ""
 var _pose := "side"
 var _trip_seen := -1
 var _checks_this_trip := 0
@@ -32,7 +35,7 @@ func on_check(check_count: int) -> void:
 		_trip_seen = GameState.trips
 		_checks_this_trip = 0
 	_checks_this_trip += 1
-	var stage := ""
+	stage = ""
 	match GameState.trips:
 		0:
 			stage = "" if check_count <= 1 else "corner"
@@ -43,6 +46,8 @@ func on_check(check_count: int) -> void:
 		_:
 			stage = "panel" if _checks_this_trip <= 1 else "facing"
 	visible = stage != "" and stages.has(stage)
+	if not visible:
+		stage = ""
 	if visible:
 		position = stages[stage][0]
 		_pose = stages[stage][1]

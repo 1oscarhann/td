@@ -26,6 +26,8 @@ func _ready() -> void:
 	# The level read GameState.zone in its own _ready (before this reset), so
 	# re-apply: matters when the ending reloads the scene from a deeper zone.
 	level._apply_zone(GameState.zone, true)
+	_last_zone = GameState.zone
+	GameState.zone_changed.connect(_on_zone_changed)
 	GameState.player = player
 	GameState.torch = player.torch
 	player.global_position = level.player_start
@@ -64,6 +66,7 @@ var _gizmos: Node2D = null
 var _pacing_debug := false
 var _pause: Control = null
 var _ending := false
+var _last_zone := 0         # (the zone stinger: only walking one deeper)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -349,6 +352,14 @@ func _creature_lines() -> String:
 	return "   ".join(out) if out.size() > 0 else "no other creatures nearby"
 
 
+## One zone deeper on foot (not a load, a checkpoint or a debug jump): the
+## zone's slow piano, the first time this shift.
+func _on_zone_changed(z: int) -> void:
+	if z == _last_zone + 1 and z >= 1:
+		AudioDirector.story_sting("zone", "zone_%d" % z, z - 1)
+	_last_zone = z
+
+
 ## F4: the pacing director.
 func _pacing_text() -> String:
 	var pc: Pacing = level.pacing
@@ -363,6 +374,10 @@ func _pacing_text() -> String:
 	lines.append("DRONES (ObsydianX): low %s, high %s   STINGS: %d%s" % [
 			"off" if dl[0] <= -79.0 else "%.0f dB" % dl[0], "off" if dl[1] <= -79.0 else "%.0f dB" % dl[1],
 			AudioDirector.stings, " (next in %.0f s)" % dl[2] if dl[2] > 0.0 else ""])
+	var sp: Array = AudioDirector.story_played
+	lines.append("STORY STINGS (ObsydianX): %d this shift%s%s" % [sp.size(),
+			(", last: %s %.0f s ago" % [sp[-1][0], AudioDirector._story_t - float(sp[-1][1])]) if not sp.is_empty() else "",
+			(", waiting: " + str(AudioDirector._story_pending[1])) if not AudioDirector._story_pending.is_empty() else ""])
 	lines.append("MENU SOUNDS (ObsydianX): %d, last: %s" % [AudioDirector.menu_sounds,
 			AudioDirector.last_menu_sound if AudioDirector.last_menu_sound != "" else "-"])
 	lines.append("SINCE LAST ENCOUNTER: %.0f s" % pc.seconds_since_encounter())

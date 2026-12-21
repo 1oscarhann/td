@@ -161,6 +161,7 @@ func read_save() -> Dictionary:
 ## The title's "new shift": the old save goes, a fresh run starts.
 func new_game() -> void:
 	delete_save()
+	AudioDirector.forget_story()          # (a new shift hears them all again)
 	_pending = {}
 	autosave_pending = false
 	get_tree().paused = false

@@ -43,6 +43,7 @@ func _physics_process(delta: float) -> void:
 			if _lit_time > 0.6 and GameState.encounter_ready("leg"):
 				state = State.REVEAL
 				GameState.mark_encounter("leg", "leg", 1e9)
+				AudioDirector.story_sting("glimpse", "leg")
 				AudioDirector.play_at("scrape", global_position, -14.0, 0.05, 260.0, 0.6)
 		State.REVEAL:
 			# Out in little jerks, not a smooth slide.

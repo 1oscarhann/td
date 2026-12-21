@@ -36,7 +36,8 @@ const CREATURE_SOUNDS := ["wet_click", "scrape", "thing_breath", "scrape_soft", 
 		"wail_distant", "growl", "call", "scream", "rattle", "crackle", "buzz", "ping", "pull_under",
 		"tap", "crack", "knock"]
 const AMBIENCE_SOUNDS := ["hum", "drip", "fridge_hum", "drone", "heartbeat", "breath_in", "breath_out", "gurgle", "creak",
-		"menu_drone", "menu_drone_after", "drone_low", "drone_high", "credits_piano"]
+		"menu_drone", "menu_drone_after", "drone_low", "drone_high", "credits_piano",
+		"glimpse", "cctv_glitch", "zone_piano"]
 
 const ENGINE := "res://audio/engine/"
 const CREATURE := "res://audio/creature/"
@@ -91,7 +92,25 @@ const FILES := {
 	"ui_confirm": [OBX + "ui_confirm_0.ogg"],
 	"ui_back": [OBX + "ui_back_0.ogg"],
 	"ui_pause": [OBX + "ui_pause_0.ogg"],
+	# In play (story_sting()): a glimpse of it, the CCTV man moved, a new zone.
+	"glimpse": [OBX + "glimpse_0.ogg", OBX + "glimpse_1.ogg"],
+	"cctv_glitch": [OBX + "cctv_glitch_0.ogg", OBX + "cctv_glitch_1.ogg", OBX + "cctv_glitch_2.ogg"],
+	"zone_piano": [OBX + "zone_piano_0.ogg", OBX + "zone_piano_1.ogg", OBX + "zone_piano_2.ogg",
+			OBX + "zone_piano_3.ogg"],
 }
+## The stingers in play (story_sting(kind, key)): [sound, dB]. Each key plays
+## once per shift (forget_story() on a new shift), never within STORY_GAP s of
+## another, nor within STORY_AFTER_STING s of the Thing's own sting: a blocked
+## one waits up to STORY_WAIT s, then it's dropped. Never while the world's
+## silent (dying) or muted.
+const STORY := {
+	"glimpse": ["glimpse", -18.0],
+	"cctv": ["cctv_glitch", -14.0],
+	"zone": ["zone_piano", -12.0],
+}
+const STORY_GAP := 12.0
+const STORY_AFTER_STING := 4.0
+const STORY_WAIT := 6.0
 ## The menus' sounds (menu_sound(kind)): [sound, dB, pitch].
 ## deny: a greyed-out item clicked (the toggle's drum, down a sixth).
 const MENU_SOUNDS := {
@@ -138,6 +157,13 @@ var _sting_cd := 0.0
 var stings := 0                   # (F4: how many this session)
 var menu_sounds := 0              # (F4: menu sounds this session, and the last)
 var last_menu_sound := ""
+## F4: [[key, game-clock-free seconds since launch]], newest last.
+var story_played: Array = []
+var _story_done: Dictionary = {}  # key -> true (this shift)
+var _story_cd := 0.0
+var _story_pending: Array = []    # [kind, key, variant, expires (s)]
+var _story_t := 0.0
+var world_silent := false
 
 
 func _ready() -> void:
@@ -201,6 +227,15 @@ func ambience_lowpass_on() -> bool:
 func _process(delta: float) -> void:
 	_drone_hush = maxf(0.0, _drone_hush - delta)
 	_sting_cd = maxf(0.0, _sting_cd - delta)
+	_story_t += delta
+	_story_cd = maxf(0.0, _story_cd - delta)
+	if not _story_pending.is_empty():
+		if _story_t > float(_story_pending[3]):
+			_story_pending = []           # waited too long: the moment's gone
+		elif _story_ok():
+			var p: Array = _story_pending
+			_story_pending = []
+			_story_play(p[0], p[1], p[2])
 	var target := -80.0
 	var t := clampf(tension, 0.0, 1.0)
 	var low := -80.0
@@ -278,6 +313,45 @@ func menu_sound(kind: String, pitch := 1.0, bus := &"") -> AudioStreamPlayer:
 	menu_sounds += 1
 	last_menu_sound = kind
 	return play_ui(m[0], float(m[1]), ps, bus)
+
+
+## A stinger in play (STORY: glimpse, cctv, zone). `key` says which moment
+## (once per shift each: "glimpse_eye", "cctv_corner", "zone_2"...);
+## `variant` picks the recording (-1: any; the zones each have their own).
+## Returns true if it played now or is waiting its turn.
+func story_sting(kind: String, key: String, variant := -1) -> bool:
+	if not STORY.has(kind) or _story_done.has(key) or world_silent:
+		return false
+	if _story_ok():
+		_story_play(kind, key, variant)
+	else:
+		_story_pending = [kind, key, variant, _story_t + STORY_WAIT]
+	return true
+
+
+func _story_ok() -> bool:
+	return _story_cd <= 0.0 and _sting_cd <= STING_GAP - STORY_AFTER_STING and not is_silenced() and not world_silent
+
+
+func _story_play(kind: String, key: String, variant: int) -> void:
+	if _story_done.has(key):
+		return
+	_story_done[key] = true
+	_story_cd = STORY_GAP
+	story_played.append([key, _story_t])
+	var m: Array = STORY[kind]
+	var p := play_ui(m[0], float(m[1]))
+	if p != null and variant >= 0:
+		p.stream = get_variant(m[0], variant)
+		p.play()
+
+
+## A new shift: every story stinger can play again.
+func forget_story() -> void:
+	_story_done.clear()
+	story_played.clear()
+	_story_pending = []
+	_story_cd = 0.0
 
 
 ## The title's drone: a player under `parent`, silent (fade it in), looping.
@@ -360,6 +434,9 @@ func is_silenced() -> bool:
 ## Death: every world sound stops dead (creatures, ambience, far-away calls,
 ## the drone). UI sounds (the caught sting, the bottom text) still play.
 func set_world_silent(on: bool) -> void:
+	world_silent = on
+	if on:
+		_story_pending = []
 	for bus: StringName in [WORLD_BUS, AMB_WORLD_BUS, CREATURE_WORLD_BUS, DISTANT_BUS, MUFFLED_BUS, MUFFLED_AMB_BUS]:
 		var idx := AudioServer.get_bus_index(bus)
 		if idx != -1:

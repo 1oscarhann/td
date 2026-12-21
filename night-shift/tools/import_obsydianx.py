@@ -55,6 +55,15 @@ HITS = {
     "caught_hit": ["horror_01_stinger_drum_1_03.ogg"],
     # The credits after the ending: one long ring-mod piano note.
     "credits_piano": ["horror_01_stinger_piano_ring_mod_12.ogg"],
+    # In play (AudioDirector.story_sting): you glimpse it (the eye, the one
+    # crossing, the leg): a string stab, far back in the mix.
+    "glimpse": ["horror_01_stinger_violin_02.ogg", "horror_01_stinger_violin_04.ogg"],
+    # The man on the CCTV has moved since you last looked: a glitch under the feed.
+    "cctv_glitch": ["horror_01_stinger_impact_glitch_02.ogg", "horror_01_stinger_impact_glitch_03.ogg",
+                    "horror_01_stinger_impact_glitch_05.ogg"],
+    # The first time down into zones 1, 2, 3, 4: a slow low piano, one each.
+    "zone_piano": ["horror_01_stinger_piano_11.ogg", "horror_01_stinger_piano_13.ogg",
+                   "horror_01_stinger_piano_14.ogg", "horror_01_stinger_piano_15.ogg"],
 }
 
 # name_N: (source file, start s, end s, fade out s). The menus' sounds.

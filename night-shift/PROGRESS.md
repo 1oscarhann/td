@@ -44,7 +44,55 @@ It lives in project.godot (`application/config/version`).
   exe. If it doesn't start on yours, tell me what it does.
 - `export_presets.cfg`: the exe version is bumped to 0.7.0.0.
 
-## Test this first: the menu sounds
+## Test this first: the ObsydianX stingers in play
+
+You picked "more pack SFX in game". Three moments now get a stinger from the
+packs, played by `AudioDirector.story_sting(kind, key)`:
+
+| moment | sound | level |
+|---|---|---|
+| **a glimpse**: the eye answers your torch, the one crossing the end of a room, the leg | a string stab (violin stingers 2 / 4), far back | -18 dB |
+| **the CCTV**: the man's somewhere new since you last looked (corner, crisps, counter, panel, facing) | a glitch hit under the feed (impact glitch 2 / 3 / 5) | -14 dB |
+| **one zone deeper, on foot**: the first time into zones 1, 2, 3, 4 | that zone's own slow, low piano (piano stingers 11 / 13 / 14 / 15), ~10 s | -12 dB |
+
+Rules (so they stay special):
+- **Once per shift each** (each glimpse, each CCTV place, each zone). A new
+  shift hears them all again. A restart from checkpoint doesn't.
+- **Never stacked:** 12 s between any two, and none in the 4 s after the
+  Thing's own sting. A blocked one waits up to 6 s, then it's dropped (and
+  can still play later).
+- **Zones only on foot:** walking one zone deeper. A continue, a checkpoint
+  load or a debug jump lands you in a zone without the piano.
+- Never while you're dying (the world's silent) or muted.
+- On the Ambience bus (they're score, not world sounds): the ambience slider
+  sets them.
+- **F4:** "STORY STINGS (ObsydianX): n this shift, last: key, waiting: key".
+
+Check: zone 1 to 2 on foot (piano), the eye in zone 2 (stab when it glints),
+the CCTV after a trip upstairs (glitch), F4 while it happens.
+
+Tests: story_sting 15/15 (new: each moment, the gap, waiting after the sting,
+dropping after 6 s, dying, the CCTV once per place, F4, new shift).
+Regression, all PASS: gate 8, shop_trips 18, hide 7, scream 9, title 16,
+menu_sounds 18, flow 20, savegame 20, savestate, lesson, door_follow, reach,
+stalker_d, softlock. (Those last six print the old test-harness compile
+errors, scripts naming autoloads before they exist; same as before, verdicts
+PASS.) leg_test runs clean (it has no verdict line).
+**descent_test fails "down1 y=144 loops=4"**, and it fails the same on the
+commit before this work (checked by stashing these changes), so it's old.
+I haven't chased it.
+
+Honest:
+- **I can't hear these either.** The violin stab is the loudest kind of
+  stinger in the packs (a hard bowed hit for 0.5 s, then a low ring), so it's
+  at -18. If it's too much for something as quiet as the eye's one pixel,
+  the fix is the glimpse line in `AudioDirector.STORY`.
+- The zone pianos are long (10 s) and sit under the zone's first room. If
+  they clash with W / T's first lines there, say so.
+- I didn't add stingers to the doors. The doors already have the creak and
+  the adrenaline, and a stinger on every door would be noise.
+
+## Before that: the menu sounds
 
 You picked "menu sounds". Every menu now sounds like the game, cut from the
 ObsydianX packs (`tools/import_obsydianx.py`, the CUTS table), played by
@@ -89,7 +137,7 @@ Honest:
   loud for a menu: if they get annoying after the tenth time, the fix is
   quieter (-20 / -22), not different sounds.
 
-## Before that: the title logo
+## Earlier: the title logo
 
 You picked "real title logo". The plain name at the top of the title is now a
 drawn logo, `art/ui/logo.png`, made by `tools/make_logo.py` (Pixelify Sans

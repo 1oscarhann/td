@@ -90,6 +90,7 @@ func _eye(delta: float, p: Node2D) -> void:
 	if _glint_on:
 		if _glinted == 0.0:
 			GameState.mark_encounter("glimpse", "glimpse_eye", 1e9)
+			AudioDirector.story_sting("glimpse", "glimpse_eye")      # (the string stab, far back)
 		_glinted += delta
 	if absf(p.global_position.x - global_position.x) < vanish_range or _glinted > 1.2:
 		# It pulls back, away from you, fast.
@@ -108,6 +109,7 @@ func _cross(p: Node2D) -> void:
 			_started = true
 			visible = true
 			GameState.mark_encounter("glimpse", "glimpse_cross", 1e9)
+			AudioDirector.story_sting("glimpse", "glimpse_cross")
 			speed_override = 32.0
 			target_x = to_x
 		return
