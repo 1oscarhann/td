@@ -185,8 +185,8 @@ d('hide', X(Z24, 3), 19, kind='tarp')        # the hiding lesson's spot: right b
 # over to the one you came in by. See thing_lesson.gd.
 d('lesson', X(Z24, 2), 19, trigger=X(Z24, 2), from_door='z24_z26', exit_door='z24_z23')
 d('backdoor', X(Z24, 9), 19, id='z24_z25', to='z25_z24', look='metal')
-# THE TAPE: an old door left ajar off the hub, onto a small side room (Z2-7,
-# built at the far end of the map: see below). Easy to find, off the route.
+# An old door left ajar off the hub, onto a small side room (Z2-7, built at
+# the far end of the map: see below). Easy to find, off the route.
 d('backdoor', X(Z24, 12), 19, id='z24_z27', to='z27_z24', look='ajar')
 d('worklight', X(Z24, 17), 14, id='sil_light', size=288, energy=1.3, pool=60, reveals=True)
 d('glimpse', X(Z24, 14), 19, mode='cross', trigger=X(Z24, 6), to=X(Z24, 20))
@@ -425,13 +425,13 @@ d('pipe', X(F3, 3), 21, to_x=X(F3, 15), below_ceiling=12)
 
 extend(SEP)
 
-# ---------------------------------------------------------------- the tape room
+# ---------------------------------------------------------------- the side room
 # Zone 2's side room off the hub (Z2-4's ajar door). Laid out after everything
 # else so nothing else moves; an extra separator keeps it well clear of the
 # rock past the Warm Room (the trip-3 Thing's spot). Same shape as the rooms
 # past the lesson: a low beam just inside the door, a cupboard round it
-# (~2.3 s walk, out of the doorway's sight), and at the far end the shelf
-# with the camcorder (scenes/props/camcorder.gd).
+# (~2.3 s walk, out of the doorway's sight). (THE TAPE's camcorder stood at
+# the far end; it's archived in archive/tape/.)
 extend(SEP)
 Z27 = section('Z2-7', 2, 18, 14, ceil=[(3, 4, 17)])
 # It's built out here, but it's OFF the hub: anything that spans a zone by x
@@ -441,7 +441,6 @@ Z27['off'] = 'Z2-4'
 d('backdoor', X(Z27, 1), 19, id='z27_z24', to='z24_z27', tight=True)
 d('beam', X(Z27, 3), 17, w=2, h=4)
 d('hide', X(Z27, 9), 19, kind='cupboard')
-d('camcorder', X(Z27, 14), 19)
 d('bggrate', X(Z27, 11), 17)
 d('vent', X(Z27, 16), 14)
 d('pipe', X(Z27, 5), 14, to_x=X(Z27, 17), below_ceiling=12)

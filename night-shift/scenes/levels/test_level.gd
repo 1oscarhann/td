@@ -367,7 +367,6 @@ const DECOR := [
 	{"type": "backdoor", "cell": Vector2i(1699, 19), "id": "z27_z24", "to": "z24_z27", "tight": true},
 	{"type": "beam", "cell": Vector2i(1701, 17), "w": 2, "h": 4},
 	{"type": "hide", "cell": Vector2i(1707, 19), "kind": "cupboard"},
-	{"type": "camcorder", "cell": Vector2i(1712, 19)},
 	{"type": "bggrate", "cell": Vector2i(1709, 17)},
 	{"type": "vent", "cell": Vector2i(1714, 14)},
 	{"type": "pipe", "cell": Vector2i(1703, 14), "to_x": 1715, "below_ceiling": 12},
@@ -469,13 +468,7 @@ var _back_doors: Dictionary = {}  # door id -> BackDoor
 var _landmarks: Array = []
 var _door_busy := false
 var foreground: Node2D
-## THE TAPE: the camcorder in the side room off the hub (Z2-7), if there is one.
-var camcorder: Node2D = null
-## Doors the Wedged Thing can't use right now (door id -> true): the tape room's
-## pair while the tape plays (bar_room). See WedgedThing._portal_ok.
-var barred_doors: Dictionary = {}
 const BACK_DOOR_SCRIPT := preload("res://scenes/props/back_door.gd")
-const CAMCORDER_SCRIPT := preload("res://scenes/props/camcorder.gd")
 const LOW_BEAM_SCRIPT := preload("res://scenes/props/low_beam.gd")
 const HIDING_SCRIPT := preload("res://scenes/props/hiding_spot.gd")
 const LANDMARK_SCRIPT := preload("res://scenes/props/landmark.gd")
@@ -643,7 +636,7 @@ func apply_camera_limits(cam: Camera2D) -> void:
 	_cam_off = ""
 
 
-## Side rooms built out past everything ("off" in SECTIONS: the tape's Z2-7)
+## Side rooms built out past everything ("off" in SECTIONS: Z2-7)
 ## widen the map. The camera's right edge stays where the map used to end
 ## (the last room + OFF_MARGIN: zone 4's painted canvas runs exactly that far)
 ## unless you're in one of them; then it's held to that room's own stretch.
@@ -1019,14 +1012,6 @@ func _place_decor(d: Dictionary) -> void:
 			sp.set("room_height", floor_y - ceil_y)
 			sp.position = Vector2(x + TILE * 0.5, floor_y - float(d.get("above_floor", 0)))
 			props.add_child(sp)
-		"camcorder":
-			# THE TAPE (once): a camcorder on a wall shelf, its little screen
-			# glowing. See scenes/props/camcorder.gd.
-			var cam: Node2D = CAMCORDER_SCRIPT.new()
-			cam.level = self
-			cam.position = Vector2(x + TILE * 0.5, floor_y)
-			props.add_child(cam)
-			camcorder = cam
 		"bgdoor", "bggrate":
 			var bd: Node2D = BACK_DETAIL_SCRIPT.new()
 			bd.set("kind", d.type)
@@ -1087,26 +1072,6 @@ func zone_at(cell: Vector2i) -> int:
 
 func back_door(id: String) -> BackDoor:
 	return _back_doors.get(id, null)
-
-
-## Bar (or unbar) every door into and out of section `sec_id` to the Wedged
-## Thing: it can't route, wander, follow or come through them. The tape room
-## while the tape plays.
-func bar_room(sec_id: String, on: bool) -> void:
-	for d: BackDoor in _back_doors.values():
-		var other: BackDoor = _back_doors.get(d.target, null)
-		var inside := str(section_at(d.global_position).get("id", "")) == sec_id \
-				or (other != null and str(section_at(other.global_position).get("id", "")) == sec_id)
-		if not inside:
-			continue
-		if on:
-			barred_doors[d.door_id] = true
-		else:
-			barred_doors.erase(d.door_id)
-
-
-func door_barred(d) -> bool:
-	return d != null and not barred_doors.is_empty() and barred_doors.has(str(d.get("door_id")))
 
 
 ## The back doors in section `sec_id`.
@@ -1207,8 +1172,7 @@ func _thing_follows(door: BackDoor, dest: BackDoor) -> void:
 	if thing == null or not is_instance_valid(thing):
 		return
 	var passable: bool = not dest.is_locked() and dest.target == door.door_id \
-			and not door.door_id in NO_FOLLOW_DOORS and not dest.door_id in NO_FOLLOW_DOORS \
-			and not door_barred(door) and not door_barred(dest)
+			and not door.door_id in NO_FOLLOW_DOORS and not dest.door_id in NO_FOLLOW_DOORS
 	if thing.following_door() == door:
 		if passable:
 			thing.follow_through(dest)

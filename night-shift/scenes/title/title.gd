@@ -66,7 +66,7 @@ func _build_audio() -> void:
 	add_child(_hum)
 	_hum.play()
 	create_tween().tween_property(_hum, "volume_db", -22.0, 3.0)
-	_drone = AudioDirector.menu_drone(self)
+	_drone = AudioDirector.menu_drone(self, Settings.finished)
 	if _drone != null:
 		create_tween().tween_property(_drone, "volume_db", AudioDirector.MENU_DRONE_DB, 4.0)
 

@@ -237,7 +237,7 @@ func cold_at(p: Vector2) -> float:
 		return 1.0
 	if z == 2:
 		var x := p.x
-		# A side room built out past everything (the tape's Z2-7) is as cold
+		# A side room built out past everything (Z2-7) is as cold
 		# as the room it's off.
 		var sec: Dictionary = level.section_at(p)
 		if sec.has("off"):

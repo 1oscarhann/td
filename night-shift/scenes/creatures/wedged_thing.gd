@@ -184,20 +184,6 @@ var _follow_creaked := false
 ## first door it follows you through after the hiding lesson creaks for
 ## LONG_CREAK instead (once).
 var _follow_creak_lead := 0.5
-## THE TAPE: where it searches when it comes through the tape room's door
-## (INF: not that), and whether this creak is the tape's (it doesn't use up the
-## lesson's one-time long creak).
-var _tape_at := Vector2.INF
-## After the tape it looks round the shelf only (TAPE_SNIFF px either side, so
-## the room's cupboard is out of earshot), then leaves the room the way it came.
-## A dead-end side room: left to patrol it, it paced over the cupboard until
-## your held breath ran out (4 of 8 hidden players caught). One pass in, a
-## look, one pass out: the usual rules.
-var _tape_search := false
-const TAPE_SNIFF := 24.0
-var _tape_creak := false
-## How many times the tape brought it (F3).
-var tape_visits := 0
 var _next_creak_lead := 0.5
 const LONG_CREAK := 2.0
 ## A tight door (BackDoor.tight): it comes out no sooner than this after you.
@@ -526,24 +512,6 @@ func go_quiet(t: float) -> void:
 	_hush_t = t
 
 
-## THE TAPE (once, scripted): wherever it is, it's behind `door` now; the door
-## creaks open slowly for `creak` s, then it comes through, looks round `at`
-## (TAPE_SNIFF either side) and goes back out. (The camcorder's aftermath: see
-## camcorder.gd.)
-func tape_visit(door: Node2D, creak: float, at: Vector2) -> void:
-	_travel_goal = Vector2.INF
-	_route.clear()
-	_active = true
-	_set_stalking()
-	_wake_left = 0.0
-	_wake_chase = false
-	_tape_at = at
-	_tape_creak = true
-	_next_creak_lead = creak
-	tape_visits += 1
-	_go_behind(door, creak, State.SEARCH)
-
-
 ## Busy with a door, a ladder or a lunge (the level asks before following).
 func is_busy() -> bool:
 	return _follow_left > 0.0 or _entering != null or _climbing or _duck_mode != 0 or _lunge != 0
@@ -599,12 +567,6 @@ func _come_through() -> void:
 		_route.pop_front()                        # that leg of the route is done
 	if _transit_state != State.CHASE:
 		_enter(_transit_state)
-		if _tape_at != Vector2.INF:
-			var at := _tape_at
-			_tape_at = Vector2.INF
-			_start_search(at, "came in after the tape")
-			_tape_search = true
-			_search_len = randf_range(6.0, 8.0)
 		return
 	_enter(State.CHASE)
 	_perceived = GameState.player != null and (_hears(GameState.player) or _sees(GameState.player))
@@ -631,9 +593,6 @@ func reset() -> void:
 	watching_water = false
 	_follow_left = 0.0
 	_follow_door = null
-	_tape_at = Vector2.INF
-	_tape_creak = false
-	_tape_search = false
 	visible = true
 	_duck_mode = 0
 	_duck_body = 0.0
@@ -734,9 +693,8 @@ func _physics_process(delta: float) -> void:
 		_follow_left -= delta
 		if not _follow_creaked and _follow_left <= _follow_creak_lead and is_instance_valid(_follow_door):
 			_follow_creaked = true
-			if _follow_creak_lead > 1.0 and not _tape_creak:
+			if _follow_creak_lead > 1.0:
 				GameState.long_creak = 2          # used (a death before this leaves it armed)
-			_tape_creak = false
 			_door_swing(_follow_door, _follow_creak_lead > 1.0)
 			_follow_creak_lead = 0.5
 		if _follow_left <= 0.0:
@@ -831,8 +789,6 @@ func _physics_process(delta: float) -> void:
 
 func _enter(new_state: State) -> void:
 	state = new_state
-	if new_state != State.SEARCH:
-		_tape_search = false                      # (it found you, or it's done: the normal rules)
 	_state_time = 0.0
 	_look_timer = 0.0
 
@@ -1072,9 +1028,6 @@ func _go_toward(goal: Vector2) -> float:
 ## At a door or a ladder on its route: through the door (ducking), or up/down
 ## the ladder (climbing, slower than you).
 func _take_portal(portal: Dictionary) -> void:
-	if not _portal_ok(portal):
-		_route.clear()                              # barred now: think again
-		return
 	if str(portal.kind) == "door":
 		if is_instance_valid(portal.door):
 			_enter_door(portal.door)
@@ -1160,13 +1113,6 @@ func _in_span(sp: Dictionary, pos: Vector2) -> bool:
 			and pos.x <= float(sp.hi) + 12.0 and absf(pos.y - float(sp.y)) < 40.0
 
 
-## A door or ladder it can take right now: not one of the doors the level has
-## barred (the tape room's while the tape plays).
-func _portal_ok(pt: Dictionary) -> bool:
-	return str(pt.kind) != "door" or level == null or not level.has_method("door_barred") \
-			or not level.door_barred(pt.door)
-
-
 ## Every door pair and ladder it can use: {kind, door/lad, in, out}.
 func _all_portals() -> Array:
 	if _portals.is_empty() and level != null:
@@ -1215,9 +1161,6 @@ func _plan_route(goal: Vector2) -> Array:
 	var queue := []
 	var seen := {}
 	for i in portals.size():
-		if not _portal_ok(portals[i]):
-			seen[i] = true
-			continue
 		if _in_span(here, portals[i]["in"]):
 			queue.append([i, [portals[i]]])
 			seen[i] = true
@@ -1261,7 +1204,6 @@ func _start_search(at: Vector2, why: String) -> void:
 	_sniffing = false
 	_sniff_time = 0.0
 	_search_len = randf_range(8.0, 12.0)
-	_tape_search = false
 	_hurry = true
 	_lunge = 0
 	if level != null and not _can_get_to(at):
@@ -1294,7 +1236,7 @@ func _wander_off() -> void:
 	var here := {"sec": _sec_id, "lo": _patrol_min, "hi": _patrol_max, "y": floor_y}
 	var options := []
 	for pt in _all_portals():
-		if _in_span(here, pt["in"]) and _portal_ok(pt):
+		if _in_span(here, pt["in"]):
 			options.append(pt)
 	if options.is_empty():
 		_pick_patrol_point(false)
@@ -1332,16 +1274,10 @@ func _search(delta: float, lit: bool, player: Player) -> void:
 	_sniff_next -= delta
 	if _sniff_next <= 0.0:
 		_sniff_next = randf_range(0.9, 1.7)
-		var reach := TAPE_SNIFF if _tape_search else 80.0
-		target_x = clampf(_last_known.x + randf_range(-reach, reach), _patrol_min, _patrol_max)
+		target_x = clampf(_last_known.x + randf_range(-80.0, 80.0), _patrol_min, _patrol_max)
 	if _sniff_time >= _search_len:
-		var was_tape := _tape_search
 		_enter(State.PATROL)
 		search_reason = ""
-		if was_tape:
-			_wander_off()                              # nothing here: back out the way it came
-			_hurry = true                              # (one quick pass by the cupboard)
-			return
 		if level != null and not _can_get_to(_last_known):
 			_shrug_t = SHRUG_TIME
 			_wander_off()                              # it couldn't get to you: it goes
@@ -1510,8 +1446,7 @@ func debug_info() -> Dictionary:
 				next = "%s: going there (x=%d)%s" % [search_reason if search_reason != "" else "lost you", int(_last_known.x),
 						"" if _route.is_empty() else ", through %d door%s" % [_route.size(), "" if _route.size() == 1 else "s"]]
 			else:
-				next = "searching the area (%s), moving on in %.1f s%s" % [search_reason, maxf(0.0, _search_len - _sniff_time),
-						", then back out the door (the tape)" if _tape_search else ""]
+				next = "searching the area (%s), moving on in %.1f s" % [search_reason, maxf(0.0, _search_len - _sniff_time)]
 	if p != null and p.is_hidden and p.hiding_spot != null:
 		if p.hiding_spot.seen_going_in and state != State.DORMANT and _follow_left <= 0.0:
 			next = "coming to pull you out of the %s" % p.hiding_spot.kind
@@ -1680,7 +1615,7 @@ func _pick_patrol_point(near_player: bool) -> void:
 		var here := {"sec": _sec_id, "lo": lo, "hi": hi, "y": floor_y}
 		var options := []
 		for pt in _all_portals():
-			if _in_span(here, pt["in"]) and _portal_ok(pt):
+			if _in_span(here, pt["in"]):
 				options.append(pt)
 		if not options.is_empty():
 			var pt: Dictionary = options.pick_random()

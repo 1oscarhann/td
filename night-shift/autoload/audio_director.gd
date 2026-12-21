@@ -31,13 +31,6 @@ const DISTANT_BUS := &"Distant"                   # -> Creature (far-away calls)
 const MUFFLED_BUS := &"Muffled"                   # -> Creature
 ## The ambience bed under the water (the flooded section).
 const MUFFLED_AMB_BUS := &"MuffledAmbience"       # -> Ambience
-## THE TAPE: its audio track (the hiss; drops out with the picture) -> Effects;
-## the camcorder's own mic (band-limited, an AGC that pumps, a preamp that clips
-## on loud hits) -> Tape; the Thing through that mic, muffled -> TapeMic.
-## set_world_silent() leaves these alone.
-const TAPE_BUS := &"Tape"
-const TAPE_MIC_BUS := &"TapeMic"
-const TAPE_THING_BUS := &"TapeMicThing"
 ## Which category each sound plays in (anything not listed: effects).
 const CREATURE_SOUNDS := ["wet_click", "scrape", "thing_breath", "scrape_soft", "notice", "gurgle", "moan_distant",
 		"wail_distant", "growl", "call", "scream", "rattle", "crackle", "buzz", "ping", "pull_under",
@@ -75,8 +68,6 @@ const FILES := {
 			CREATURE + "creature_taps_3.ogg"],
 	# The ending: his breath, choked.
 	"wheeze": [CREATURE + "creature_wheeze.ogg"],
-	# (THE TAPE: its breath right on the lens, faster)
-	"thing_breath_fast": [CREATURE + "creature_breath_fast.ogg"],
 	# ObsydianX. The title's drone (menu_drone(); broken after the ending).
 	"menu_drone": [OBX + "menu_drone.ogg"],
 	"menu_drone_after": [OBX + "menu_drone_after.ogg"],
@@ -92,20 +83,6 @@ const FILES := {
 	"caught_hit": [OBX + "caught_hit_0.ogg"],
 	# The credits after the ending: one long ring-mod piano note.
 	"credits_piano": [OBX + "credits_piano_0.ogg"],
-}
-## THE TAPE's own sounds: recordings cut by tools/cut_tape_audio.py (his
-## breathing, feet, the door, the fall, the Thing's limbs and hands) and a few
-## synths from tools/gen_tape_audio.py (the tape breaking up, nails, scuffs,
-## room tone). name -> how many variants (audio/tape/<name>_<i>.ogg, or
-## <name>.ogg for one). They play as "tape_<name>". Loaded the first time the
-## tape plays, not at boot. pant_out_i / pant_in_i are his real breaths, in
-## the order he breathed them (out, in, out, in...); same for nerv_*.
-const TAPE_DIR := "res://audio/tape/"
-const TAPE_FILES := {
-	"pant_out": 17, "pant_in": 17, "nerv_out": 10, "nerv_in": 10, "gasp": 3, "catch": 3, "leak": 3, "release": 2,
-	"winded": 3, "strain": 1, "run_step": 10, "walk_step": 10, "scuff": 4, "handle": 5, "glitch": 2, "drag": 3,
-	"nails": 3, "slap": 2, "limb": 8, "cam_hit": 1, "slam": 1, "door_thud": 1, "door_burst": 1, "body_fall": 1,
-	"jaw": 1, "room": 1,
 }
 ## Recordings that loop (also flagged loop=true in their .import files).
 const LOOPS := ["hum", "scrape", "thing_breath", "scrape_soft", "menu_drone", "menu_drone_after", "drone_low", "drone_high"]
@@ -140,14 +117,12 @@ var _drone_low: AudioStreamPlayer
 var _drone_high: AudioStreamPlayer
 var _sting_cd := 0.0
 var stings := 0                   # (F4: how many this session)
-var _tape_loaded := false
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_rng.seed = 1337
 	_setup_buses()
-	_setup_tape_buses()
 	_build_library()
 	_load_files()
 	_drone = AudioStreamPlayer.new()
@@ -269,11 +244,13 @@ func sting(volume_db := -6.0) -> AudioStreamPlayer:
 
 
 ## The title's drone: a player under `parent`, silent (fade it in), looping.
-## After the ending it's the broken one.
-func menu_drone(parent: Node) -> AudioStreamPlayer:
+## After the ending (`broken`, the title passes Settings.finished) it's the
+## broken one. (No autoload names in here: tests compile this script before
+## the autoloads exist, and one unknown name kills every sound in them.)
+func menu_drone(parent: Node, broken := false) -> AudioStreamPlayer:
 	var p := AudioStreamPlayer.new()
 	p.name = "MenuDrone"
-	p.stream = get_stream("menu_drone_after" if Settings.finished else "menu_drone")
+	p.stream = get_stream("menu_drone_after" if broken else "menu_drone")
 	if p.stream == null:
 		return null
 	p.bus = AMBIENCE_BUS
@@ -301,7 +278,7 @@ func get_stream(sound: String) -> AudioStream:
 
 
 ## Variant `i` of `sound` (wrapping): for scripted sound that has to be the
-## same every time (the tape).
+## same every time.
 func get_variant(sound: String, i: int) -> AudioStream:
 	if not _streams.has(sound):
 		push_warning("AudioDirector: unknown sound '%s'" % sound)
@@ -312,52 +289,6 @@ func get_variant(sound: String, i: int) -> AudioStream:
 
 func variant_count(sound: String) -> int:
 	return (_streams[sound] as Array).size() if _streams.has(sound) else 0
-
-
-## THE TAPE's own sounds (TAPE_FILES), loaded on first use. Safe to call
-## every time the tape starts.
-func ensure_tape_library() -> void:
-	if _tape_loaded:
-		return
-	_tape_loaded = true
-	for sound: String in TAPE_FILES:
-		var n: int = TAPE_FILES[sound]
-		var list: Array = []
-		for i in n:
-			var path := TAPE_DIR + (sound if n == 1 else "%s_%d" % [sound, i]) + ".ogg"
-			if ResourceLoader.exists(path):
-				var st := load(path) as AudioStream
-				if st != null:
-					list.append(st)
-		if list.is_empty():
-			push_warning("AudioDirector: no tape sound '%s'" % sound)
-			continue
-		_streams["tape_" + sound] = list
-	if _streams.has("tape_room"):
-		(_streams["tape_room"][0] as AudioStream).set("loop", true)
-
-
-## THE TAPE: how muffled the Thing is through the camcorder's mic (its
-## lowpass, Hz) and how much room there is on it (reverb wet 0..1). Further
-## away, or through a door: duller, more room.
-func set_tape_thing_muffle(cutoff_hz: float, wet: float) -> void:
-	var idx := AudioServer.get_bus_index(TAPE_THING_BUS)
-	if idx == -1:
-		return
-	var lpf := AudioServer.get_bus_effect(idx, 0) as AudioEffectLowPassFilter
-	if lpf != null:
-		lpf.cutoff_hz = cutoff_hz
-	var rev := AudioServer.get_bus_effect(idx, 1) as AudioEffectReverb
-	if rev != null:
-		rev.wet = wet
-
-
-func tape_thing_muffle() -> Vector2:
-	var idx := AudioServer.get_bus_index(TAPE_THING_BUS)
-	if idx == -1:
-		return Vector2.ZERO
-	return Vector2((AudioServer.get_bus_effect(idx, 0) as AudioEffectLowPassFilter).cutoff_hz,
-			(AudioServer.get_bus_effect(idx, 1) as AudioEffectReverb).wet)
 
 
 ## The drone drops to silence for `seconds` (right before a big moment), then
@@ -535,71 +466,6 @@ func _setup_buses() -> void:
 		AudioServer.add_bus_effect(m, mrev)
 
 
-## THE TAPE: a cheap camcorder's mic, in the order a real one does it. The
-## preamp first: a hard clip that only the hits reach (the slam, the burst,
-## the fall, the camera hitting the floor square off; breathing and steps pass
-## clean). Then the band it can hear (no real lows, nothing above ~7 kHz:
-## that also takes the fizz off the clipping), a little less boom around
-## 300 Hz, a little more bite at 3 kHz. Then the automatic gain: it ducks
-## after every hit and swells back. The Thing goes through a duller filter
-## and a little room first (set_tape_thing_muffle: duller the further it is).
-func _setup_tape_buses() -> void:
-	if AudioServer.get_bus_index(TAPE_BUS) != -1:
-		return
-	var tape := _add_bus(TAPE_BUS, EFFECTS_BUS)
-	# (the hiss and the glitches join after the mic's own ceiling: the whole
-	# tape gets one more, so nothing it plays ever leaves over full scale)
-	var out := AudioEffectHardLimiter.new()
-	out.ceiling_db = -0.3
-	out.release = 0.05
-	AudioServer.add_bus_effect(tape, out)
-	var mic := _add_bus(TAPE_MIC_BUS, TAPE_BUS)
-	var hp := AudioEffectHighPassFilter.new()
-	hp.cutoff_hz = 100.0
-	hp.resonance = 0.5
-	AudioServer.add_bus_effect(mic, hp)
-	var clip := AudioEffectDistortion.new()
-	clip.mode = AudioEffectDistortion.MODE_CLIP
-	clip.pre_gain = 0.0
-	clip.drive = 0.0
-	clip.post_gain = -1.0
-	clip.keep_hf_hz = 16000.0
-	AudioServer.add_bus_effect(mic, clip)
-	var lp := AudioEffectLowPassFilter.new()
-	lp.cutoff_hz = 7000.0
-	lp.resonance = 0.5
-	AudioServer.add_bus_effect(mic, lp)
-	var eq := AudioEffectEQ6.new()
-	eq.set_band_gain_db(0, -6.0)     # 32 Hz
-	eq.set_band_gain_db(2, -3.0)     # 320 Hz (the mud)
-	eq.set_band_gain_db(4, 2.0)      # 3.2 kHz
-	AudioServer.add_bus_effect(mic, eq)
-	var agc := AudioEffectCompressor.new()
-	agc.threshold = -7.0
-	agc.ratio = 3.0
-	agc.gain = 0.0
-	agc.attack_us = 12000.0     # (slow enough that a hit's first crack gets through)
-	agc.release_ms = 320.0
-	AudioServer.add_bus_effect(mic, agc)
-	# (the filters ring on a squared-off hit: nothing leaves the mic over full scale)
-	var ceiling := AudioEffectHardLimiter.new()
-	ceiling.ceiling_db = -0.5
-	ceiling.release = 0.05
-	AudioServer.add_bus_effect(mic, ceiling)
-	var th := _add_bus(TAPE_THING_BUS, TAPE_MIC_BUS)
-	var tlp := AudioEffectLowPassFilter.new()
-	tlp.cutoff_hz = 1900.0
-	tlp.resonance = 0.55
-	AudioServer.add_bus_effect(th, tlp)
-	var trev := AudioEffectReverb.new()
-	trev.room_size = 0.45
-	trev.damping = 0.7
-	trev.spread = 0.5
-	trev.dry = 1.0
-	trev.wet = 0.14
-	AudioServer.add_bus_effect(th, trev)
-
-
 ## Recordings replace the synth fallback for every name that has files.
 func _load_files() -> void:
 	for sound: String in FILES:
@@ -662,10 +528,6 @@ func _build_library() -> void:
 	_streams["heartbeat"] = _to_wav(_synth_heartbeat())
 	_streams["torch_clatter"] = _to_wav(_synth_torch_clatter())
 	_streams["torch_roll"] = _to_wav(_synth_torch_roll())
-	# THE TAPE: the camcorder's beep, and the tape's own hiss (everything the
-	# mic heard is in audio/tape/: ensure_tape_library).
-	_streams["cam_beep"] = _to_wav(_synth_cam_beep())
-	_streams["tape_hiss"] = _to_wav(_synth_tape_hiss(), true)
 	# Everything is a list of variants.
 	for k in _streams:
 		if not _streams[k] is Array:
@@ -1113,37 +975,6 @@ func _synth_hiss() -> PackedFloat32Array:
 		var n := _noise()
 		lp += (n - lp) * 0.5
 		s[i] = (n - lp) * 0.35
-	return s
-
-
-## The camcorder's REC beep: tiny, high, two-tone, from a cheap piezo.
-func _synth_cam_beep() -> PackedFloat32Array:
-	var s := _buffer(0.16)
-	for i in s.size():
-		var t := float(i) / RATE
-		var f := 2900.0 if t < 0.07 else (0.0 if t < 0.09 else 3400.0)
-		var sq := 1.0 if fmod(t * f, 1.0) < 0.5 else -1.0
-		var env := 1.0 if f > 0.0 else 0.0
-		s[i] = sq * env * 0.11 * (1.0 - smoothstep(0.13, 0.16, t))
-	return s
-
-
-## Tape hiss: bright noise, a mains hum under it, a soft flutter (the wow of an
-## old tape) and the odd crackle. 2 s, loops.
-func _synth_tape_hiss() -> PackedFloat32Array:
-	var dur := 2.0
-	var s := _buffer(dur)
-	var lp := 0.0
-	var hp := 0.0
-	for i in s.size():
-		var t := float(i) / RATE
-		var n := _noise()
-		lp += (n - lp) * 0.62
-		hp = lp - hp * 0.2
-		var wow := 0.8 + 0.2 * sin(TAU * 1.5 * t)               # 1.5 Hz: loops clean over 2 s
-		var hum := sin(TAU * 50.0 * t) * 0.05 + sin(TAU * 100.0 * t) * 0.02
-		var crackle := (_noise() * 0.6) if _rng.randf() < 0.0009 else 0.0
-		s[i] = (hp * 0.16 * wow + hum + crackle) * 0.9
 	return s
 
 
