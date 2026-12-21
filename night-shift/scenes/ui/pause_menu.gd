@@ -7,17 +7,19 @@ extends Control
 ##   controls                 the keys (from the real InputMap: Controls)
 ##   settings                 the same settings as the title (SettingsMenu)
 ##   quit to title            (the game is saved at every checkpoint)
-## The same plain text look as the title (MenuList).
+## The PSX UI pack's pause screen (PsxUi): the game dimmed behind, the pack's
+## "PAUSE" lettering, ">>  resume" and so on. The controls and the settings
+## are full screens on the pack's smear, like the title's.
 
 signal restart_requested
 signal quit_requested
-
-const COL_HEAD := Color(0.86, 0.80, 0.70)
 
 var menu: MenuList
 var settings_menu: SettingsMenu
 var _controls: Label
 var _box: Control
+var _sub: TextureRect               # the smear, behind the controls
+var _sub_head: Control
 
 
 func _ready() -> void:
@@ -26,24 +28,25 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	var dim := ColorRect.new()
-	dim.color = Color(0, 0, 0, 0.78)
+	dim.color = Color(0.03, 0.0, 0.01, 0.80)
 	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(dim)
 	_box = Control.new()
-	_box.position = Vector2(26, 120)
-	_box.size = Vector2(240, 140)
+	_box.position = Vector2(40, 96)
+	_box.size = Vector2(320, 190)
 	_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_box)
-	var title := Label.new()
-	title.text = "paused"
-	title.add_theme_font_size_override("font_size", GameFonts.DISPLAY_BIG)
-	title.add_theme_color_override("font_color", COL_HEAD)
+	var title := TextureRect.new()
+	title.name = "PauseText"
+	title.texture = load(PsxUi.PAUSE)
+	title.position = Vector2(-4, 0)
+	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_box.add_child(title)
 	menu = MenuList.new()
-	menu.position = Vector2(0, 26)
-	menu.font_size = GameFonts.DISPLAY_SIZE
-	menu.spacing = 14.0
+	menu.position = Vector2(0, 48)
+	menu.font_size = PsxUi.SIZE_MENU
+	menu.spacing = 27.0
 	_box.add_child(menu)
 	menu.set_items([
 		{"id": "resume", "text": "resume"},
@@ -53,11 +56,19 @@ func _ready() -> void:
 		{"id": "quit", "text": "quit to title"},
 	])
 	menu.activated.connect(_on_menu)
+	_sub = PsxUi.backdrop(self)
+	move_child(_sub, get_child_count() - 1)
+	_sub.visible = false
+	_sub_head = Control.new()
+	_sub_head.size = Vector2(640, 70)
+	_sub_head.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_sub_head.draw.connect(func(): PsxUi.draw_heading(_sub_head, Vector2(22, 50), "CONTROLS"))
+	_sub_head.visible = false
+	add_child(_sub_head)
 	_controls = Label.new()
-	_controls.position = Vector2(26, 40)
-	_controls.add_theme_font_size_override("font_size", GameFonts.DISPLAY_SIZE)
-	_controls.add_theme_constant_override("line_spacing", 2)
-	_controls.add_theme_color_override("font_color", Color(0.80, 0.78, 0.74))
+	_controls.position = Vector2(40, 84)
+	PsxUi.style(_controls, PsxUi.SIZE_LIST, PsxUi.COL_TEXT)
+	_controls.add_theme_constant_override("line_spacing", -5)   # (Source Sans has tall lines)
 	_controls.visible = false
 	add_child(_controls)
 	settings_menu = SettingsMenu.new()
@@ -71,10 +82,11 @@ func _ready() -> void:
 	# The version in a corner, so bug reports say which build.
 	var ver := Label.new()
 	ver.text = "v" + str(ProjectSettings.get_setting("application/config/version", "0"))
-	ver.position = Vector2(8, 360 - 18)
-	ver.add_theme_font_size_override("font_size", GameFonts.DISPLAY_SIZE)
-	ver.add_theme_color_override("font_color", Color(0.6, 0.6, 0.56, 0.7))
-	add_child(ver)
+	# Bottom left (the game's own is bottom right), in the box so it goes when
+	# the controls or the settings cover the screen.
+	ver.position = Vector2(8, 360 - 24) - _box.position
+	PsxUi.style(ver, PsxUi.SIZE_NOTE, Color(PsxUi.COL_DIM, 0.8))
+	_box.add_child(ver)
 
 
 func _on_menu(id: String) -> void:
@@ -96,8 +108,10 @@ func _on_menu(id: String) -> void:
 
 
 func _show_controls() -> void:
-	_controls.text = "controls\n\n" + "\n".join(Controls.lines()) + "\n\n[%s] back" % Controls.keys_text(["pause"])
+	_controls.text = "\n".join(Controls.lines()) + "\n\n[%s] back" % Controls.keys_text(["pause"])
 	_controls.visible = true
+	_sub.visible = true
+	_sub_head.visible = true
 	_box.visible = false
 	menu.active = false
 
@@ -118,6 +132,8 @@ func open() -> void:
 	visible = true
 	_box.visible = true
 	_controls.visible = false
+	_sub.visible = false
+	_sub_head.visible = false
 	settings_menu.visible = false
 	menu.active = true
 	menu.select(0, false)
@@ -129,6 +145,8 @@ func close() -> void:
 		return                              # (the settings handle their own Esc)
 	if controls_open():
 		_controls.visible = false          # back to the menu first
+		_sub.visible = false
+		_sub_head.visible = false
 		_box.visible = true
 		menu.active = true
 		menu.select_id("controls")

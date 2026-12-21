@@ -44,7 +44,93 @@ It lives in project.godot (`application/config/version`).
   exe. If it doesn't start on yours, tell me what it does.
 - `export_presets.cfg`: the exe version is bumped to 0.7.0.0.
 
-## Test this first: Build 0.8, THE TAPE REBUILT (in progress)
+## Test this first: the menus on the PSX UI pack + the ObsydianX sounds
+
+**The menus** use FREE PSX UI by rohhsa, skin 01 (dark rust), with our words
+(you picked "pack art, our words" and Skin01).
+- Every menu is on the pack's smear: title, pause, settings, keys, controls,
+  credits, the yes / no. `tools/import_psxui.py` wipes the pack's baked words
+  off its start screen, crops it to 16:9 (never stretched) and scales it down
+  by exactly 3. It also cuts the text-block panel and the "PAUSE" lettering.
+  Output: `art/ui/psx/`.
+- Our words are drawn the way the pack draws its own (`scenes/ui/psx_ui.gd`,
+  `scenes/ui/menu_list.gd`):
+  - ">>  new shift" in light grey; the selected item goes white with the
+    pack's soft pink-grey halo.
+  - Headings are dark capitals on the bright part of the smear ("SETTINGS",
+    "CONTROLS", the game's name).
+  - Settings look like the pack's options screen: rows in capitals,
+    tick-bar sliders for the volumes, "[ ON / OFF ]" choices.
+  - The yes / no is "YES  NO" side by side on the pack's text block.
+  - Pause: the game dimmed behind, the pack's "PAUSE" lettering, ">>"
+    items. Controls and settings from pause are full screens on the smear.
+- **The font is Source Sans 3** (Adobe, OFL), the closest free match to the
+  pack's lettering, which looks like Myriad. It's tracked tight (-1 px) at
+  the big sizes, like the pack, and plain at small sizes; tight small text
+  ate the spaces. It's antialiased, unlike the pixel fonts: the pack's
+  lettering is soft too.
+- **The live crack title scene is gone**, as you OK'd. That took the
+  after-ending title with it (his torch on the step). Instead, after the
+  ending:
+  - the title reads "it's warm in here" with a still cursor;
+  - the smear has gone warm;
+  - the drone is a broken glitch one.
+- Mouse: hover selects, click activates. Click left or right of a slider's
+  middle to turn it down or up.
+
+**The sounds** come from ObsydianX's Horror SFX Volume 1 packs (CC BY 4.0,
+credited). `tools/import_obsydianx.py` copies only what's used, cut down:
+1.5 MB, out of ~300 MB of packs.
+- **Title:** a slow, swelling drone (drone 17) under the hum and drips. A
+  deep impact as "new shift" / "continue" fades to black.
+- **In the game:** two recorded drones over the old synth sub drone, both
+  following the tension.
+  - The low one (drone 13) comes in at any tension.
+  - The high one (drone 19) only past 0.55, i.e. a chase.
+  - Both cut out when the Thing sees you (hush) and on death, and swell back.
+  - Each is a seamless 45-48 s loop (the end crossfaded over the start).
+- **The Thing sees you:** an impact under its own notice sting (4 variants),
+  at most once every 20 s, so a chase doesn't turn into a drum solo.
+- **Caught:** a deep drum under the death sting.
+- **Credits after the ending:** one long ring-mod piano note as they start.
+- **F4** shows both drones' levels, how many stings, and the sting cooldown.
+
+**Test:**
+- [ ] The title: hover and click everything. The yes / no (new shift over a
+  save). Controls, settings, keys, a rebind.
+- [ ] Pause in the game: the same, plus restart from checkpoint.
+- [ ] Get the Thing to see you: the hit, then the drones coming up in the
+  chase (F4 shows the levels).
+- [ ] Die once: the drum under the sting.
+
+**Honest critique:**
+- **The pack's licence isn't stated.** Its readme just says it's free;
+  there's no licence text. Check rohhsa's itch page before you sell this.
+  It's credited either way.
+- **The menus are prettier but less *ours* than the crack scene was.** That
+  scene was the game's own art and had a story beat (the torch on the step).
+  The pack's smear is generic PS1 menu art. It fits the PS1 look and reads
+  better, but other games will have this exact backdrop.
+- **The pack has no "it's warm down here".** The game's name is drawn in the
+  pack's heading style, so there's no logo.
+- **Antialiased text is new for this game.** Every other screen is pixel
+  fonts. The pack's lettering is soft at its native res, so matching it
+  meant going soft. If it bugs you, the menus can go back to Pixelify, but
+  they won't match the pack.
+- **The drones are loud-ish under a chase** (-12 dB at full tension, on top
+  of the synth). That's on purpose, but if the creature sounds get buried,
+  turn down HIGH_MAX_DB in `autoload/audio_director.gd`.
+- **Not used, on purpose:**
+  - The violin stingers: too "movie jump scare" for this game.
+  - Every glitch stinger: the tape cuts to dead silence at the blue, and a
+    stinger there was worse than the silence.
+  - The rain, wind and crows: there's no weather and no outside.
+  - Most of the 50 glitch drones: one is the broken title drone.
+  If you want any of them somewhere specific, say where.
+- **Still open from before:** the tape's sound fix (the >1.0 peaks and the
+  final level pass) and tape part 6.
+
+## Build 0.8, THE TAPE REBUILT (in progress)
 
 Phased; each part is committed as it lands.
 

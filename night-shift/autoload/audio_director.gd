@@ -42,10 +42,13 @@ const TAPE_THING_BUS := &"TapeMicThing"
 const CREATURE_SOUNDS := ["wet_click", "scrape", "thing_breath", "scrape_soft", "notice", "gurgle", "moan_distant",
 		"wail_distant", "growl", "call", "scream", "rattle", "crackle", "buzz", "ping", "pull_under",
 		"tap", "crack", "knock"]
-const AMBIENCE_SOUNDS := ["hum", "drip", "fridge_hum", "drone", "heartbeat", "breath_in", "breath_out", "gurgle", "creak"]
+const AMBIENCE_SOUNDS := ["hum", "drip", "fridge_hum", "drone", "heartbeat", "breath_in", "breath_out", "gurgle", "creak",
+		"menu_drone", "menu_drone_after", "drone_low", "drone_high", "credits_piano"]
 
 const ENGINE := "res://audio/engine/"
 const CREATURE := "res://audio/creature/"
+## ObsydianX, Horror SFX Volume 1 (CC BY 4.0): tools/import_obsydianx.py.
+const OBX := "res://audio/obsydianx/"
 ## name -> recordings. Missing files are skipped (synth fallback if none load).
 const FILES := {
 	"hum": [ENGINE + "hum.ogg"],
@@ -74,6 +77,21 @@ const FILES := {
 	"wheeze": [CREATURE + "creature_wheeze.ogg"],
 	# (THE TAPE: its breath right on the lens, faster)
 	"thing_breath_fast": [CREATURE + "creature_breath_fast.ogg"],
+	# ObsydianX. The title's drone (menu_drone(); broken after the ending).
+	"menu_drone": [OBX + "menu_drone.ogg"],
+	"menu_drone_after": [OBX + "menu_drone_after.ogg"],
+	# Under the tension in the game, over the synth sub drone: the low one
+	# comes in as soon as there's any tension, the high one when it's after you.
+	"drone_low": [OBX + "drone_low.ogg"],
+	"drone_high": [OBX + "drone_high.ogg"],
+	# A new shift / continue: the hit as it goes black.
+	"menu_start": [OBX + "menu_start_0.ogg"],
+	# The Thing sees you: a hit under its own sting (sting()).
+	"sting": [OBX + "sting_0.ogg", OBX + "sting_1.ogg", OBX + "sting_2.ogg", OBX + "sting_3.ogg"],
+	# Caught: a deep drum under the death sting.
+	"caught_hit": [OBX + "caught_hit_0.ogg"],
+	# The credits after the ending: one long ring-mod piano note.
+	"credits_piano": [OBX + "credits_piano_0.ogg"],
 }
 ## THE TAPE's own sounds: recordings cut by tools/cut_tape_audio.py (his
 ## breathing, feet, the door, the fall, the Thing's limbs and hands) and a few
@@ -90,13 +108,25 @@ const TAPE_FILES := {
 	"jaw": 1, "room": 1,
 }
 ## Recordings that loop (also flagged loop=true in their .import files).
-const LOOPS := ["hum", "scrape", "thing_breath", "scrape_soft"]
+const LOOPS := ["hum", "scrape", "thing_breath", "scrape_soft", "menu_drone", "menu_drone_after", "drone_low", "drone_high"]
 ## Always routed through the Distant bus.
 const DISTANT := ["moan_distant", "wail_distant", "growl", "call"]
 
 ## Drone level at tension 0 and 1 (dB). Silence is -80.
 const DRONE_MIN_DB := -42.0
 const DRONE_MAX_DB := -10.0
+## The recorded drones over it (ObsydianX). drone_low: from LOW_FROM tension,
+## LOW_MIN_DB..LOW_MAX_DB at 1. drone_high: only past HIGH_FROM (a chase).
+const LOW_FROM := 0.08
+const LOW_MIN_DB := -32.0
+const LOW_MAX_DB := -13.0
+const HIGH_FROM := 0.55
+const HIGH_MIN_DB := -30.0
+const HIGH_MAX_DB := -12.0
+## The title's drone level (menu_drone()).
+const MENU_DRONE_DB := -11.0
+## Two stings (sting()) at least this far apart.
+const STING_GAP := 20.0
 
 ## 0..1. The level sets it every frame (Phase 3 drives it properly).
 var tension := 0.0
@@ -106,6 +136,10 @@ var _last: Dictionary = {}        # name -> index played last (no immediate repe
 var _rng := RandomNumberGenerator.new()
 var _drone: AudioStreamPlayer
 var _drone_hush := 0.0            # seconds the drone stays silent
+var _drone_low: AudioStreamPlayer
+var _drone_high: AudioStreamPlayer
+var _sting_cd := 0.0
+var stings := 0                   # (F4: how many this session)
 var _tape_loaded := false
 
 
@@ -122,6 +156,8 @@ func _ready() -> void:
 	_drone.bus = AMBIENCE_BUS
 	add_child(_drone)
 	_drone.play()
+	_drone_low = _drone_player("drone_low")
+	_drone_high = _drone_player("drone_high")
 	# Anything that plays straight to Master (UI, the voice's typing, props'
 	# own players) counts as an effect, so the effects slider covers it.
 	get_tree().node_added.connect(_on_node_added)
@@ -168,12 +204,83 @@ func ambience_lowpass_on() -> bool:
 
 func _process(delta: float) -> void:
 	_drone_hush = maxf(0.0, _drone_hush - delta)
+	_sting_cd = maxf(0.0, _sting_cd - delta)
 	var target := -80.0
+	var t := clampf(tension, 0.0, 1.0)
+	var low := -80.0
+	var high := -80.0
 	if _drone_hush <= 0.0 and tension > 0.01:
-		target = lerpf(DRONE_MIN_DB, DRONE_MAX_DB, clampf(tension, 0.0, 1.0))
+		target = lerpf(DRONE_MIN_DB, DRONE_MAX_DB, t)
+		if t > LOW_FROM:
+			low = lerpf(LOW_MIN_DB, LOW_MAX_DB, smoothstep(LOW_FROM, 1.0, t))
+		if t > HIGH_FROM:
+			high = lerpf(HIGH_MIN_DB, HIGH_MAX_DB, smoothstep(HIGH_FROM, 1.0, t))
 	# Cuts out fast, swells back slowly.
 	var rate := 60.0 if target < _drone.volume_db else 6.0
 	_drone.volume_db = move_toward(_drone.volume_db, target, rate * delta)
+	_fade_drone(_drone_low, low, delta)
+	_fade_drone(_drone_high, high, delta)
+
+
+## A looping recorded drone, silent and paused until it's wanted.
+func _drone_player(sound: String) -> AudioStreamPlayer:
+	var p := AudioStreamPlayer.new()
+	p.name = sound.capitalize().replace(" ", "")
+	p.stream = get_stream(sound)
+	p.volume_db = -80.0
+	p.bus = AMBIENCE_BUS
+	add_child(p)
+	return p
+
+
+## Like the synth drone: cuts out fast, swells back slowly. Stopped while
+## silent (no point decoding a minute of Vorbis at -80 dB); from silence it
+## starts SWELL_FROM dB under its level (below that you can't hear it anyway)
+## and swells the rest, ~5 s.
+const SWELL_FROM := 24.0
+func _fade_drone(p: AudioStreamPlayer, target: float, delta: float) -> void:
+	if p == null or p.stream == null:
+		return
+	if not p.playing and target > -80.0:
+		p.volume_db = maxf(p.volume_db, target - SWELL_FROM)
+	var rate := 60.0 if target < p.volume_db else 5.0
+	p.volume_db = move_toward(p.volume_db, target, rate * delta)
+	var on := p.volume_db > -79.0 or target > -80.0
+	if on and not p.playing:
+		p.play(randf() * 30.0)                  # (somewhere in the loop: never the same start)
+	elif not on and p.playing:
+		p.stop()
+
+
+## The recorded drones' levels, for F4: [low dB, high dB, sting cooldown].
+func drone_levels() -> Array:
+	return [_drone_low.volume_db if _drone_low != null and _drone_low.playing else -80.0,
+			_drone_high.volume_db if _drone_high != null and _drone_high.playing else -80.0, _sting_cd]
+
+
+## The Thing has seen you: a deep hit under its own sting, at most once every
+## STING_GAP s (it can see you a lot in a chase; the hit's for the moment).
+func sting(volume_db := -6.0) -> AudioStreamPlayer:
+	if _sting_cd > 0.0 or is_silenced():
+		return null
+	_sting_cd = STING_GAP
+	stings += 1
+	return play_ui("sting", volume_db)
+
+
+## The title's drone: a player under `parent`, silent (fade it in), looping.
+## After the ending it's the broken one.
+func menu_drone(parent: Node) -> AudioStreamPlayer:
+	var p := AudioStreamPlayer.new()
+	p.name = "MenuDrone"
+	p.stream = get_stream("menu_drone_after" if Settings.finished else "menu_drone")
+	if p.stream == null:
+		return null
+	p.bus = AMBIENCE_BUS
+	p.volume_db = -60.0
+	parent.add_child(p)
+	p.play()
+	return p
 
 
 # --------------------------------------------------------------------------- API
@@ -266,8 +373,16 @@ func silence_all(on: bool) -> void:
 	if on:
 		_drone_hush = 9999.0
 		_drone.volume_db = -80.0
+		_cut_drones()
 	else:
 		_drone_hush = 0.0
+
+
+func _cut_drones() -> void:
+	for p: AudioStreamPlayer in [_drone_low, _drone_high]:
+		if p != null:
+			p.volume_db = -80.0
+			p.stop()
 
 
 func is_silenced() -> bool:
@@ -285,6 +400,7 @@ func set_world_silent(on: bool) -> void:
 		_drone_hush = 9999.0
 		if _drone != null:
 			_drone.volume_db = -80.0
+		_cut_drones()
 	else:
 		_drone_hush = 0.0
 

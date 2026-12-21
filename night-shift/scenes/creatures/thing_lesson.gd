@@ -254,6 +254,7 @@ func _notice_you(p) -> void:
 		_pelvis_dyn.kick(Vector2(0, -25.0 * K))
 	AudioDirector.hush_drone(0.8)
 	AudioDirector.play_at("notice", _center(), 0.0, 0.04, 700.0)
+	AudioDirector.sting(-6.0)
 	p.shake(2.0, 0.3)
 
 

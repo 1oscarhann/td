@@ -1,7 +1,9 @@
 class_name SettingsMenu
 extends Control
-## Settings, from the title and from the pause menu. The same plain text look
-## (MenuList). Everything is saved to user://settings.cfg as it changes.
+## Settings, from the title and from the pause menu, in the PSX UI pack's
+## options-screen look (PsxUi): the smear full screen, "SETTINGS" in dark
+## capitals top left, rows in capitals, volumes as tick-bar sliders, on / off
+## as "[ ON / OFF ]". Everything is saved to user://settings.cfg as it changes.
 ##   volume: master / effects / ambience / creature   left / right, 10% steps
 ##   fullscreen, vsync                                on / off
 ##   brightness                                       the brightness screen again
@@ -12,14 +14,17 @@ extends Control
 
 signal closed
 
-const COL_HEAD := Color(0.86, 0.80, 0.70)
-const COL_DIM := Color(0.40, 0.39, 0.37)
+const LIST_AT := Vector2(40, 74)
 
-## A dark backdrop over the game (the pause menu); the title has its own.
+## (Old: the pause menu asked for a dark backdrop. The smear's always there now.)
 var backdrop := false
+## The smear's tint (the title after the ending: warm).
+var tint := Color.WHITE
 var list: MenuList
 var keys: MenuList
-var _head: Label
+var _head: Control
+var _head_text := "SETTINGS"
+var _bg: TextureRect
 var _hint: Label
 var _bright: BrightnessScreen
 var _dim: ColorRect
@@ -32,27 +37,23 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_dim = ColorRect.new()
-	_dim.color = Color(0, 0, 0, 0.86)
+	_dim.color = Color(0, 0, 0, 1)
 	_dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_dim)
-	_head = _label(Vector2(26, 26), GameFonts.DISPLAY_BIG, COL_HEAD)
-	_hint = _label(Vector2(26, 328), GameFonts.DISPLAY_SIZE, COL_DIM)
-	list = MenuList.new()
-	list.position = Vector2(26, 60)
-	list.font_size = GameFonts.DISPLAY_SIZE
-	list.spacing = 14.0
-	list.value_x = 150.0
-	add_child(list)
+	_bg = PsxUi.backdrop(self)
+	move_child(_dim, 0)
+	_head = Control.new()
+	_head.size = Vector2(640, 70)
+	_head.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_head.draw.connect(func(): PsxUi.draw_heading(_head, Vector2(22, 50), _head_text))
+	add_child(_head)
+	_hint = _label(Vector2(40, 330), PsxUi.SIZE_NOTE, PsxUi.COL_DIM)
+	list = _list(300.0, 200.0)
 	list.activated.connect(_on_activated)
 	list.adjusted.connect(_on_adjusted)
-	keys = MenuList.new()
-	keys.position = Vector2(26, 60)
-	keys.font_size = GameFonts.DISPLAY_SIZE
-	keys.spacing = 14.0
-	keys.value_x = 190.0
+	keys = _list(230.0, 330.0)
 	keys.visible = false
-	add_child(keys)
 	keys.activated.connect(_on_key_row)
 	keys.adjusted.connect(func(id, _d): _on_key_row(id))
 	Settings.changed.connect(func(_k): if visible: _refresh())
@@ -61,14 +62,28 @@ func _ready() -> void:
 func _label(pos: Vector2, fs: int, col: Color) -> Label:
 	var l := Label.new()
 	l.position = pos
-	l.add_theme_font_size_override("font_size", fs)
-	l.add_theme_color_override("font_color", col)
+	PsxUi.style(l, fs, col)
 	add_child(l)
 	return l
 
 
+## A list like the pack's options: capitals, no ">>", values on the right.
+func _list(value_x: float, value_w: float) -> MenuList:
+	var m := MenuList.new()
+	m.position = LIST_AT
+	m.font_size = PsxUi.SIZE_ROW
+	m.spacing = 22.0
+	m.prefix = ""
+	m.upper = true
+	m.value_x = value_x
+	m.value_w = value_w
+	add_child(m)
+	return m
+
+
 func open() -> void:
-	_dim.visible = backdrop
+	_dim.visible = true
+	_bg.modulate = tint
 	visible = true
 	_show_keys(false)
 	_refresh()
@@ -87,18 +102,28 @@ func _onoff(b: bool) -> String:
 	return "on" if b else "off"
 
 
+## A volume row: the slider and its percentage.
+func _vol(id: String, text: String) -> Dictionary:
+	var v := float(Settings.volume[id])
+	return {"id": id, "text": text, "value": _pct(v), "slider": v}
+
+
+func _toggle(id: String, text: String, on: bool) -> Dictionary:
+	return {"id": id, "text": text, "value": _onoff(on), "choices": ["on", "off"]}
+
+
 func _refresh() -> void:
 	var sel := list.selected
 	list.set_items([
-		{"id": "master", "text": "master volume", "value": _pct(Settings.volume.master)},
-		{"id": "effects", "text": "effects", "value": _pct(Settings.volume.effects)},
-		{"id": "ambience", "text": "ambience", "value": _pct(Settings.volume.ambience)},
-		{"id": "creature", "text": "creature", "value": _pct(Settings.volume.creature)},
-		{"id": "fullscreen", "text": "fullscreen", "value": _onoff(Settings.fullscreen)},
-		{"id": "vsync", "text": "vsync", "value": _onoff(Settings.vsync)},
+		_vol("master", "master volume"),
+		_vol("effects", "effects"),
+		_vol("ambience", "ambience"),
+		_vol("creature", "creature"),
+		_toggle("fullscreen", "fullscreen", Settings.fullscreen),
+		_toggle("vsync", "vsync", Settings.vsync),
 		{"id": "brightness", "text": "brightness"},
-		{"id": "text_size", "text": "text size", "value": Settings.text_size},
-		{"id": "screen_shake", "text": "screen shake", "value": _onoff(Settings.screen_shake)},
+		{"id": "text_size", "text": "text size", "value": Settings.text_size, "choices": ["normal", "large"]},
+		_toggle("screen_shake", "screen shake", Settings.screen_shake),
 		{"id": "keys", "text": "keys"},
 		{"id": "back", "text": "back"},
 	])
@@ -115,12 +140,13 @@ func _refresh() -> void:
 	if ksel >= 0:
 		keys.selected = ksel
 	if keys.visible:
-		_head.text = "keys"
+		_head_text = "KEYS"
 		_hint.text = ("press the new key for %s   [esc] cancel" % Settings.action_name(capturing)) if capturing != "" \
 				else "[enter] change a key (the second key, like the arrows, stays)   [esc] back"
 	else:
-		_head.text = "settings"
+		_head_text = "SETTINGS"
 		_hint.text = "[left / right] change   [enter] open   [esc] back"
+	_head.queue_redraw()
 
 
 func _show_keys(on: bool) -> void:

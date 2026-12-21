@@ -161,6 +161,7 @@ func _on_player_caught(_by: Node) -> void:
 	ui.cut_to_black()
 	AudioDirector.set_world_silent(true)
 	AudioDirector.play_ui("caught", -4.0)
+	AudioDirector.play_ui("caught_hit", -3.0)
 	await get_tree().create_timer(DEATH_STING_TIME + DEATH_SILENCE, false).timeout
 	player.respawn(GameState.checkpoint)
 	level.reset_creatures()
@@ -364,6 +365,10 @@ func _pacing_text() -> String:
 	var bar := "|".repeat(int(round(t * 20.0)))
 	var col := "#5dff7a" if t < 0.35 else ("#ffd84a" if t < 0.7 else "#ff4a3a")
 	lines.append("[b]TENSION:[/b] [color=%s]%.2f %s[/color]" % [col, t, bar])
+	var dl: Array = AudioDirector.drone_levels()
+	lines.append("DRONES (ObsydianX): low %s, high %s   STINGS: %d%s" % [
+			"off" if dl[0] <= -79.0 else "%.0f dB" % dl[0], "off" if dl[1] <= -79.0 else "%.0f dB" % dl[1],
+			AudioDirector.stings, " (next in %.0f s)" % dl[2] if dl[2] > 0.0 else ""])
 	lines.append("SINCE LAST ENCOUNTER: %.0f s" % pc.seconds_since_encounter())
 	var alarm := ""
 	if GameState.zone < 1:

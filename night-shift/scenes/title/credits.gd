@@ -1,6 +1,9 @@
 extends Control
-## The credits: lowercase text scrolling slowly up over black, the hum under
-## it, the game's font. Read from CREDITS.md (shipped with the game), so
+## The credits: lowercase text scrolling slowly up over the menus' smear (the
+## PSX UI pack's, dimmed so the words read), the hum under it; after the
+## ending, one long ring-mod piano note first (ObsydianX). The credits in the
+## menus' font (PsxUi), the licence wall in the small pixel one.
+## Read from CREDITS.md (shipped with the game), so
 ## there's one list. Then Godot's own licence (in full), then every library
 ## inside the engine and its licence (Engine.get_copyright_info() and
 ## get_license_info(), verbatim, case kept: it's a licence notice), faster.
@@ -14,6 +17,8 @@ const SOURCE := "res://CREDITS.md"
 const SPEED := 14.0              # px per second
 const SPEED_LEGAL := 300.0       # the licence wall (~37k px in Pixelify 11: ~2 min; skippable by then)
 const TITLE_SCENE := "res://scenes/title/title.tscn"
+## The smear, dimmed (its top is near white: light words wouldn't read).
+const BG_DIM := Color(0.42, 0.40, 0.41)
 
 var text_label: Label
 var legal_label: Label
@@ -36,14 +41,15 @@ func _ready() -> void:
 	bg.color = Color.BLACK
 	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(bg)
+	PsxUi.backdrop(self, BG_DIM).name = "Backdrop"
+	move_child(bg, 0)                        # (black under it, for the fade out)
 	text_label = Label.new()
 	text_label.text = credits_text() + "\n\n\n" + godot_text()
 	text_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	text_label.position = Vector2(0, 370)
 	text_label.size = Vector2(640, 10)
-	text_label.add_theme_font_size_override("font_size", GameFonts.DISPLAY_SIZE)
-	text_label.add_theme_constant_override("line_spacing", 3)
-	text_label.add_theme_color_override("font_color", Color(0.74, 0.72, 0.68))
+	PsxUi.style(text_label, PsxUi.SIZE_NOTE, PsxUi.COL_TEXT)
+	text_label.add_theme_constant_override("line_spacing", 0)
 	add_child(text_label)
 	legal_label = Label.new()
 	legal_label.text = legal_text()
@@ -61,6 +67,8 @@ func _ready() -> void:
 	add_child(_hum)
 	_hum.play()
 	create_tween().tween_property(_hum, "volume_db", -20.0, 2.0)
+	if from_ending:
+		AudioDirector.play_ui("credits_piano", -6.0)
 	await get_tree().process_frame             # (the labels have their sizes now)
 	_place_legal()
 

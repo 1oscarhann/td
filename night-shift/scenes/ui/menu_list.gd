@@ -1,30 +1,39 @@
 class_name MenuList
 extends Control
-## The menus' one look: plain lowercase text, no boxes. The selected item warms
-## (grey to ember orange) and a quiet tick plays when the selection moves.
+## The menus' one look, the PSX UI pack's (PsxUi): ">>  new shift" in light
+## grey; the selected item goes white with a soft pink-grey halo, and a quiet
+## tick plays when the selection moves. Greyed-out items are dark.
 ## Used by the title, the pause menu, the settings and the yes / no question.
 ##
-## Items: {id, text, value ("" = none), enabled}. Items with a value (the
-## settings) change with left / right or a click on the arrows.
+## Items: {id, text, value ("" = none), enabled, slider (0..1, a tick bar),
+## choices (["on", "off"]: drawn "[ ON / OFF ]", the current one lit)}.
+## Items with a value change with left / right or a click on the value.
 ## Keys: up / down (W / S, arrows), enter / space / E, left / right (A / D).
+## A horizontal list (yes / no) moves with left / right as well.
 
 signal activated(id: String)
 signal adjusted(id: String, dir: int)
 
-const COL := Color(0.56, 0.55, 0.53)
-const COL_WARM := Color(1.0, 0.68, 0.38)
-const COL_OFF := Color(0.26, 0.25, 0.24)
-
 var items: Array = []
 var selected := -1
-var font_size := 11
-var spacing := 15.0
-## Where a value column starts (settings rows), in px from the left.
-var value_x := 150.0
+## null: PsxUi.font_for(font_size) (tight at big sizes, plain at small).
+var font: Font = null
+var font_size := PsxUi.SIZE_MENU
+var spacing := 26.0
+## Drawn before every item (the pack's ">>"). "" for none.
+var prefix := ">>  "
+## Draw the words in capitals (the settings, like the pack's options screen).
+var upper := false
+## Where a value column starts (settings rows), in px from the left, and how
+## wide it is (sliders and "[ A / B ]" choices fit in it).
+var value_x := 220.0
+var value_w := 150.0
+## Side by side (yes / no) instead of one under another: each item_w wide.
+var horizontal := false
+var item_w := 90.0
 ## False: ignores the keyboard (another menu is on top of it).
 var active := true
 var _warm: Array = []
-var _hover_mouse := false
 
 
 func _ready() -> void:
@@ -36,17 +45,43 @@ func set_items(list: Array) -> void:
 	items = []
 	for it in list:
 		var d: Dictionary = {"id": str(it.get("id", "")), "text": str(it.get("text", "")),
-				"value": str(it.get("value", "")), "enabled": bool(it.get("enabled", true))}
+				"value": str(it.get("value", "")), "enabled": bool(it.get("enabled", true)),
+				"slider": float(it.get("slider", -1.0)), "choices": it.get("choices", [])}
 		items.append(d)
 	_warm.resize(items.size())
 	for i in _warm.size():
 		if _warm[i] == null:
 			_warm[i] = 0.0
-	custom_minimum_size = Vector2(maxf(size.x, 200.0), spacing * items.size() + 4.0)
-	size = custom_minimum_size
+	_fit()
 	if selected < 0 or selected >= items.size() or not items[selected].enabled:
 		selected = _first_enabled()
 	queue_redraw()
+
+
+## Sized to cover every item (the mouse hovers and clicks inside it).
+func _fit() -> void:
+	var w := 0.0
+	var has_value := false
+	for it in items:
+		w = maxf(w, _f().get_string_size(_label(it), HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x)
+		if it.value != "" or it.slider >= 0.0:
+			has_value = true
+	if has_value:
+		w = maxf(w, value_x + value_w)
+	if horizontal:
+		custom_minimum_size = Vector2(item_w * items.size(), spacing)
+	else:
+		custom_minimum_size = Vector2(w + 12.0, spacing * items.size() + 4.0)
+	size = custom_minimum_size
+
+
+func _f() -> Font:
+	return font if font != null else PsxUi.font_for(font_size)
+
+
+func _label(it: Dictionary) -> String:
+	var t: String = it.text.to_upper() if upper else it.text
+	return prefix + t
 
 
 func set_value(id: String, v: String) -> void:
@@ -105,6 +140,10 @@ func activate() -> void:
 		activated.emit(items[selected].id)
 
 
+func _has_value(i: int) -> bool:
+	return i >= 0 and i < items.size() and (items[i].value != "" or float(items[i].slider) >= 0.0)
+
+
 func _process(delta: float) -> void:
 	var redraw := false
 	for i in _warm.size():
@@ -118,7 +157,7 @@ func _process(delta: float) -> void:
 
 
 func _row_at(pos: Vector2) -> int:
-	var i := int(floor(pos.y / spacing))
+	var i := int(floor(pos.x / item_w)) if horizontal else int(floor(pos.y / spacing))
 	return i if i >= 0 and i < items.size() else -1
 
 
@@ -135,8 +174,8 @@ func _gui_input(event: InputEvent) -> void:
 		if i < 0 or not items[i].enabled:
 			return
 		select(i, false)
-		if items[i].value != "":
-			adjusted.emit(items[i].id, -1 if mb.position.x < value_x + 8.0 else 1)
+		if _has_value(i):
+			adjusted.emit(items[i].id, -1 if mb.position.x < value_x + value_w * 0.5 else 1)
 		else:
 			activated.emit(items[i].id)
 		accept_event()
@@ -149,22 +188,21 @@ func _unhandled_input(event: InputEvent) -> void:
 	if key == null or not key.pressed:
 		return
 	var kc := key.keycode
+	var left := kc in [KEY_LEFT, KEY_A] or event.is_action_pressed("move_left", true)
+	var right := kc in [KEY_RIGHT, KEY_D] or event.is_action_pressed("move_right", true)
 	if kc in [KEY_UP, KEY_W] or event.is_action_pressed("move_up", true):
 		move(-1)
 	elif kc in [KEY_DOWN, KEY_S] or event.is_action_pressed("move_down", true):
 		move(1)
-	elif kc in [KEY_LEFT, KEY_A] or event.is_action_pressed("move_left", true):
-		if selected >= 0 and items[selected].value != "":
-			adjusted.emit(items[selected].id, -1)
-		else:
-			return
-	elif kc in [KEY_RIGHT, KEY_D] or event.is_action_pressed("move_right", true):
-		if selected >= 0 and items[selected].value != "":
-			adjusted.emit(items[selected].id, 1)
+	elif horizontal and (left or right):
+		move(-1 if left else 1)
+	elif left or right:
+		if _has_value(selected):
+			adjusted.emit(items[selected].id, -1 if left else 1)
 		else:
 			return
 	elif not key.echo and (kc in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE] or event.is_action_pressed("interact")):
-		if selected >= 0 and items[selected].value != "":
+		if _has_value(selected):
 			adjusted.emit(items[selected].id, 1)
 		else:
 			activate()
@@ -174,13 +212,50 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _draw() -> void:
-	var font := get_theme_default_font()
+	var asc := _f().get_ascent(font_size)
 	for i in items.size():
 		var it: Dictionary = items[i]
-		var col := COL_OFF if not it.enabled else COL.lerp(COL_WARM, float(_warm[i]))
-		var y := spacing * i + float(font_size)
-		draw_string(font, Vector2(0, y), it.text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, col)
-		if it.value != "":
-			var sel := i == selected
-			draw_string(font, Vector2(value_x, y), ("<  %s  >" % it.value) if sel else ("   %s" % it.value),
-					HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, col)
+		var w := float(_warm[i])
+		var col := PsxUi.COL_OFF if not it.enabled else PsxUi.COL_TEXT.lerp(PsxUi.COL_SEL, w)
+		var glow := w if it.enabled else 0.0
+		var at := Vector2(item_w * i, asc) if horizontal else Vector2(0, spacing * i + asc)
+		at = at.round()
+		PsxUi.draw_glow_string(self, _f(), at, _label(it), font_size, col, glow)
+		var sel: bool = i == selected and bool(it.enabled)
+		if float(it.slider) >= 0.0:
+			var mid := at.y - _f().get_ascent(font_size) * 0.36
+			PsxUi.draw_slider(self, Vector2(value_x, mid), value_w - 58.0, float(it.slider), sel)
+			_draw_right(at.y, it.value, col if sel else PsxUi.COL_DIM, 0.0)
+		elif not (it.choices as Array).is_empty():
+			_draw_choices(at.y, it, sel)
+		elif it.value != "":
+			var v: String = it.value.to_upper() if upper else it.value
+			_draw_right(at.y, ("<  %s  >" % v) if sel else v, col if sel else PsxUi.COL_DIM, glow * 0.6)
+
+
+## Right-aligned in the value column.
+func _draw_right(y: float, text: String, col: Color, glow: float) -> void:
+	var tw := _f().get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+	PsxUi.draw_glow_string(self, _f(), Vector2(roundf(value_x + value_w - tw), y), text, font_size, col, glow)
+
+
+## "[ ON / OFF ]": the current choice lit (white, haloed when selected), the
+## other dim; right-aligned in the value column, like the pack's.
+func _draw_choices(y: float, it: Dictionary, sel: bool) -> void:
+	var parts := []
+	var ch: Array = it.choices
+	parts.append(["[ ", PsxUi.COL_DIM, false])
+	for k in ch.size():
+		var word: String = str(ch[k])
+		var cur: bool = word == str(it.value)
+		parts.append([word.to_upper() if upper else word,(PsxUi.COL_SEL if sel else PsxUi.COL_TEXT) if cur else PsxUi.COL_OFF, cur and sel])
+		if k < ch.size() - 1:
+			parts.append([" / ", PsxUi.COL_DIM, false])
+	parts.append([" ]", PsxUi.COL_DIM, false])
+	var total := 0.0
+	for p in parts:
+		total += _f().get_string_size(p[0], HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+	var x := roundf(value_x + value_w - total)
+	for p in parts:
+		PsxUi.draw_glow_string(self, _f(), Vector2(x, y), p[0], font_size, p[1], 0.7 if p[2] else 0.0)
+		x += _f().get_string_size(p[0], HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x

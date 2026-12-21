@@ -1381,6 +1381,7 @@ func _notice(at: Vector2, reason := "", why := "") -> void:
 		AudioDirector.hush_drone(0.8)
 		# It sees you: the sting, and its scream, close and clear (phase D).
 		AudioDirector.play_at("notice", _center(), 0.0, 0.04, 700.0)
+		AudioDirector.sting(-6.0)
 		AudioDirector.play_at("scream", _center() + Vector2(0, -10), -1.0, 0.06, 1000.0, 1.05)
 		screams += 1
 	var p = GameState.player

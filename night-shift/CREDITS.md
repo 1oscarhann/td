@@ -45,6 +45,16 @@ pixabay (pixabay.com), screams by jusatti890
 pixabay content license (free to use, no credit needed: credited anyway)
 - scream_distant_1 to 3, scream_wall_1 and 2, scream_warped_1
 
+obsydianx (obsydianx.itch.io), horror sfx volume 1
+cc by 4.0 (creativecommons.org/licenses/by/4.0/). cut down and made to
+loop by tools/import_obsydianx.py (audio/obsydianx/)
+- the title: menu_drone (drone 17), menu_drone_after (glitch drone 3),
+  menu_start_0 (stinger impact 2)
+- under the tension: drone_low (drone 13), drone_high (drone 19)
+- when it sees you: sting_0 to 3 (stinger impact 1, 3, 4 and 5)
+- caught: caught_hit_0 (stinger drum 1, 3)
+- the credits after the ending: credits_piano_0 (piano ring mod stinger 12)
+
 everything else you hear is made by the game itself, from noise and sine
 waves: the doors, the footsteps, the typing, the drone, the water, the lever,
 the clicks, his heartbeat, his breathing, the wet sounds, the torch hitting
@@ -52,7 +62,11 @@ the floor.
 
 ## fonts
 
-pixelify sans: the title, the menus, the credits
+source sans 3: the menus, the title, the credits
+copyright 2010-2023 adobe (www.adobe.com), with reserved font name 'source'
+sil open font license 1.1: fonts/SourceSans3-OFL.txt
+
+pixelify sans: the signs, the licence wall, the debug overlays
 copyright 2021 the pixelify sans project authors
 (github.com/eifetx/pixelify-sans)
 sil open font license 1.1: fonts/PixelifySans-OFL.txt
@@ -69,8 +83,12 @@ github.com/googlefonts/opensans
 
 ## art
 
+the menus' backdrop, the text box and the "pause" lettering: free psx ui by
+rohhsa (rohhsa.itch.io), skin 01. its words wiped off and cut to the
+screen by tools/import_psxui.py (art/ui/psx/). free, from the pack's readme.
+
 every tile, sprite and creature, and his face at the end, is drawn by the
-game's own tools (tools/). no third-party art.
+game's own tools (tools/).
 
 ## playtesters
 
