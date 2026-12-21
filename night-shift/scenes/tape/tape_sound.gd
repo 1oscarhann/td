@@ -143,7 +143,7 @@ func _feet() -> void:
 			_cue(t, "tape_run_step", i, -18.0 + _rng.randf_range(-1.5, 1.0), MIC, _rng.randf_range(0.92, 1.08))
 			run_steps.append(t)
 		else:
-			_cue(t, "tape_walk_step", i, -23.0 + 8.0 * clampf(sp / 0.7, 0.0, 1.0) + _rng.randf_range(-1.5, 1.0), MIC,
+			_cue(t, "tape_walk_step", i, -20.0 + 8.0 * clampf(sp / 0.7, 0.0, 1.0) + _rng.randf_range(-1.5, 1.0), MIC,
 					_rng.randf_range(0.9, 1.08))
 		i += 1
 	for s in [[18.45, 0, -22.0], [20.2, 1, -16.0], [29.55, 2, -14.0], [31.1, 3, -13.0], [37.86, 0, 0.0]]:
@@ -227,7 +227,7 @@ func _breathing() -> void:
 		var snd := "tape_nerv_out" if out else "tape_nerv_in"
 		var pitch := _rng.randf_range(1.06, 1.14)
 		var dur := _len(snd, j) / pitch
-		_cue(t, snd, j, -15.0 + _rng.randf_range(-1.5, 1.0), MIC, pitch)
+		_cue(t, snd, j, -11.0 + _rng.randf_range(-1.5, 1.0), MIC, pitch)
 		breaths += 1
 		t += dur * 0.95 + (_rng.randf_range(0.05, 0.3) if out else 0.02)
 		if out:
@@ -235,14 +235,14 @@ func _breathing() -> void:
 		out = not out
 	# b: the taps ahead. Caught, held, let out once; then held backing away.
 	_cue(12.1, "tape_catch", 0, -17.0)
-	_cue(12.85, "tape_leak", 0, -23.0)
-	_cue(13.3, "tape_catch", 1, -22.0)                     # (its first twitch)
+	_cue(12.85, "tape_leak", 0, -20.0)
+	_cue(13.3, "tape_catch", 1, -19.0)                     # (its first twitch)
 	_cue(13.85, "tape_release", 0, -18.0)
 	_cue(14.4, "tape_nerv_in", 7, -21.0, MIC, 1.1, 0.0, 0.6)
 	_cue(14.95, "tape_catch", 2, -20.0)                    # (the second: held from here)
-	_cue(15.85, "tape_leak", 1, -24.0)
-	_cue(16.8, "tape_leak", 2, -20.0)                      # (the third)
-	_cue(17.45, "tape_leak", 0, -24.0)
+	_cue(15.85, "tape_leak", 1, -21.0)
+	_cue(16.8, "tape_leak", 2, -17.0)                      # (the third)
+	_cue(17.45, "tape_leak", 0, -21.0)
 	# c: it moves: a gasp, and he's panting
 	_cue(18.07, "tape_gasp", 0, -8.0)
 	var k := 0
@@ -505,7 +505,7 @@ func _stop_voices() -> void:
 func _update_loops(t: float) -> void:
 	var trk: float = world.tracking(t)
 	_hiss.volume_db = -28.0 + float(world.glitch(t)) * 12.0 + trk * 5.0
-	_room.volume_db = -42.0
+	_room.volume_db = -38.0
 	var th: TapeThing = world.thing
 	var cam: Vector3 = world.cam.global_position
 	var chest: Vector3 = world.path_pos(th.chest_s(t)) + Vector3.UP * 1.75

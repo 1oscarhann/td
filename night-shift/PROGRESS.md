@@ -44,7 +44,25 @@ It lives in project.godot (`application/config/version`).
   exe. If it doesn't start on yours, tell me what it does.
 - `export_presets.cfg`: the exe version is bumped to 0.7.0.0.
 
-## Test this first: the menus on the PSX UI pack + the ObsydianX sounds
+## Test this first: THE TAPE's sound, finished
+
+Play the tape in the side room with headphones, or listen to a recording
+(`tools/record_tape.gd` makes one; the command is in its header). What
+changed since the half-done sound fix, in short:
+- **There was never any clipping.** The "1.28 peak" I measured last time
+  was my meter. ffmpeg's mono mixdown added left and right at 0.707 each,
+  so everything read ~3 dB hot. Per channel, the real peak is **0.93**, with
+  **0 samples over full scale**. The meter's fixed.
+- The `Tape` bus gets its own final limiter anyway (ceiling -0.3 dB). The
+  hiss and the glitches join after the mic's ceiling, so this guarantees it.
+- **The walk was too quiet** (-37 dB RMS, ~20 dB under the loud bits: on
+  laptop speakers the first 12 s were nearly nothing). His walking breath
+  is up 4 dB, his walking steps 3 dB, the room tone 4 dB, and the
+  held-breath leaks 3 dB. The walk now sits at -34. The hits didn't move,
+  so the jump into the chase is still there.
+- Full numbers and the critique: Build 0.8, part 5, below.
+
+## Next: the menus on the PSX UI pack + the ObsydianX sounds
 
 **The menus** use FREE PSX UI by rohhsa, skin 01 (dark rust), with our words
 (you picked "pack art, our words" and Skin01).
@@ -134,8 +152,9 @@ credited). `tools/import_obsydianx.py` copies only what's used, cut down:
 
 Phased; each part is committed as it lands.
 
-**Newest: part 5, the tape has sound.** Everything the camcorder's mic heard,
-in sync with the picture. Play it with headphones:
+**Newest: part 5, the tape has sound (finished).** Everything the
+camcorder's mic heard, in sync with the picture, cut from real recordings.
+Play it with headphones:
 - the walk (quiet; you hear him breathing);
 - 12 s, the taps from the dark; then him holding his breath;
 - 18 s, it moves;
@@ -403,113 +422,120 @@ makes it), so you can hear it without playing to the side room.
     - **The look-backs:** its eyes are only 1-2 px there, so on a dim
       screen you may barely see anything. The sound (part 5) has to carry
       those.
-- [x] **Part 5, audio.** Everything the camcorder's mic heard, laid out on the
-  footage's own clock (`scenes/tape/tape_sound.gd`), so it's the same every
-  time and always in sync.
-  - **The mic** (AudioDirector's `TapeMic` bus): thin (high-pass 140 Hz,
-    low-pass 4.6 kHz), an AGC that ducks after hits and swells back, then a
-    converter that hard-clips anything loud. Quiet things pass clean; the
-    hits square off.
+- [x] **Part 5, audio** (first pass 348e711; the fix 845fc48 + this). All
+  of it is laid out on the footage's own clock
+  (`scenes/tape/tape_sound.gd`), so it's the same every time and always in
+  sync.
+  - **The mic** (AudioDirector's `TapeMic` bus), in the order a cheap
+    camcorder does it:
+    1. high-pass 100 Hz;
+    2. the preamp: a hard clip that only the hits reach (the slam, the
+       burst, the fall, the camera hitting the floor square off; breathing
+       and steps pass clean);
+    3. low-pass 7 kHz (that also takes the fizz off the clip);
+    4. EQ: -6 dB of rumble, -3 dB of mud at 320 Hz, +2 dB of bite at 3.2 kHz;
+    5. the AGC: a compressor with a slow attack, so a hit's first crack gets
+       through, then it ducks and swells back (12 ms attack, 320 ms
+       release);
+    6. a ceiling at -0.5 dB.
     - The Thing goes through `TapeMicThing` first: duller and roomier the
-      further away it is (its low-pass slides 2.6 kHz -> 700 Hz), and
-      muffled to 520 Hz while it's behind the door.
-    - The hiss and the tape breaking up are on `Tape`, not the mic.
-  - **His sounds are new** (`tools/gen_tape_audio.py`: all synthesised in
-    numpy, no samples; `audio/tape/`, 77 files, 770 KB). Deterministic: run it
-    again and you get the same files.
-    - Steps: 8 running (heel, weight, grit, the camera jolting in his hand,
-      his jacket) and 8 careful walking; 4 scuffs/stumbles.
-    - The camera in his hand (5), the door slam, it hitting the door from the
-      far side (the latch chattering), the door bursting in (wood splitting,
-      the door smashing into the wall, bits coming down).
-    - The fall: his body hitting the floor (the air forced out of him), the
-      camera hitting the concrete (the loudest thing on the tape: it's
-      overloaded before the bus even sees it), the torch clattering and
-      rolling (the game's own).
-    - Dragged: three yanks of his body over the concrete, his nails
-      scratching by the lens.
-    - Breathing: panting in/out (6 each), nervous in/out (4 each), gasps,
-      catches, held-breath leaks, a shaky release, winded pulls at the air,
-      the strain of shoving the door. **No words, no screams, no voice**
-      (a breath of creak in two of them at most).
-  - **The Thing is the game's own creature sounds**, through the mic:
-    - a tap (`tap`) for **every limb it plants**, worked out from its gait,
-      as loud as that plant is close to the camera. At a run that's twenty
-      a second, staggered ta-ta-ta-tap. They get their own 10 voices so they
-      never steal his breathing;
-    - the scrape of its body (`scrape`, the drag recording), as loud as it's
-      fast and close;
-    - its breath (`thing_breath`), as close as its head is;
-    - the taps from the dark at 12 s (`rattle`);
-    - pieces of growls and gurgles cut to the moment: the lurch, the chase,
-      behind the door, the burst, on him, over the camera;
-    - two new ones it had no recording for: its hands slammed down by the
-      lens (a heavy wet smack), and its jaw coming down (gristle creaking,
-      wet strings, a pop as it unhinges).
+      further away it is (its low-pass slides 5.2 kHz -> 800 Hz, reverb
+      0.06 -> 0.30), and muffled to 520 Hz while it's behind the door.
+    - The hiss and the tape breaking up are on `Tape`, after the mic. `Tape`
+      has its own final ceiling (-0.3 dB), so nothing the tape plays can
+      leave over full scale.
+  - **Real recordings now, not synth** (`tools/cut_tape_audio.py`): his
+    breathing, his feet, the camera in his hand, the door, the fall, and the
+    Thing's limbs, hands and jaw. They're cut and layered from
+    bigsoundbank.com sounds (CC0); every number is in the script and in
+    CREDITS.md. `tools/gen_tape_audio.py` still synthesises what no
+    recording covers: the tape breaking up, his nails, the scuffs, the room
+    tone. Both are deterministic.
+    - His breaths play in the order he breathed them, one at a time, never
+      stacked. The stacking was a lot of why the synth version sounded fake.
+    - The Thing's limbs: one heavy, flammed blow per cluster of four (~5 a
+      second at a gallop), not twenty clicks a second. As loud as the
+      nearest limb is close, capped at -10 dB so they never bury him.
+  - **The Thing is otherwise the game's own creature sounds**, through the
+    mic:
+    - the scrape of its body, as loud as it's fast and close;
+    - its breath, as close as its head is;
+    - the taps from the dark at 12 s;
+    - pieces of growls and gurgles cut to the moment;
+    - its hands slammed down by the lens, and its jaw coming down.
   - **His breathing, by what he's doing:**
-    - walking: nervous, in through the nose, out shaky; a whip of the camera
-      catches it;
+    - walking: nervous, in through the nose, out shaky;
     - the taps: a catch, held, let out shaking once;
-    - **backing away (14.95-18.07): HELD**, a little air leaking out, a catch
-      at each of its twitches;
-    - it moves: a gasp, then fast and ragged;
-    - running: a breath on nearly every stride, catching now and then,
-      **held through each look back** and let out hard after it;
-    - the door; the trip (a gasp); winded on the floor; a gasp at each yank,
-      further away each time; then fainter, then none.
+    - **backing away (14.95-18.07): HELD**, a little air leaking out, a
+      catch at each of its twitches;
+    - it moves: a gasp, then panting;
+    - running: panting, **held through each look back** and let out hard
+      after it;
+    - the door; the trip; winded on the floor; a gasp at each yank; then
+      none.
+    - **No words, no screams.**
   - **Dead silence 43.0-44.5:** every voice cut and the whole tape bus muted,
-    even the hiss, so it reads as the track dying. It comes back with its
-    breath right on the mic, then the jaw, then a gurgle into the lens, cut
-    by the blue screen (silent).
-  - **Seeks and stalls:** a jump of more than 0.25 s skips cues; it never
+    even the hiss. Then its breath right on the mic, the jaw, a gurgle into
+    the lens, cut by the blue screen (silent).
+  - **Seeks and stalls:** a jump of more than 0.25 s skips cues and never
     fires a backlog. Manual mode (tests, screenshots) builds the cues but
     plays nothing.
-  - **Levels, measured from a full recording** (dBFS RMS; nothing clips at
-    the master):
+  - **Levels, measured from a full recording** (dBFS, (L+R)/2; true peak
+    0.93, 0 samples over full scale):
 
-    | stretch | RMS | |
-    |---|---|---|
-    | the walk | -30.5 | quiet, his breathing up front |
-    | backing away, held | -30.4 | nearly nothing |
-    | it moves | -18.5 | a 12 dB jump |
-    | the chase | -20 | |
-    | the door | -14.7 | slam +8 dB over the second before |
-    | the fall | -15.6 | |
-    | silence | -88 | dead |
-    | the head | -14.6 | from dead silence |
+    | stretch | RMS | peak | |
+    |---|---|---|---|
+    | the walk 0-12 | -33.8 | -13.0 | his breathing up front |
+    | the taps 12-15 | -35.4 | -16.8 | |
+    | held 15-18 | -38.0 | -17.9 | the quietest thing before the silence |
+    | it moves 18-20 | -27.3 | -11.1 | |
+    | the chase 20-29 | -29.4 | -10.2 | |
+    | the door 29.4-31.2 | -16.3 | -1.0 | |
+    | the chase again 31-38 | -27.8 | -5.6 | |
+    | the fall 38-39 | -19.1 | -3.4 | |
+    | on the floor 39-43 | -20.7 | -0.9 | |
+    | silence 43-44.5 | -91 | | dead |
+    | the head 44.5-46 | -19.3 | -1.6 | |
 
-  - **F3:** the TAPE line gets a second line: `audio on/SILENT`, voices in
-    use, cues fired, his breath (`nervous` / `caught` / `HELD` / `panting` /
-    `the door` / `trip` / `winded` / `dragged` / `gone`), the last cue, how
-    far its head is and how muffled it is.
-  - **New tool:** `tools/record_tape.gd` records the whole tape with its
-    sound (Godot's movie maker), for hearing a change without playing.
-  - **Test** (`_smoketest/tape_sound_play.gd`, 9/9 pass). Run it under the
-    movie writer: headless has no real audio mixing, so sounds never end
-    there.
-    - Plays the whole tape and checks: dead silence and the blue are really
-      muted, the voices never run out (9 of 24 at most), and every breath
-      state happens.
-    - On close, the buses are put back.
-    - The cues: only leaks and catches while he's holding his breath, no
-      screams, a step for every stride, and a seek fires nothing.
-  - **Known, for part 6:** the old `tape_test.gd` is from 0.7. It still asks
-    the footage for the hidden things (`in_frame`), which part 1 removed, so
-    it stops there. Part 6 rewrites it for the new footage.
+    The hits over the second before them: the slam **+16.6 dB**, the thud
+    +5.4, the burst +1.8, the camera on the floor +8.7, the slaps +5.5 /
+    +4.2, the jaw **+32.5** (out of dead silence).
+  - **F3:** the TAPE line's second line: `audio on/SILENT`, voices in use,
+    cues fired, his breath state (`nervous` / `caught` / `HELD` / `panting`
+    / `the door` / `trip` / `winded` / `dragged` / `gone`), the last cue,
+    how far its head is and how muffled it is.
+  - **Tests:**
+    - `_smoketest/tape_sound_play.gd`, 9/9 pass. Run it under the movie
+      writer: headless has no real mixing, so sounds never end there.
+      - It plays the whole tape and checks that the silence and the blue
+        are really muted, that the voices never run out (9 of 24 at most),
+        and that every breath state happens.
+      - On close, the buses are put back.
+      - The cues: only leaks and catches while he's holding his breath, no
+        screams, a step for every stride (63), and a seek fires nothing.
+    - `_smoketest/tape_sound_probe.gd`: 316 cues, none missing a file.
+  - **Known, for part 6:** the old `tape_test.gd` is from 0.7 and stops at
+    the hidden things part 1 removed. Part 6 rewrites it.
   - **Honest critique:**
-    - **I can't hear any of this.** I tuned it by measuring a full recording
-      (levels per beat, how much each hit stands out, spectrograms), not by
-      ear. Your ears are the real test, so listen to the recording.
-    - **Synth breathing is the weakest part.** It's shaped noise through a
-      mouth filter. It reads as breathing in context, but next to a real
-      recording it may sound like hissy static. If it does, real breath
-      recordings dropped into `audio/tape/` (same names) replace them, no
-      code change.
-    - **The taps:** twenty a second in the chase is a lot of clicking. If it
-      sounds like a typewriter rather than a thing on the walls, halve them
-      (`_thing_feet`).
-    - **The slaps** jump 10-15 dB out of the 100 ms before them, but the
-      yanks just before are as loud, so they don't read as *the* hit.
+    - **I still can't hear any of this.** I tuned it from measurements
+      (levels per beat, how much each hit stands out, spectrograms). Your
+      ears are the real test.
+    - **I chased a fake problem for a whole step.** The "overs" were my
+      meter, not the game. A dumb mistake; the meter now reads each channel.
+    - **The burst is the weakest hit:** +1.8 dB over the second before,
+      because the thud and his panting are right on top of it. It reads as
+      part of a pile-up, not its own hit. The fix if it bugs you: duck
+      everything for ~150 ms just before 30.85.
+    - **The slaps** are only 4-5 dB over the yanks and limbs around them.
+      The jaw is the tape's real last hit, so I left them.
+    - **Library breathing is still library breathing.** "Breathless man
+      after exercise" sped up is not a terrified man. It's much better than
+      the synth was, but if it still sounds like a guy who just jogged,
+      that's the source, not the mix. A real recording of someone actually
+      scared, dropped into `audio/tape/` under the same names, replaces it.
+    - **It's dynamic on purpose:** the walk sits ~18 dB under the door. On
+      laptop speakers the first 18 s will still be quiet. If it's too quiet
+      for you, raise the walking breath in `_breathing()` (now -11).
 - [ ] Part 6, tests, frame rate, screenshots.
 
 ## Earlier: Build 0.7, THE TAPE (the first version, replaced in 0.8)

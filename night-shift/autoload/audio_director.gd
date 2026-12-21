@@ -546,7 +546,13 @@ func _setup_buses() -> void:
 func _setup_tape_buses() -> void:
 	if AudioServer.get_bus_index(TAPE_BUS) != -1:
 		return
-	_add_bus(TAPE_BUS, EFFECTS_BUS)
+	var tape := _add_bus(TAPE_BUS, EFFECTS_BUS)
+	# (the hiss and the glitches join after the mic's own ceiling: the whole
+	# tape gets one more, so nothing it plays ever leaves over full scale)
+	var out := AudioEffectHardLimiter.new()
+	out.ceiling_db = -0.3
+	out.release = 0.05
+	AudioServer.add_bus_effect(tape, out)
 	var mic := _add_bus(TAPE_MIC_BUS, TAPE_BUS)
 	var hp := AudioEffectHighPassFilter.new()
 	hp.cutoff_hz = 100.0
