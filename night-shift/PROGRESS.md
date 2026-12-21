@@ -17,6 +17,7 @@ It lives in project.godot (`application/config/version`).
 | 0.6 | Art pass 2: pixel fonts everywhere, zone 4 fills the frame, zone 4 real art (forms, anatomy, focal features, lit valve and door sprites), the ending close-up redrawn at 1x (five drawings, cuts, banded light), before/after side-by-sides |
 | 0.7 | THE TAPE: one found-footage moment in zone 2 (a camcorder in a side room, ~40 s of first-person 3D footage through a VHS shader, the aftermath). Plus two fairness fixes it turned up |
 | 0.8 | THE TAPE, REBUILT: the footage is now a found-footage chase. The worker filming himself a few minutes from now, a rigged 3D Thing wedged in the corridor, the run, the door, the fall, the head in the lens. **Taken out of the game after 0.8; kept in `archive/tape/`** |
+| 0.9 | THE TAPE out (archived), the menus in the game's pixel font, the title logo (melting, heat shimmer), menu sounds and in-game stingers from the ObsydianX packs (glimpses, the CCTV man, one zone deeper) |
 
 ### Windows exe (Build 0.7)
 - **`its-warm-down-here-0.7-windows.zip`** (42 MB): `its_warm_down_here.exe`
